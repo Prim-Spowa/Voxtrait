@@ -82,14 +82,12 @@ jobs:
         run: npm run db:seed
 
       - name: Démarre MinIO
-        # Image tirée de quay.io (registre officiel MinIO) : `minio/minio` n'est
-        # plus disponible sur Docker Hub (« pull access denied », 2026-11-29).
         run: |
           docker run -d --name minio \
             -p 9000:9000 -p 9001:9001 \
             -e MINIO_ROOT_USER=minioadmin \
             -e MINIO_ROOT_PASSWORD=minioadmin \
-            quay.io/minio/minio:RELEASE.2024-08-29T01-40-52Z server /data --console-address ":9001"
+            minio/minio:RELEASE.2024-08-29T01-40-52Z server /data --console-address ":9001"
 
       - name: Attend MinIO
         run: |
