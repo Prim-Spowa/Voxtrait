@@ -54,14 +54,14 @@ Le service `minio` de `docker-compose.yml` (ST 9.2, consolidé par ST 11.3) dém
 ## Tests
 
 ```bash
-npm test          # suite complète (Vitest) — inclut les 3 tests à corriger
-npm run test:ci   # suite de la CI — exclut ces 3 tests (cf. ci-dessous)
+npm test          # suite complète (Vitest)
+npm run test:ci   # même suite, alias utilisé par la CI
 npm run test:e2e  # parcours de bout en bout (Playwright) — voir e2e/README.md
 ```
 
 Les tests chargent `.env.test` (versionné, base `fandub_test`, secrets de test), source unique partagée local / CI. La base de test et les services doivent être disponibles : `docker compose up -d`, puis `DATABASE_URL` de `.env.test` migrée et seedée (`cp .env.test .env && npx prisma migrate deploy && npm run db:seed`, ou base `fandub_test` dédiée).
 
-`npm run test:ci` exclut 3 fichiers dont l'échec est préexistant et documenté (`VideoPlayer.test.tsx`, `VoiceRecorder.test.tsx`, `AdminScriptEditorClient.test.tsx`) — liste et tickets de suivi datés dans [`vitest.config.ts`](./vitest.config.ts) (`KNOWN_FAILING`) et [`Claude output/dev-note/dev-notes-ST11.3-env-dev-test.md`](./Claude%20output/dev-note/dev-notes-ST11.3-env-dev-test.md). Objectif : `npm test` ≡ `npm run test:ci`.
+`npm test` et `npm run test:ci` exécutent exactement la même suite : plus aucun fichier n'est exclu depuis ST 12.4 (anciens FANDUB-TEST-1/2/3, corrigés par ST 12.1 à 12.3).
 
 Les E2E Playwright couvrent aujourd'hui la bibliothèque → extrait → export et l'inscription/déconnexion ; les parcours import, favoris/historique, modération et demande de retrait sont scaffoldés (`test.fixme`) en attendant l'outillage de fixtures — voir [`e2e/README.md`](./e2e/README.md).
 
@@ -96,14 +96,14 @@ npm run worker                             # autre terminal — requis hors DATA
 | Fonctionnalité | Procédure | Test automatisé |
 |---|---|---|
 | **Listing + filtres + recherche (ST 1.1)** | Depuis `/bibliotheque` : (1) la grille affiche 20 extraits + pagination ; (2) filtre *Origine = Japon* → seuls les extraits JP restent ; (3) filtre *Type = Film* cumulable ; (4) recherche « Réverbérations » → 1 résultat ; (5) recherche sans correspondance → message « aucun résultat », aucun extrait `EN_ATTENTE`/`REJETE` visible. **Attendu** : filtres cumulatifs reflétés dans l'URL, pagination `aria-live`. | `src/lib/__tests__/extraits.test.ts`, `src/components/__tests__/BibliothequeListing.test.tsx`, `e2e/bibliotheque.spec.ts` |
-| **Lecteur vidéo EMBED + UPLOAD (ST 1.2)** | QA dédiée : `/dev/lecteur` (hors production) — basculer entre une source EMBED et une source UPLOAD, vérifier lecture/pause/seek et l'absence de contrôles natifs indésirables. En conditions réelles : `/extraits/mock-001` (EMBED YouTube) et `/extraits/mock-002` (UPLOAD, fichier servi par `/api/media/play/*`). **Attendu** : la scène vidéo reste noire dans les deux thèmes. | `src/lib/__tests__/videoPlayer.test.ts`, `src/components/__tests__/VideoPlayer.test.tsx` *(3 tests EMBED en échec connu — FANDUB-TEST-1)* |
+| **Lecteur vidéo EMBED + UPLOAD (ST 1.2)** | QA dédiée : `/dev/lecteur` (hors production) — basculer entre une source EMBED et une source UPLOAD, vérifier lecture/pause/seek et l'absence de contrôles natifs indésirables. En conditions réelles : `/extraits/mock-001` (EMBED YouTube) et `/extraits/mock-002` (UPLOAD, fichier servi par `/api/media/play/*`). **Attendu** : la scène vidéo reste noire dans les deux thèmes. | `src/lib/__tests__/videoPlayer.test.ts`, `src/components/__tests__/VideoPlayer.test.tsx` |
 | **Script synchronisé + cas « pas de script » (ST 1.3)** | `/extraits/mock-001` : lancer la lecture, la ligne active du prompteur suit l'horodatage (silence volontaire entre 5,4 s et 5,9 s → aucune ligne surlignée). `/extraits/mock-002` : aucun script → le prompteur affiche l'état vide sans casser la mise en page. QA : `/dev/script-sync`. Édition interne : `/admin/scripts/mock-002`, **compte `MODERATEUR` requis** depuis ST 12.1. | `src/lib/__tests__/script.test.ts`, `src/components/__tests__/ScriptSynchronise.test.tsx`, `src/components/ui/__tests__/Prompter.test.tsx` |
 
 ### Epic 2 — Enregistrement vocal
 
 | Fonctionnalité | Procédure | Test automatisé |
 |---|---|---|
-| **Enregistrement synchronisé (ST 2.1)** | `/dev/enregistrement` ou `/extraits/mock-001` : autoriser le micro, cliver *Enregistrer* → la vidéo démarre en parallèle, le niveau d'entrée s'anime (`LevelMeter`), l'arrêt fige une prise réécoutable calée sur la vidéo. **Attendu** : refus micro → message d'erreur explicite, pas de crash. | `src/lib/__tests__/voiceRecorder.test.ts`, `src/components/__tests__/VoiceRecorder.test.tsx` *(échec connu jsdom — FANDUB-TEST-2)*, `src/components/ui/__tests__/RecordBar.test.tsx` |
+| **Enregistrement synchronisé (ST 2.1)** | `/dev/enregistrement` ou `/extraits/mock-001` : autoriser le micro, cliver *Enregistrer* → la vidéo démarre en parallèle, le niveau d'entrée s'anime (`LevelMeter`), l'arrêt fige une prise réécoutable calée sur la vidéo. **Attendu** : refus micro → message d'erreur explicite, pas de crash. | `src/lib/__tests__/voiceRecorder.test.ts`, `src/components/__tests__/VoiceRecorder.test.tsx`, `src/components/ui/__tests__/RecordBar.test.tsx` |
 | **Réinitialisation (ST 2.2)** | Après une prise : *Recommencer* → confirmation, la prise est effacée, le curseur revient à 0, une nouvelle prise est possible sans recharger la page. | `src/lib/__tests__/audioBlobStore.test.ts`, `src/components/__tests__/VoiceRecorder.test.tsx` |
 
 ### Epic 3 — Export et partage
@@ -183,6 +183,8 @@ npm run worker                             # autre terminal — requis hors DATA
 | Fonctionnalité | Procédure | Test automatisé |
 |---|---|---|
 | **Outil de script réservé aux modérateurs (ST 12.1)** | (1) Déconnecté, ouvrir `/admin/scripts/mock-002` → redirection vers `/connexion?next=/admin/scripts/mock-002`. (2) Connecté avec un compte standard → page « Accès refusé », aucun formulaire. (3) `curl -X POST localhost:3000/api/extraits/mock-002/script -H 'Content-Type: application/json' -d '{"lignes":[]}'` → `401` ; avec le cookie d'un compte standard → `403`. (4) Compte `MODERATEUR` → ajout d'une ligne + *Envoyer* → `201`, ligne visible dans le prompteur de `/extraits/mock-002`. (5) `GET /api/extraits/mock-001/script` reste accessible sans compte. | `src/app/api/extraits/[id]/script/__tests__/route.test.ts`, `src/lib/__tests__/authGuard.test.ts`, `src/app/admin/scripts/[extraitId]/__tests__/AdminScriptEditorClient.test.tsx` |
+| **Lecteur EMBED fiabilisé (ST 12.2)** | `/dev/lecteur`, source EMBED vers une URL bloquée (ex. une page refusant l'intégration) → après le délai d'attente, message « chargement … expiré » ; source EMBED valide → aucune erreur, bouton *Signaler le début de la lecture* fait avancer l'estimation de position. | `src/components/__tests__/VideoPlayer.test.tsx` |
+| **Suite de tests sans exclusion (ST 12.3 / 12.4)** | `npm test` puis `npm run test:ci` → mêmes fichiers exécutés, aucun échec (hors tests d'intégration si Postgres/Redis/MinIO ne tournent pas). `vitest.config.ts` ne contient plus de liste `KNOWN_FAILING`. | `src/components/__tests__/VoiceRecorder.test.tsx`, toute la suite Vitest |
 
 ## Scripts disponibles
 
@@ -193,7 +195,7 @@ npm run worker                             # autre terminal — requis hors DATA
 | `npm run start` | Démarre le serveur de production (après build) |
 | `npm run lint` | Lint du projet |
 | `npm test` | Lance la suite de tests complète (Vitest) |
-| `npm run test:ci` | Suite utilisée par la CI — exclut 3 fichiers dont les échecs sont préexistants et documentés (`VideoPlayer.test.tsx`, `VoiceRecorder.test.tsx`, `AdminScriptEditorClient.test.tsx`), cf. `vitest.config.ts` et dev-note ST 11.3 |
+| `npm run test:ci` | Alias de `npm test` utilisé par la CI — aucune exclusion depuis ST 12.4 |
 | `npm run test:e2e` | Parcours de bout en bout (Playwright) — voir `e2e/README.md` |
 | `npm run test:e2e:ui` | Idem en mode interactif |
 | `npm run test:watch` | Lance les tests en mode watch |

@@ -7,22 +7,10 @@ import path from "node:path";
 // les mêmes variables (`DATABASE_URL` de test, secrets de test, MinIO local).
 loadEnvConfig(process.cwd(), true /* dev = true : `.env.test` prioritaire */);
 
-// ST 11.3 — fichiers de test dont l'échec est préexistant, documenté et sans
-// rapport avec les stories en cours. `npm run test:ci` (CI) les exclut le
-// temps qu'un correctif dédié soit livré ; `npm test` (local) continue de les
-// exécuter pour qu'ils restent visibles.
-//
-// Détection via `npm_lifecycle_event` (nom du script npm en cours) — évite
-// une dépendance type `cross-env` pour passer une variable sous Windows.
-// Chaque exclusion porte un ticket de suivi daté :
-//   Claude output/dev-note/dev-notes-ST11.3-env-dev-test.md
-const IS_CI_RUN =
-  process.env.npm_lifecycle_event === "test:ci" || process.env.TEST_CI === "1";
-const KNOWN_FAILING = [
-  "**/VideoPlayer.test.tsx", //           FANDUB-TEST-1 — échéance 2026-10-03
-  "**/VoiceRecorder.test.tsx", //         FANDUB-TEST-2 — échéance 2026-10-03
-  "**/AdminScriptEditorClient.test.tsx", // FANDUB-TEST-3 — échéance 2026-10-03
-];
+// ST 12.4 — plus aucune exclusion de test : les 3 fichiers autrefois listés
+// dans `KNOWN_FAILING` (FANDUB-TEST-1/2/3, ST 11.3) sont corrigés par ST 12.1
+// à 12.3. `npm test` et `npm run test:ci` exécutent désormais la même suite ;
+// ne pas réintroduire de liste d'exclusion sans ticket daté.
 
 export default defineConfig({
   test: {
@@ -43,8 +31,6 @@ export default defineConfig({
       ...configDefaults.exclude,
       "**/.trunk/**",
       "**/e2e/**",
-      // Activé uniquement par `npm run test:ci`.
-      ...(IS_CI_RUN ? KNOWN_FAILING : []),
     ],
   },
   resolve: {
