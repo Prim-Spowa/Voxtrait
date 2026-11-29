@@ -50,4 +50,4 @@
 
 ## Prochaines actions
 - Relire et fusionner la PR #38 une fois la CI verte.
-- Accès au dossier `D:\Claude\Doublage\Claude output` pour cadrer F4.
+- Trancher les décisions ouvertes du backlog (section « Ambiguïtés ») ou lancer un nouveau lot.
