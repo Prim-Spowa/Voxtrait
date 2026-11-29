@@ -2,7 +2,8 @@
 
 **État :** ✅ Livré le 2026-11-29 — PR [#38](https://github.com/Prim-Spowa/Voxtrait/pull/38) (`finition-epic-12` → `main`)
 **CI :** ✅ verte (2026-11-29) — `test` : 92 fichiers / 854 tests, intégrations Postgres, MinIO, Redis et FFmpeg comprises ; `tsc` global OK ; `e2e` OK. MinIO remplacé par les images Chainguard (`minio/minio` retiré de Docker Hub).
-**Reste ouvert :** F4 (stories restantes du backlog, accès au dossier `Claude output/` requis) 
+**F4 (2026-11-29) :** sans objet. Le backlog `Claude output/stories-techniques-site-doublage.md` compte 32 stories (ST 1.1 → 11.4), toutes livrées et fusionnées (PR #1 → #37). Aucune story n'est « non commencée ».
+**Reste ouvert :** décisions du porteur de projet listées dans la section « Ambiguïtés » du backlog, et hors-périmètre du lot (E2E `fixme`, promotion de modérateur, export EMBED, déploiement) 
 - CDC validé : message d'âge accepté ; aucune échéance ; seul appelant de `POST /api/extraits/:id/script` = `AdminScriptEditorClient` (vérifié dans le code).
 **Mode :** reprise d'un projet existant (pas de redémarrage du pipeline)
 
