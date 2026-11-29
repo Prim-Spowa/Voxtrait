@@ -69,6 +69,21 @@ describe("registerUtilisateur", () => {
     expect(delegate.create).not.toHaveBeenCalled();
   });
 
+  it("refuse côté serveur une inscription de moins de 15 ans (ST 12.5)", async () => {
+    const delegate = { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() } satisfies UtilisateurDelegate;
+    const error = await registerUtilisateur(delegate, hasher, { ...VALID, age: 14 }).catch(
+      (e) => e
+    );
+    expect(error).toBeInstanceOf(RegistrationValidationError);
+    expect(error.fieldErrors.age).toBe("Vous devez avoir au moins 15 ans pour créer un compte.");
+    expect(delegate.create).not.toHaveBeenCalled();
+  });
+
+  it("accepte une inscription à 15 ans exactement (ST 12.5)", async () => {
+    const user = await registerUtilisateur(mockUtilisateurDelegate, hasher, { ...VALID, age: 15 });
+    expect(user.age).toBe(15);
+  });
+
   it("rejette un âge non entier", async () => {
     const delegate = { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() } satisfies UtilisateurDelegate;
     const error = await registerUtilisateur(delegate, hasher, { ...VALID, age: 28.5 }).catch(

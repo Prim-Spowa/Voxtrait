@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   AGE_MAX_REALISTE,
-  AGE_MIN_REALISTE,
+  AGE_MINIMUM_INSCRIPTION,
+  AGE_MINIMUM_MESSAGE,
   assessPasswordStrength,
   collectLoginErrors,
   collectRegistrationErrors,
@@ -118,16 +119,21 @@ describe("collectRegistrationErrors", () => {
     expect(collectRegistrationErrors({ ...ok, age: undefined }).age).toMatch(/requis/i);
     expect(collectRegistrationErrors({ ...ok, age: NaN }).age).toMatch(/requis/i);
     expect(collectRegistrationErrors({ ...ok, age: 12.5 }).age).toMatch(/entier/i);
-    expect(collectRegistrationErrors({ ...ok, age: AGE_MIN_REALISTE - 1 }).age).toMatch(
-      /compris entre/i
-    );
     expect(collectRegistrationErrors({ ...ok, age: AGE_MAX_REALISTE + 1 }).age).toMatch(
       /compris entre/i
     );
   });
 
-  it("accepte les bornes d'âge réalistes incluses", () => {
-    expect(collectRegistrationErrors({ ...ok, age: AGE_MIN_REALISTE }).age).toBeUndefined();
+  it("refuse un âge inférieur à 15 ans avec le message dédié (ST 12.5)", () => {
+    expect(AGE_MINIMUM_INSCRIPTION).toBe(15);
+    expect(collectRegistrationErrors({ ...ok, age: 14 }).age).toBe(
+      "Vous devez avoir au moins 15 ans pour créer un compte."
+    );
+    expect(collectRegistrationErrors({ ...ok, age: 0 }).age).toBe(AGE_MINIMUM_MESSAGE);
+  });
+
+  it("accepte les bornes d'âge incluses (15 et 120 ans)", () => {
+    expect(collectRegistrationErrors({ ...ok, age: 15 }).age).toBeUndefined();
     expect(collectRegistrationErrors({ ...ok, age: AGE_MAX_REALISTE }).age).toBeUndefined();
   });
 
