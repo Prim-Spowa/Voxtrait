@@ -1,7 +1,7 @@
 # PROJET — Voxtrait
 
-**Étape en cours :** 7 — livraison (branche + PR) — démo du MVP validée le 2026-11-29 17:15 ; documentation `docs/06-documentation.md` rédigée — étapes 1 à 4 validées le 2026-11-29 ; F4 différé faute d'accès à `Claude output/`
-**Branche :** `finition-epic-12` (4 commits, non poussée)
+**État :** ✅ Livré le 2026-11-29 — PR [#38](https://github.com/Prim-Spowa/Voxtrait/pull/38) (`finition-epic-12` → `main`)
+**Reste ouvert :** F4 (stories restantes du backlog, accès au dossier `Claude output/` requis) ; confirmation par la CI des tests d'intégration `st9.1` / `st9.2`
 - CDC validé : message d'âge accepté ; aucune échéance ; seul appelant de `POST /api/extraits/:id/script` = `AdminScriptEditorClient` (vérifié dans le code).
 **Mode :** reprise d'un projet existant (pas de redémarrage du pipeline)
 
@@ -47,5 +47,5 @@
 **Tests (2026-11-29, après le lot) :** 840 OK / 0 KO / 2 skipped. Les fichiers `st9.1` (Prisma) et `st9.2` (MinIO) ne se chargent pas dans l'environnement de développement de Claude : moteur Prisma non téléchargeable, pas de MinIO. → à confirmer par la CI de la PR.
 
 ## Prochaines actions
-- ✋ Démonstration du MVP, puis documentation (`docs/06-documentation.md`) et PR.
+- Relire et fusionner la PR #38 une fois la CI verte.
 - Accès au dossier `D:\Claude\Doublage\Claude output` pour cadrer F4.
