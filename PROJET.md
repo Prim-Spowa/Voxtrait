@@ -1,6 +1,7 @@
 # PROJET — Voxtrait
 
 **État :** ✅ Livré le 2026-11-29 — PR [#38](https://github.com/Prim-Spowa/Voxtrait/pull/38) (`finition-epic-12` → `main`)
+**Bloquant CI (hors lot, touche aussi `main`) :** l'étape « Démarre MinIO » échoue car MinIO a retiré `minio/minio` et `minio/mc` de Docker Hub (sept. 2026), et quay.io refuse les téléchargements anonymes. Le job `test` s'arrête avant Vitest ; le job `e2e` est vert. Il faut choisir une image de remplacement (CI + `docker-compose.yml`).
 **Reste ouvert :** F4 (stories restantes du backlog, accès au dossier `Claude output/` requis) ; confirmation par la CI des tests d'intégration `st9.1` / `st9.2`
 - CDC validé : message d'âge accepté ; aucune échéance ; seul appelant de `POST /api/extraits/:id/script` = `AdminScriptEditorClient` (vérifié dans le code).
 **Mode :** reprise d'un projet existant (pas de redémarrage du pipeline)
