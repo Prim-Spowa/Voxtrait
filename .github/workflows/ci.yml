@@ -81,13 +81,18 @@ jobs:
       - name: Injecte le jeu de données de démonstration
         run: npm run db:seed
 
+      # MinIO a retiré `minio/minio` de Docker Hub (sept. 2026) et quay.io
+      # refuse les téléchargements anonymes : image Chainguard (gratuite, seul
+      # le tag `latest` est public). Elle tourne en UID 65532 et ne contient
+      # ni `curl` ni `mc` — d'où un répertoire de données sous /tmp (inscriptible
+      # par tous) et l'attente ci-dessous faite depuis l'hôte.
       - name: Démarre MinIO
         run: |
           docker run -d --name minio \
             -p 9000:9000 -p 9001:9001 \
             -e MINIO_ROOT_USER=minioadmin \
             -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio:RELEASE.2024-08-29T01-40-52Z server /data --console-address ":9001"
+            cgr.dev/chainguard/minio:latest server /tmp/minio-data --console-address ":9001"
 
       - name: Attend MinIO
         run: |
@@ -99,6 +104,7 @@ jobs:
             sleep 1
           done
           echo "MinIO n'a pas répondu à temps." >&2
+          docker logs minio >&2 || true
           exit 1
 
       - name: Crée le bucket MinIO de test (fandub-dev)
