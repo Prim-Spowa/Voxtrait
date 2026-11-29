@@ -1,6 +1,6 @@
 # PROJET — Voxtrait
 
-**Étape en cours :** 5 — développement terminé (✋ démonstration du MVP) — étapes 1 à 4 validées le 2026-11-29 ; F4 différé faute d'accès à `Claude output/`
+**Étape en cours :** 7 — livraison (branche + PR) — démo du MVP validée le 2026-11-29 17:15 ; documentation `docs/06-documentation.md` rédigée — étapes 1 à 4 validées le 2026-11-29 ; F4 différé faute d'accès à `Claude output/`
 **Branche :** `finition-epic-12` (4 commits, non poussée)
 - CDC validé : message d'âge accepté ; aucune échéance ; seul appelant de `POST /api/extraits/:id/script` = `AdminScriptEditorClient` (vérifié dans le code).
 **Mode :** reprise d'un projet existant (pas de redémarrage du pipeline)

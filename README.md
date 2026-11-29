@@ -2,6 +2,8 @@
 
 Site web permettant de parcourir une bibliothèque d'extraits vidéo (films, séries, dessins animés FR/US/JP) et de les redoubler pour le plaisir, dans un cadre créatif et non commercial.
 
+Lot de finition (Epic 12, ST 12.1 → 12.5) : [`docs/`](./docs/) (besoin, cahier des charges, stories, documentation) et [`PROJET.md`](./PROJET.md).
+
 Voir [`Claude output/cahier-des-charges-site-doublage.md`](./Claude%20output/cahier-des-charges-site-doublage.md) pour le contexte fonctionnel complet, [`Claude output/user-stories-site-doublage.md`](./Claude%20output/user-stories-site-doublage.md) et [`Claude output/stories-techniques-site-doublage.md`](./Claude%20output/stories-techniques-site-doublage.md) pour le détail produit et technique.
 
 ## Stack
@@ -303,4 +305,7 @@ src/
 prisma/
   schema.prisma   # Modèle de données
   migrations/     # Migrations SQL
+docs/             # Livrables du lot de finition (Epic 12)
+e2e/              # Parcours Playwright
+scripts/          # Worker BullMQ, contrôle de l'environnement
 ```
