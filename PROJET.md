@@ -1,0 +1,38 @@
+# PROJET — Voxtrait
+
+**Étape en cours :** 4 — stack + stories techniques ST 12.1–12.5 (✋ en attente de validation avant code) — étapes 1 à 3 validées le 2026-11-29 (MVP = US 12.1–12.5) ; F4 différé faute d'accès à `Claude output/`
+- CDC validé : message d'âge accepté ; aucune échéance ; seul appelant de `POST /api/extraits/:id/script` = `AdminScriptEditorClient` (vérifié dans le code).
+**Mode :** reprise d'un projet existant (pas de redémarrage du pipeline)
+
+## Étape 0 — Synthèse de départ (audit du dépôt `Prim-Spowa/Voxtrait`, commit `e41a2ab`)
+
+- **Objectif :** site de doublage amateur (fandub) — parcourir une bibliothèque d'extraits vidéo FR/US/JP, enregistrer sa voix synchronisée sur le script, exporter/partager le doublage. Cadre créatif, non commercial.
+- **Utilisateurs :** visiteurs (doublage sans compte), membres (import, favoris, historique), modérateurs, ayants droit (notice-and-takedown).
+- **Stack en place :** Next.js 14 (App Router) + TypeScript, Prisma/PostgreSQL, Redis + BullMQ (worker), FFmpeg, MinIO (S3), Vitest, Playwright, CI GitHub Actions.
+- **Livré :** ST 1.1 → 11.4 (11 epics : bibliothèque, enregistrement, export/partage, comptes, import, espace privé, modération, favoris, infra, cohérence, design system/outillage).
+- **Tests (mesurés le 2026-11-29) :** 820 OK / 7 KO / 2 skipped.
+  - 7 échecs = les 3 fichiers `KNOWN_FAILING` (FANDUB-TEST-1/2/3), échéance du 2026-10-03 dépassée.
+  - Intégration Postgres/MinIO non exécutables dans l'environnement de reprise (moteur Prisma non téléchargeable) — à vérifier en CI.
+- **Restes identifiés dans le code :**
+  1. 3 tests en échec connu (VideoPlayer EMBED, VoiceRecorder, AdminScriptEditorClient).
+  2. 4 parcours E2E en `test.fixme` (import, espace privé, modération, retrait) faute de fixtures (compte modérateur seedé, worker).
+  3. `/admin/scripts/:id` et `POST /api/extraits/:id/script` **sans contrôle d'accès** (bloquant avant mise en ligne).
+  4. Aucun seuil d'âge légal à l'inscription (point en suspens ST 4.1).
+  5. Aucune promotion de modérateur hors SQL manuel.
+  6. Export impossible pour les extraits `EMBED` (limite connue ST 3.1).
+  7. Aucun pipeline de déploiement en production.
+  8. Décisions « à confirmer » : badge « Contenu retiré » des favoris (ST 8.1), durée « rester connecté » 30 j (ST 4.2).
+- **Zone floue majeure :** le dossier `Claude output/` (cahier des charges, stories techniques, notes de dev) est ignoré par git et n'est pas accessible ici → impossible de savoir s'il reste des stories non démarrées au-delà de ST 11.4.
+
+## Décisions validées (réponses du 2026-11-29)
+- Périmètre : dette + stories restantes du backlog existant.
+- Prioritaires : sécuriser `/admin/scripts` (F1), corriger les 3 tests KO (F2).
+- Âge minimum à l'inscription : 15 ans (F3).
+- Livraison : branche + pull request GitHub.
+
+## Hypothèses
+- [Hypothèse] Les comptes existants de moins de 15 ans ne sont pas affectés.
+
+## Prochaines actions
+- ✋ Validation de `docs/01-besoin.md`.
+- Accès au dossier `D:\Claude\Doublage\Claude output` pour cadrer F4.

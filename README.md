@@ -97,7 +97,7 @@ npm run worker                             # autre terminal — requis hors DATA
 |---|---|---|
 | **Listing + filtres + recherche (ST 1.1)** | Depuis `/bibliotheque` : (1) la grille affiche 20 extraits + pagination ; (2) filtre *Origine = Japon* → seuls les extraits JP restent ; (3) filtre *Type = Film* cumulable ; (4) recherche « Réverbérations » → 1 résultat ; (5) recherche sans correspondance → message « aucun résultat », aucun extrait `EN_ATTENTE`/`REJETE` visible. **Attendu** : filtres cumulatifs reflétés dans l'URL, pagination `aria-live`. | `src/lib/__tests__/extraits.test.ts`, `src/components/__tests__/BibliothequeListing.test.tsx`, `e2e/bibliotheque.spec.ts` |
 | **Lecteur vidéo EMBED + UPLOAD (ST 1.2)** | QA dédiée : `/dev/lecteur` (hors production) — basculer entre une source EMBED et une source UPLOAD, vérifier lecture/pause/seek et l'absence de contrôles natifs indésirables. En conditions réelles : `/extraits/mock-001` (EMBED YouTube) et `/extraits/mock-002` (UPLOAD, fichier servi par `/api/media/play/*`). **Attendu** : la scène vidéo reste noire dans les deux thèmes. | `src/lib/__tests__/videoPlayer.test.ts`, `src/components/__tests__/VideoPlayer.test.tsx` *(3 tests EMBED en échec connu — FANDUB-TEST-1)* |
-| **Script synchronisé + cas « pas de script » (ST 1.3)** | `/extraits/mock-001` : lancer la lecture, la ligne active du prompteur suit l'horodatage (silence volontaire entre 5,4 s et 5,9 s → aucune ligne surlignée). `/extraits/mock-002` : aucun script → le prompteur affiche l'état vide sans casser la mise en page. QA : `/dev/script-sync`. Édition interne : `/admin/scripts/mock-002` (⚠️ non authentifié). | `src/lib/__tests__/script.test.ts`, `src/components/__tests__/ScriptSynchronise.test.tsx`, `src/components/ui/__tests__/Prompter.test.tsx` |
+| **Script synchronisé + cas « pas de script » (ST 1.3)** | `/extraits/mock-001` : lancer la lecture, la ligne active du prompteur suit l'horodatage (silence volontaire entre 5,4 s et 5,9 s → aucune ligne surlignée). `/extraits/mock-002` : aucun script → le prompteur affiche l'état vide sans casser la mise en page. QA : `/dev/script-sync`. Édition interne : `/admin/scripts/mock-002`, **compte `MODERATEUR` requis** depuis ST 12.1. | `src/lib/__tests__/script.test.ts`, `src/components/__tests__/ScriptSynchronise.test.tsx`, `src/components/ui/__tests__/Prompter.test.tsx` |
 
 ### Epic 2 — Enregistrement vocal
 
@@ -177,6 +177,12 @@ npm run worker                             # autre terminal — requis hors DATA
 |---|---|---|
 | **Design system + bascule de thème « mode scène » (ST 11.1)** | `TopBar` : l'interrupteur *Mode scène* (`Switch`) bascule `data-theme` sur `<html>` (via `useTheme`) ; le choix persiste après rechargement (localStorage). QA visuelle page par page contre `Claude output/Design system Doublure arcade/` dans les deux thèmes ; prompteur et scène vidéo restent noirs dans les deux. | `src/components/ui/__tests__/useTheme.test.tsx`, `src/components/ui/__tests__/Switch.test.tsx`, tests des composants `src/components/ui/__tests__/*` |
 | **Environnement reproductible (ST 11.3)** | Depuis un `checkout` vierge : `docker compose up -d && npm ci && npm run dev:setup && npm run dev` → application fonctionnelle. `npm run test:e2e` → parcours actifs verts. Démontage : `npm run dev:reset`. Cf. [`e2e/README.md`](./e2e/README.md). | `e2e/*.spec.ts`, `scripts/dev-setup-check.mjs` |
+
+### Epic 12 — Finition avant mise en ligne
+
+| Fonctionnalité | Procédure | Test automatisé |
+|---|---|---|
+| **Outil de script réservé aux modérateurs (ST 12.1)** | (1) Déconnecté, ouvrir `/admin/scripts/mock-002` → redirection vers `/connexion?next=/admin/scripts/mock-002`. (2) Connecté avec un compte standard → page « Accès refusé », aucun formulaire. (3) `curl -X POST localhost:3000/api/extraits/mock-002/script -H 'Content-Type: application/json' -d '{"lignes":[]}'` → `401` ; avec le cookie d'un compte standard → `403`. (4) Compte `MODERATEUR` → ajout d'une ligne + *Envoyer* → `201`, ligne visible dans le prompteur de `/extraits/mock-002`. (5) `GET /api/extraits/mock-001/script` reste accessible sans compte. | `src/app/api/extraits/[id]/script/__tests__/route.test.ts`, `src/lib/__tests__/authGuard.test.ts`, `src/app/admin/scripts/[extraitId]/__tests__/AdminScriptEditorClient.test.tsx` |
 
 ## Scripts disponibles
 

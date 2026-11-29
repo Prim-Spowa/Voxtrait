@@ -29,8 +29,8 @@ export const DEFAULT_POST_LOGIN_PATH = "/mon-espace";
  *
  * `/admin/moderation` (ST 7.2) : le middleware ne contrôle ici que la
  * **présence** du cookie ; le contrôle de **rôle** (`MODERATEUR`) est fait côté
- * serveur (`exigerModerateur`, page + endpoints). `/admin/scripts` (ST 1.3)
- * reste non listé (outil de contenu non protégé à ce stade).
+ * serveur (`exigerModerateur`, page + endpoints). `/admin/scripts` (outil de
+ * saisie des scripts, ST 1.3) suit le même modèle depuis ST 12.1.
  */
 const PROTECTED_PREFIXES = [
   "/mon-espace",
@@ -40,6 +40,10 @@ const PROTECTED_PREFIXES = [
   // `/admin/moderation`, le middleware ne vérifie ici que la présence du
   // cookie ; le rôle `MODERATEUR` est contrôlé côté serveur.
   "/admin/demandes-retrait",
+  // ST 12.1 : outil de saisie des scripts (ST 1.3), réservé aux modérateurs.
+  // Présence du cookie ici ; rôle vérifié par la page et par `POST
+  // /api/extraits/:id/script` (`exigerModerateur`).
+  "/admin/scripts",
 ] as const;
 
 /**

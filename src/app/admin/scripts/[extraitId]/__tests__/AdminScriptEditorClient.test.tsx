@@ -20,15 +20,18 @@ describe("AdminScriptEditorClient", () => {
     vi.unstubAllGlobals();
   });
 
-  it("affiche le bandeau d'avertissement sur l'absence de contrôle d'accès", async () => {
+  // ST 12.1 : la page est désormais réservée aux modérateurs (garde dans
+  // `page.tsx`) — l'ancien bandeau « sans contrôle d'accès » a disparu.
+  it("n'affiche plus de bandeau d'avertissement sur le contrôle d'accès", async () => {
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       jsonResponse({ extraitId: "mock-001", lignes: [] })
     );
 
     render(<AdminScriptEditorClient extraitId="mock-001" />);
 
-    expect(screen.getByText(/sans contrôle d'accès/i)).toBeInTheDocument();
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/sans contrôle d'accès/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("charge et affiche le script existant au montage", async () => {
@@ -119,6 +122,28 @@ describe("AdminScriptEditorClient", () => {
       expect(screen.getByText(/Ligne 1 : texte requis\./i)).toBeInTheDocument();
     });
     // Le lot en attente n'est vidé qu'après un succès confirmé.
+    expect(screen.getByTestId("liste-attente")).toHaveTextContent("Bonjour");
+  });
+
+  it.each([
+    [401, /votre session a expiré/i],
+    [403, /seule l'équipe de modération peut modifier les scripts/i],
+  ])("affiche un message explicite si l'envoi est refusé (%i) — ST 12.1", async (status, attendu) => {
+    (fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(jsonResponse({ extraitId: "mock-001", lignes: [] }))
+      .mockResolvedValueOnce(jsonResponse({ error: "Refusé." }, false, status));
+
+    const user = userEvent.setup();
+    render(<AdminScriptEditorClient extraitId="mock-001" />);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+
+    await user.type(screen.getByLabelText(/texte de la réplique/i), "Bonjour");
+    await user.type(screen.getByLabelText(/début \(s\)/i), "0");
+    await user.type(screen.getByLabelText(/fin \(s\)/i), "1.5");
+    await user.click(screen.getByRole("button", { name: /ajouter à la liste d'attente/i }));
+    await user.click(screen.getByRole("button", { name: /envoyer 1 ligne/i }));
+
+    await waitFor(() => expect(screen.getByText(attendu)).toBeInTheDocument());
     expect(screen.getByTestId("liste-attente")).toHaveTextContent("Bonjour");
   });
 

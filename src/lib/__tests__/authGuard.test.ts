@@ -16,6 +16,12 @@ describe("isProtectedPath", () => {
     }
   });
 
+  it("protège l'outil de saisie des scripts (ST 12.1)", () => {
+    for (const p of ["/admin/scripts", "/admin/scripts/mock-001"]) {
+      expect(isProtectedPath(p), p).toBe(true);
+    }
+  });
+
   it("laisse passer les routes publiques", () => {
     for (const p of ["/", "/bibliotheque", "/connexion", "/inscription", "/doublage/abc", "/api/doublages"]) {
       expect(isProtectedPath(p), p).toBe(false);

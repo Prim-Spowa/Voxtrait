@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { validateScriptLigneInput, type ScriptLigneInput } from "@/lib/scriptClient";
 import type { ScriptLigneDTO, ScriptResponse } from "@/types/script";
@@ -24,11 +23,11 @@ import type { ScriptLigneDTO, ScriptResponse } from "@/types/script";
  * insérées, soit aucune (erreur affichée, rien n'est perdu côté client — le
  * lot en attente n'est vidé qu'après un succès confirmé par le serveur).
  *
- * ⚠️ **Aucun contrôle d'accès.** Aucun système d'authentification/rôles
- * n'existe encore dans le projet (ST 4.x, non développé à ce stade) — cf.
- * avertissement identique dans `route.ts`. Le bandeau ci-dessous rend ce
- * point visible à quiconque ouvre la page, en attendant une story dédiée à
- * la protection de cet outil.
+ * Accès réservé aux modérateurs (ST 12.1) : la page parente vérifie le rôle
+ * (`exigerModerateur`) avant de rendre ce composant, et `POST
+ * /api/extraits/:id/script` le revérifie côté serveur. Ce composant traite
+ * néanmoins les réponses `401` / `403` (session expirée ou rôle retiré entre
+ * l'ouverture de la page et l'envoi) avec un message explicite.
  */
 export interface AdminScriptEditorClientProps {
   extraitId: string;
@@ -61,6 +60,20 @@ const EXEMPLE_IMPORT = JSON.stringify(
   null,
   2
 );
+
+/**
+ * Message affiché quand l'envoi du lot est refusé (ST 12.1) : `401` et `403`
+ * reçoivent un libellé actionnable plutôt qu'un code brut.
+ */
+export function messageErreurEnvoi(status: number, serverMessage?: string): string {
+  if (status === 401) {
+    return "Votre session a expiré : reconnectez-vous pour enregistrer le script.";
+  }
+  if (status === 403) {
+    return "Seule l'équipe de modération peut modifier les scripts.";
+  }
+  return serverMessage ?? `Erreur ${status}`;
+}
 
 export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientProps) {
   const [existing, setExisting] = useState<ScriptLigneDTO[] | null>(null);
@@ -169,7 +182,7 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(body?.error ?? `Erreur ${res.status}`);
+        throw new Error(messageErreurEnvoi(res.status, body?.error));
       }
       setSubmitState("success");
       setSubmitMessage(`${body.inserted} ligne(s) importée(s) avec succès.`);
@@ -199,27 +212,6 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
         <h1 style={{ margin: 0, fontSize: "var(--text-title)" }}>
           Script — {extraitId} <span style={{ color: "var(--text-muted)" }}>(ST 1.3)</span>
         </h1>
-        <p
-          role="alert"
-          style={{
-            margin: 0,
-            display: "flex",
-            alignItems: "flex-start",
-            gap: "var(--space-2)",
-            padding: "var(--space-3)",
-            background: "var(--state-warning)",
-            color: "var(--text-on-accent)",
-            borderRadius: "var(--radius-control)",
-            fontSize: "var(--text-body-sm)",
-          }}
-        >
-          <Icon name="alert-triangle" size={16} />
-          <span>
-            Outil interne sans contrôle d&apos;accès : n&apos;importe qui connaissant cette URL peut
-            modifier le script. À protéger avant mise en production (cf. ST 4.x, comptes et rôles —
-            non développé à ce stade).
-          </span>
-        </p>
       </header>
 
       <section style={CARD_STYLE} aria-labelledby="script-existant">
