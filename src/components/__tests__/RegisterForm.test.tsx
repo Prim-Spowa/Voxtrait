@@ -169,6 +169,20 @@ describe("RegisterForm", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("affiche le message d'âge minimum sous le champ et n'envoie rien (ST 12.5)", async () => {
+    const fetchImpl = vi.fn();
+    const user = userEvent.setup();
+    render(<RegisterForm fetchImpl={fetchImpl as unknown as typeof fetch} />);
+
+    await fillForm(user, { age: "14" });
+    await user.click(screen.getByRole("button", { name: /Créer mon compte/i }));
+
+    expect(
+      await screen.findByText("Vous devez avoir au moins 15 ans pour créer un compte.")
+    ).toBeInTheDocument();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("transmet nom, prénom et âge (nombre) au serveur (mise à jour ST 4.1)", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       jsonResponse(201, {

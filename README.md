@@ -2,6 +2,8 @@
 
 Site web permettant de parcourir une bibliothèque d'extraits vidéo (films, séries, dessins animés FR/US/JP) et de les redoubler pour le plaisir, dans un cadre créatif et non commercial.
 
+Lot de finition (Epic 12, ST 12.1 → 12.5) : [`docs/`](./docs/) (besoin, cahier des charges, stories, documentation) et [`PROJET.md`](./PROJET.md).
+
 Voir [`Claude output/cahier-des-charges-site-doublage.md`](./Claude%20output/cahier-des-charges-site-doublage.md) pour le contexte fonctionnel complet, [`Claude output/user-stories-site-doublage.md`](./Claude%20output/user-stories-site-doublage.md) et [`Claude output/stories-techniques-site-doublage.md`](./Claude%20output/stories-techniques-site-doublage.md) pour le détail produit et technique.
 
 ## Stack
@@ -49,19 +51,21 @@ Fournir une instance PostgreSQL, Redis et un stockage S3 par vos propres moyens,
 
 `npm run db:seed` (ST 9.1) injecte un jeu de données de **démonstration** (dev/démo) — extraits (bibliothèque, ST 1.1) et lignes de script (ST 1.3) — équivalent à l'ancien mode `DATA_SOURCE=mock`, mais dans la vraie base Postgres locale. Script idempotent (`prisma/seed.ts`), à relancer sans risque après un `prisma migrate reset`. Ce jeu de données de démonstration reste **distinct du contenu réel** (import utilisateur via ST 5.1/9.5, validé en modération via l'Epic 7) : ses extraits portent le même statut de modération (`StatutModeration` — `VALIDE`/`EN_ATTENTE`/`REJETE`) qu'un contenu réel obtiendrait, sans traitement de faveur (ST 10.5). Aucun pipeline de déploiement en production n'existe à ce jour dans ce dépôt et ni `npm run build` ni `npm start` n'invoquent `db:seed` — mais par sécurité, le script refuse par défaut de s'exécuter avec `NODE_ENV=production` (`assertSeedAllowed`, [`src/lib/seedGuard.ts`](./src/lib/seedGuard.ts)), échappatoire explicite `ALLOW_PRODUCTION_SEED=true` pour un futur environnement de démo légitimement en `NODE_ENV=production` — ST 10.5.
 
+> **Images MinIO (2026-11-29)** : MinIO a retiré `minio/minio` et `minio/mc` de Docker Hub et quay.io refuse les téléchargements anonymes. `docker-compose.yml` et la CI utilisent désormais `cgr.dev/chainguard/minio` et `cgr.dev/chainguard/minio-client` (tag `latest`, seul tag gratuit). Les éditions communautaires récentes de MinIO ont retiré la plupart des fonctions de la console web ; l'API S3 (port 9000), seule utilisée par l'application, est inchangée.
+
 Le service `minio` de `docker-compose.yml` (ST 9.2, consolidé par ST 11.3) démarre un MinIO local (compatible S3) sur `http://localhost:9000`, avec le bucket `fandub-dev` créé automatiquement (service `minio-init`) — identifiants et bucket déjà alignés avec le repli par défaut de `getObjectStorageConfig` (`src/lib/objectStorage.ts`), donc rien à ajouter dans `.env` pour développer en local. Console web : `http://localhost:9001` (`minioadmin` / `minioadmin`). Sans ce service, les endpoints d'import (`POST /api/import/upload-url`, `POST /api/import`) et de génération du doublage (`POST /api/doublages`) échoueront en essayant de joindre le stockage réel — sauf en mode `DATA_SOURCE=mock` (adaptateurs mockés, sans dépendance à MinIO).
 
 ## Tests
 
 ```bash
-npm test          # suite complète (Vitest) — inclut les 3 tests à corriger
-npm run test:ci   # suite de la CI — exclut ces 3 tests (cf. ci-dessous)
+npm test          # suite complète (Vitest)
+npm run test:ci   # même suite, alias utilisé par la CI
 npm run test:e2e  # parcours de bout en bout (Playwright) — voir e2e/README.md
 ```
 
 Les tests chargent `.env.test` (versionné, base `fandub_test`, secrets de test), source unique partagée local / CI. La base de test et les services doivent être disponibles : `docker compose up -d`, puis `DATABASE_URL` de `.env.test` migrée et seedée (`cp .env.test .env && npx prisma migrate deploy && npm run db:seed`, ou base `fandub_test` dédiée).
 
-`npm run test:ci` exclut 3 fichiers dont l'échec est préexistant et documenté (`VideoPlayer.test.tsx`, `VoiceRecorder.test.tsx`, `AdminScriptEditorClient.test.tsx`) — liste et tickets de suivi datés dans [`vitest.config.ts`](./vitest.config.ts) (`KNOWN_FAILING`) et [`Claude output/dev-note/dev-notes-ST11.3-env-dev-test.md`](./Claude%20output/dev-note/dev-notes-ST11.3-env-dev-test.md). Objectif : `npm test` ≡ `npm run test:ci`.
+`npm test` et `npm run test:ci` exécutent exactement la même suite : plus aucun fichier n'est exclu depuis ST 12.4 (anciens FANDUB-TEST-1/2/3, corrigés par ST 12.1 à 12.3).
 
 Les E2E Playwright couvrent aujourd'hui la bibliothèque → extrait → export et l'inscription/déconnexion ; les parcours import, favoris/historique, modération et demande de retrait sont scaffoldés (`test.fixme`) en attendant l'outillage de fixtures — voir [`e2e/README.md`](./e2e/README.md).
 
@@ -96,14 +100,14 @@ npm run worker                             # autre terminal — requis hors DATA
 | Fonctionnalité | Procédure | Test automatisé |
 |---|---|---|
 | **Listing + filtres + recherche (ST 1.1)** | Depuis `/bibliotheque` : (1) la grille affiche 20 extraits + pagination ; (2) filtre *Origine = Japon* → seuls les extraits JP restent ; (3) filtre *Type = Film* cumulable ; (4) recherche « Réverbérations » → 1 résultat ; (5) recherche sans correspondance → message « aucun résultat », aucun extrait `EN_ATTENTE`/`REJETE` visible. **Attendu** : filtres cumulatifs reflétés dans l'URL, pagination `aria-live`. | `src/lib/__tests__/extraits.test.ts`, `src/components/__tests__/BibliothequeListing.test.tsx`, `e2e/bibliotheque.spec.ts` |
-| **Lecteur vidéo EMBED + UPLOAD (ST 1.2)** | QA dédiée : `/dev/lecteur` (hors production) — basculer entre une source EMBED et une source UPLOAD, vérifier lecture/pause/seek et l'absence de contrôles natifs indésirables. En conditions réelles : `/extraits/mock-001` (EMBED YouTube) et `/extraits/mock-002` (UPLOAD, fichier servi par `/api/media/play/*`). **Attendu** : la scène vidéo reste noire dans les deux thèmes. | `src/lib/__tests__/videoPlayer.test.ts`, `src/components/__tests__/VideoPlayer.test.tsx` *(3 tests EMBED en échec connu — FANDUB-TEST-1)* |
-| **Script synchronisé + cas « pas de script » (ST 1.3)** | `/extraits/mock-001` : lancer la lecture, la ligne active du prompteur suit l'horodatage (silence volontaire entre 5,4 s et 5,9 s → aucune ligne surlignée). `/extraits/mock-002` : aucun script → le prompteur affiche l'état vide sans casser la mise en page. QA : `/dev/script-sync`. Édition interne : `/admin/scripts/mock-002` (⚠️ non authentifié). | `src/lib/__tests__/script.test.ts`, `src/components/__tests__/ScriptSynchronise.test.tsx`, `src/components/ui/__tests__/Prompter.test.tsx` |
+| **Lecteur vidéo EMBED + UPLOAD (ST 1.2)** | QA dédiée : `/dev/lecteur` (hors production) — basculer entre une source EMBED et une source UPLOAD, vérifier lecture/pause/seek et l'absence de contrôles natifs indésirables. En conditions réelles : `/extraits/mock-001` (EMBED YouTube) et `/extraits/mock-002` (UPLOAD, fichier servi par `/api/media/play/*`). **Attendu** : la scène vidéo reste noire dans les deux thèmes. | `src/lib/__tests__/videoPlayer.test.ts`, `src/components/__tests__/VideoPlayer.test.tsx` |
+| **Script synchronisé + cas « pas de script » (ST 1.3)** | `/extraits/mock-001` : lancer la lecture, la ligne active du prompteur suit l'horodatage (silence volontaire entre 5,4 s et 5,9 s → aucune ligne surlignée). `/extraits/mock-002` : aucun script → le prompteur affiche l'état vide sans casser la mise en page. QA : `/dev/script-sync`. Édition interne : `/admin/scripts/mock-002`, **compte `MODERATEUR` requis** depuis ST 12.1. | `src/lib/__tests__/script.test.ts`, `src/components/__tests__/ScriptSynchronise.test.tsx`, `src/components/ui/__tests__/Prompter.test.tsx` |
 
 ### Epic 2 — Enregistrement vocal
 
 | Fonctionnalité | Procédure | Test automatisé |
 |---|---|---|
-| **Enregistrement synchronisé (ST 2.1)** | `/dev/enregistrement` ou `/extraits/mock-001` : autoriser le micro, cliver *Enregistrer* → la vidéo démarre en parallèle, le niveau d'entrée s'anime (`LevelMeter`), l'arrêt fige une prise réécoutable calée sur la vidéo. **Attendu** : refus micro → message d'erreur explicite, pas de crash. | `src/lib/__tests__/voiceRecorder.test.ts`, `src/components/__tests__/VoiceRecorder.test.tsx` *(échec connu jsdom — FANDUB-TEST-2)*, `src/components/ui/__tests__/RecordBar.test.tsx` |
+| **Enregistrement synchronisé (ST 2.1)** | `/dev/enregistrement` ou `/extraits/mock-001` : autoriser le micro, cliver *Enregistrer* → la vidéo démarre en parallèle, le niveau d'entrée s'anime (`LevelMeter`), l'arrêt fige une prise réécoutable calée sur la vidéo. **Attendu** : refus micro → message d'erreur explicite, pas de crash. | `src/lib/__tests__/voiceRecorder.test.ts`, `src/components/__tests__/VoiceRecorder.test.tsx`, `src/components/ui/__tests__/RecordBar.test.tsx` |
 | **Réinitialisation (ST 2.2)** | Après une prise : *Recommencer* → confirmation, la prise est effacée, le curseur revient à 0, une nouvelle prise est possible sans recharger la page. | `src/lib/__tests__/audioBlobStore.test.ts`, `src/components/__tests__/VoiceRecorder.test.tsx` |
 
 ### Epic 3 — Export et partage
@@ -117,7 +121,7 @@ npm run worker                             # autre terminal — requis hors DATA
 
 | Fonctionnalité | Procédure | Test automatisé |
 |---|---|---|
-| **Inscription (ST 4.1)** | `/inscription` : e-mail, mot de passe, nom, prénom, âge (5–120). Validation partagée client/serveur (`fieldErrors`). Succès → cookie de session `httpOnly` posé, utilisateur connecté. E-mail déjà pris → `409`. Rate limiting : 5 tentatives / 10 min par IP (`429`). ⚠️ aucun seuil d'âge légal appliqué (point en suspens ST 4.1). | `src/lib/__tests__/auth.test.ts`, `src/lib/__tests__/password.test.ts`, `src/components/__tests__/RegisterForm.test.tsx` |
+| **Inscription (ST 4.1)** | `/inscription` : e-mail, mot de passe, nom, prénom, âge (15–120). Validation partagée client/serveur (`fieldErrors`). Succès → cookie de session `httpOnly` posé, utilisateur connecté. E-mail déjà pris → `409`. Rate limiting : 5 tentatives / 10 min par IP (`429`). Âge minimum **15 ans** depuis ST 12.5. | `src/lib/__tests__/auth.test.ts`, `src/lib/__tests__/password.test.ts`, `src/components/__tests__/RegisterForm.test.tsx` |
 | **Connexion / « rester connecté » / déconnexion révoquée (ST 4.2)** | `/connexion` : identifiants valides → session. Case *Rester connecté* → session longue (30 j, valeur à valider). *Déconnexion* → `POST /api/auth/logout` **révoque réellement** la session côté serveur (Redis, ST 9.4) : réutiliser le cookie capturé avant déconnexion sur `GET /api/auth/session` → `401`. | `src/lib/__tests__/session.test.ts`, `src/lib/__tests__/sessionStore.test.ts`, `src/components/__tests__/LoginForm.test.tsx`, `src/components/__tests__/LogoutButton.test.tsx`, `e2e/auth.spec.ts` |
 | **Acceptation des CGU (ST 4.3)** | Connecté, visiter `/cgu` → *Accepter* → `POST /api/auth/cgu` enregistre la version courante des CGU sur le compte. Tant que non accepté, l'accès à l'import est refusé (`403` sur `POST /api/import/upload-url`). | `src/lib/__tests__/cgu.test.ts` |
 
@@ -178,6 +182,15 @@ npm run worker                             # autre terminal — requis hors DATA
 | **Design system + bascule de thème « mode scène » (ST 11.1)** | `TopBar` : l'interrupteur *Mode scène* (`Switch`) bascule `data-theme` sur `<html>` (via `useTheme`) ; le choix persiste après rechargement (localStorage). QA visuelle page par page contre `Claude output/Design system Doublure arcade/` dans les deux thèmes ; prompteur et scène vidéo restent noirs dans les deux. | `src/components/ui/__tests__/useTheme.test.tsx`, `src/components/ui/__tests__/Switch.test.tsx`, tests des composants `src/components/ui/__tests__/*` |
 | **Environnement reproductible (ST 11.3)** | Depuis un `checkout` vierge : `docker compose up -d && npm ci && npm run dev:setup && npm run dev` → application fonctionnelle. `npm run test:e2e` → parcours actifs verts. Démontage : `npm run dev:reset`. Cf. [`e2e/README.md`](./e2e/README.md). | `e2e/*.spec.ts`, `scripts/dev-setup-check.mjs` |
 
+### Epic 12 — Finition avant mise en ligne
+
+| Fonctionnalité | Procédure | Test automatisé |
+|---|---|---|
+| **Outil de script réservé aux modérateurs (ST 12.1)** | (1) Déconnecté, ouvrir `/admin/scripts/mock-002` → redirection vers `/connexion?next=/admin/scripts/mock-002`. (2) Connecté avec un compte standard → page « Accès refusé », aucun formulaire. (3) `curl -X POST localhost:3000/api/extraits/mock-002/script -H 'Content-Type: application/json' -d '{"lignes":[]}'` → `401` ; avec le cookie d'un compte standard → `403`. (4) Compte `MODERATEUR` → ajout d'une ligne + *Envoyer* → `201`, ligne visible dans le prompteur de `/extraits/mock-002`. (5) `GET /api/extraits/mock-001/script` reste accessible sans compte. | `src/app/api/extraits/[id]/script/__tests__/route.test.ts`, `src/lib/__tests__/authGuard.test.ts`, `src/app/admin/scripts/[extraitId]/__tests__/AdminScriptEditorClient.test.tsx` |
+| **Lecteur EMBED fiabilisé (ST 12.2)** | `/dev/lecteur`, source EMBED vers une URL bloquée (ex. une page refusant l'intégration) → après le délai d'attente, message « chargement … expiré » ; source EMBED valide → aucune erreur, bouton *Signaler le début de la lecture* fait avancer l'estimation de position. | `src/components/__tests__/VideoPlayer.test.tsx` |
+| **Suite de tests sans exclusion (ST 12.3 / 12.4)** | `npm test` puis `npm run test:ci` → mêmes fichiers exécutés, aucun échec (hors tests d'intégration si Postgres/Redis/MinIO ne tournent pas). `vitest.config.ts` ne contient plus de liste `KNOWN_FAILING`. | `src/components/__tests__/VoiceRecorder.test.tsx`, toute la suite Vitest |
+| **Âge minimum de 15 ans à l'inscription (ST 12.5)** | `/inscription` : âge `14` → message « Vous devez avoir au moins 15 ans pour créer un compte. » sous le champ, aucun appel réseau. Contournement : `curl -X POST localhost:3000/api/auth/register` avec `"age":14` → `400`, `fieldErrors.age`. Âge `15` → compte créé. Un compte existant de moins de 15 ans se connecte toujours. | `src/lib/__tests__/authClient.test.ts`, `src/lib/__tests__/auth.test.ts`, `src/components/__tests__/RegisterForm.test.tsx` |
+
 ## Scripts disponibles
 
 | Commande | Description |
@@ -187,7 +200,7 @@ npm run worker                             # autre terminal — requis hors DATA
 | `npm run start` | Démarre le serveur de production (après build) |
 | `npm run lint` | Lint du projet |
 | `npm test` | Lance la suite de tests complète (Vitest) |
-| `npm run test:ci` | Suite utilisée par la CI — exclut 3 fichiers dont les échecs sont préexistants et documentés (`VideoPlayer.test.tsx`, `VoiceRecorder.test.tsx`, `AdminScriptEditorClient.test.tsx`), cf. `vitest.config.ts` et dev-note ST 11.3 |
+| `npm run test:ci` | Alias de `npm test` utilisé par la CI — aucune exclusion depuis ST 12.4 |
 | `npm run test:e2e` | Parcours de bout en bout (Playwright) — voir `e2e/README.md` |
 | `npm run test:e2e:ui` | Idem en mode interactif |
 | `npm run test:watch` | Lance les tests en mode watch |
@@ -294,4 +307,7 @@ src/
 prisma/
   schema.prisma   # Modèle de données
   migrations/     # Migrations SQL
+docs/             # Livrables du lot de finition (Epic 12)
+e2e/              # Parcours Playwright
+scripts/          # Worker BullMQ, contrôle de l'environnement
 ```

@@ -139,6 +139,12 @@ function EmbedPlayer({
   const [elapsed, setElapsed] = useState(0);
   const clockRef = useRef<FallbackClockHandle | null>(null);
   const reportedRef = useRef(false);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  // ST 12.2 — drapeau synchrone du chargement, lu par le callback du délai
+  // d'attente. L'état `loaded` (rendu) n'est visible qu'au rendu suivant : un
+  // `load` survenu dans le même lot que l'expiration du délai était ignoré et
+  // un faux « chargement expiré » s'affichait.
+  const loadedRef = useRef(false);
 
   // L'horloge de secours n'est créée qu'une fois (montage) mais doit toujours
   // notifier la version la plus récente de `onTimeUpdate` — d'où l'indirection
@@ -155,12 +161,25 @@ function EmbedPlayer({
   useEffect(() => {
     if (loaded || failed) return;
     const timer = setTimeout(() => {
+      if (loadedRef.current) return;
       setFailed(
         "Le chargement de la source embarquée a expiré. Elle est peut-être bloquée ou indisponible."
       );
     }, loadTimeoutMs);
     return () => clearTimeout(timer);
   }, [loaded, failed, loadTimeoutMs]);
+
+  // ST 12.2 — React n'attache pas `onError` sur une `<iframe>` (seul `load`
+  // est écouté pour cet élément) : le gestionnaire JSX était du code mort.
+  // On écoute donc l'évènement natif `error` directement sur l'élément.
+  useEffect(() => {
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    const handleError = () =>
+      setFailed("La source embarquée n'a pas pu être chargée (bloquée ou indisponible).");
+    iframe.addEventListener("error", handleError);
+    return () => iframe.removeEventListener("error", handleError);
+  }, []);
 
   useEffect(() => {
     const clock = createFallbackClock({
@@ -211,10 +230,11 @@ function EmbedPlayer({
           allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none" }}
-          onLoad={() => setLoaded(true)}
-          onError={() =>
-            setFailed("La source embarquée n'a pas pu être chargée (bloquée ou indisponible).")
-          }
+          ref={iframeRef}
+          onLoad={() => {
+            loadedRef.current = true;
+            setLoaded(true);
+          }}
         />
       </div>
 

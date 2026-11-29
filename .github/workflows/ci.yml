@@ -6,14 +6,9 @@
 # d'intégration Postgres de `src/lib/__tests__/st9.1-postgres.integration.test.ts`)
 # contre une vraie base, migrée et seedée comme en local.
 #
-# `npm run test:ci` (et non `npm test`) : exclut 3 fichiers de test dont les
-# échecs sont préexistants et sans rapport avec les stories en cours
-# (`VideoPlayer.test.tsx`, `VoiceRecorder.test.tsx`, `AdminScriptEditorClient.test.tsx`).
-# La liste et les tickets de suivi datés sont dans `vitest.config.ts`
-# (`KNOWN_FAILING`) et `Claude output/dev-note/dev-notes-ST11.3-env-dev-test.md`.
-# `npm test` (en local) continue de les exécuter : ils restent visibles pour
-# qui travaille sur ces composants. La 4e exclusion historique
-# (`useClipPlayback.test.jsx`) a été retirée : le fichier n'existe plus (ST 11.3).
+# `npm run test:ci` est un alias de `npm test` (`vitest run`) : depuis ST 12.4
+# plus aucun fichier n'est exclu (anciens FANDUB-TEST-1/2/3 corrigés par
+# ST 12.1 à 12.3). L'alias est conservé pour la stabilité de ce workflow.
 #
 # ST 9.3 « Traitement vidéo réel (ffprobe/FFmpeg) et file de jobs réelle » —
 # DoD explicite : « CI verte (FFmpeg/Redis disponibles en CI) ». Ajouts :
@@ -86,13 +81,18 @@ jobs:
       - name: Injecte le jeu de données de démonstration
         run: npm run db:seed
 
+      # MinIO a retiré `minio/minio` de Docker Hub (sept. 2026) et quay.io
+      # refuse les téléchargements anonymes : image Chainguard (gratuite, seul
+      # le tag `latest` est public). Elle tourne en UID 65532 et ne contient
+      # ni `curl` ni `mc` — d'où un répertoire de données sous /tmp (inscriptible
+      # par tous) et l'attente ci-dessous faite depuis l'hôte.
       - name: Démarre MinIO
         run: |
           docker run -d --name minio \
             -p 9000:9000 -p 9001:9001 \
             -e MINIO_ROOT_USER=minioadmin \
             -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio:RELEASE.2024-08-29T01-40-52Z server /data --console-address ":9001"
+            cgr.dev/chainguard/minio:latest server /tmp/minio-data --console-address ":9001"
 
       - name: Attend MinIO
         run: |
@@ -104,6 +104,7 @@ jobs:
             sleep 1
           done
           echo "MinIO n'a pas répondu à temps." >&2
+          docker logs minio >&2 || true
           exit 1
 
       - name: Crée le bucket MinIO de test (fandub-dev)

@@ -45,17 +45,24 @@ export const PASSWORD_MAX_LENGTH = 128;
  * technique) : « nom, prénom, âge » — découpage en tâches : « nom/prénom non
  * vides, âge entier dans une borne réaliste ».
  *
- * `AGE_MIN_REALISTE` / `AGE_MAX_REALISTE` sont des bornes **techniques** (âge
- * humain plausible), pas un seuil légal de majorité/consentement. La story
- * signale explicitement ce point comme non tranché : « âge minimum
- * d'inscription non défini par le cahier des charges — à trancher avec le
- * porteur de projet avant mise en production (mineurs, RGPD) ». Aucune règle
- * d'âge minimum liée au consentement n'est donc appliquée ici — cf. notes de
- * dev pour ce point en suspens.
+ * Âge : ST 12.5 tranche le point laissé ouvert par ST 4.1 (« âge minimum
+ * d'inscription non défini — à trancher avec le porteur de projet »).
+ *  - `AGE_MINIMUM_INSCRIPTION` (15 ans) est un seuil **légal** : âge du
+ *    consentement numérique en France (RGPD art. 8, loi Informatique et
+ *    Libertés art. 45). Il repose sur l'âge déclaré, sans justificatif, et
+ *    ne s'applique qu'à l'inscription (les comptes existants ne sont pas
+ *    réévalués à la connexion).
+ *  - `AGE_MAX_REALISTE` reste une borne **technique** (âge humain plausible).
+ *
+ * Règle appliquée par `collectRegistrationErrors`, partagée par le formulaire
+ * (`RegisterForm`) et par `POST /api/auth/register` (`registerUtilisateur`).
  */
 export const NOM_MAX_LENGTH = 100;
-export const AGE_MIN_REALISTE = 5;
+export const AGE_MINIMUM_INSCRIPTION = 15;
 export const AGE_MAX_REALISTE = 120;
+
+/** Message affiché sous le champ âge quand l'âge déclaré est inférieur au minimum (ST 12.5). */
+export const AGE_MINIMUM_MESSAGE = `Vous devez avoir au moins ${AGE_MINIMUM_INSCRIPTION} ans pour créer un compte.`;
 
 /**
  * Validation de forme d'une adresse e-mail.
@@ -189,8 +196,10 @@ export function collectRegistrationErrors(input: RegistrationInput): Registratio
     errors.age = "L'âge est requis.";
   } else if (!Number.isInteger(input.age)) {
     errors.age = "L'âge doit être un nombre entier.";
-  } else if (input.age < AGE_MIN_REALISTE || input.age > AGE_MAX_REALISTE) {
-    errors.age = `L'âge doit être compris entre ${AGE_MIN_REALISTE} et ${AGE_MAX_REALISTE} ans.`;
+  } else if (input.age < AGE_MINIMUM_INSCRIPTION) {
+    errors.age = AGE_MINIMUM_MESSAGE;
+  } else if (input.age > AGE_MAX_REALISTE) {
+    errors.age = `L'âge doit être compris entre ${AGE_MINIMUM_INSCRIPTION} et ${AGE_MAX_REALISTE} ans.`;
   }
 
   // ST 4.3 — acceptation des CGU obligatoire à l'inscription (« Modale/étape
