@@ -1,6 +1,7 @@
 # PROJET — Voxtrait
 
-**Étape en cours :** 4 — stack + stories techniques ST 12.1–12.5 (✋ en attente de validation avant code) — étapes 1 à 3 validées le 2026-11-29 (MVP = US 12.1–12.5) ; F4 différé faute d'accès à `Claude output/`
+**Étape en cours :** 5 — développement terminé (✋ démonstration du MVP) — étapes 1 à 4 validées le 2026-11-29 ; F4 différé faute d'accès à `Claude output/`
+**Branche :** `finition-epic-12` (4 commits, non poussée)
 - CDC validé : message d'âge accepté ; aucune échéance ; seul appelant de `POST /api/extraits/:id/script` = `AdminScriptEditorClient` (vérifié dans le code).
 **Mode :** reprise d'un projet existant (pas de redémarrage du pipeline)
 
@@ -33,6 +34,18 @@
 ## Hypothèses
 - [Hypothèse] Les comptes existants de moins de 15 ans ne sont pas affectés.
 
+## Avancement du développement (branche `finition-epic-12`)
+
+| Story | État | Commit |
+|---|---|---|
+| ST 12.1 Outil de script réservé aux modérateurs | ✅ | `a041cc7` |
+| ST 12.2 Lecteur EMBED (2 bugs) + shim fake timers | ✅ | `2a4fed5` |
+| ST 12.3 Tests VoiceRecorder | ✅ (aucun changement de code) | `2a4fed5` |
+| ST 12.4 Fin de `KNOWN_FAILING` | ✅ | ST 12.4 |
+| ST 12.5 Âge minimum 15 ans | ✅ | ST 12.5 |
+
+**Tests (2026-11-29, après le lot) :** 840 OK / 0 KO / 2 skipped. Les fichiers `st9.1` (Prisma) et `st9.2` (MinIO) ne se chargent pas dans l'environnement de développement de Claude : moteur Prisma non téléchargeable, pas de MinIO. → à confirmer par la CI de la PR.
+
 ## Prochaines actions
-- ✋ Validation de `docs/01-besoin.md`.
+- ✋ Démonstration du MVP, puis documentation (`docs/06-documentation.md`) et PR.
 - Accès au dossier `D:\Claude\Doublage\Claude output` pour cadrer F4.
