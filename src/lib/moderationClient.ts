@@ -297,7 +297,15 @@ export interface DecisionModerationView {
     | "REJET_SIGNALEMENT"
     | "RETRAIT_CONTENU"
     | "SUSPENSION_COMPTE"
-    | "RETRAIT_AYANT_DROIT";
+    | "RETRAIT_AYANT_DROIT"
+    // Epic 13 — catalogue administré (ST 13.1 → 13.6).
+    | "PUBLICATION_IMPORT"
+    | "REFUS_IMPORT"
+    | "PUBLICATION_ADMIN"
+    | "RETRAIT_ADMIN"
+    | "RESTAURATION_ADMIN"
+    | "SUPPRESSION_DEFINITIVE"
+    | "CHANGEMENT_ROLE";
   moderateurId: string | null;
   signalementId: string | null;
   contenuType: TypeContenuSignale | null;

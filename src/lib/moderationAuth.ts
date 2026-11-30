@@ -18,7 +18,7 @@
 import { prisma } from "@/lib/prisma";
 import type { UtilisateurDelegate } from "@/lib/auth";
 import { readActiveSessionFromCookieStore, type ReadonlyCookieStore } from "@/lib/session";
-import { peutModerer, RoleInsuffisantError, type RoleUtilisateur } from "@/lib/authz";
+import { aAuMoinsLeRole, RoleInsuffisantError, type RoleUtilisateur } from "@/lib/authz";
 
 /** Aucune session valide — mène à un `401`. */
 export class NonAuthentifieError extends Error {
@@ -34,13 +34,19 @@ export interface ModerateurCourant {
 }
 
 /**
- * Résout le modérateur courant à partir du store de cookies, ou lève :
+ * Résout le compte courant à partir du store de cookies et exige un rôle
+ * minimal (ST 13.0, généralise la garde de ST 7.2). Lève :
  *  - `NonAuthentifieError` (`401`) : cookie absent / jeton invalide / expiré,
  *    ou compte introuvable / suspendu ;
- *  - `RoleInsuffisantError` (`403`) : compte valide mais rôle < `MODERATEUR`.
+ *  - `RoleInsuffisantError` (`403`) : compte valide mais rôle < `minimum`.
+ *
+ * Le compte est relu en base à chaque appel : une rétrogradation
+ * (`npm run admin:retrograder`, ST 13.1) ou une suspension prend effet dès la
+ * requête suivante.
  */
-export async function exigerModerateur(
-  cookieStore: ReadonlyCookieStore
+export async function exigerRole(
+  cookieStore: ReadonlyCookieStore,
+  minimum: RoleUtilisateur
 ): Promise<ModerateurCourant> {
   const payload = await readActiveSessionFromCookieStore(cookieStore);
   if (!payload) throw new NonAuthentifieError();
@@ -51,7 +57,17 @@ export async function exigerModerateur(
   if (!user || user.statut === "SUSPENDU") throw new NonAuthentifieError();
 
   const role = (user.role ?? "UTILISATEUR") as RoleUtilisateur;
-  if (!peutModerer(role)) throw new RoleInsuffisantError("MODERATEUR");
+  if (!aAuMoinsLeRole(role, minimum)) throw new RoleInsuffisantError(minimum);
 
   return { utilisateurId: user.id, role };
+}
+
+/** Garde `MODERATEUR` (ou `ADMIN`) — ST 7.2 ; alias de `exigerRole`. */
+export function exigerModerateur(cookieStore: ReadonlyCookieStore): Promise<ModerateurCourant> {
+  return exigerRole(cookieStore, "MODERATEUR");
+}
+
+/** Garde `ADMIN` — gestion du catalogue (ST 13.4 → 13.6). */
+export function exigerAdmin(cookieStore: ReadonlyCookieStore): Promise<ModerateurCourant> {
+  return exigerRole(cookieStore, "ADMIN");
 }
