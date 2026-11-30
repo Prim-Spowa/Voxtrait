@@ -55,10 +55,11 @@ test.describe("Bibliothèque → extrait → export", () => {
   });
 
   test("la page de l'extrait expose la surface d'export", async ({ page }) => {
-    await page.goto("/extraits/mock-001");
+    // Extrait UPLOAD : seul ce type de source peut être mixé par FFmpeg.
+    await page.goto("/extraits/mock-002");
 
     await expect(
-      page.getByRole("heading", { name: "L'Odyssée Stellaire — Pilote" }),
+      page.getByRole("heading", { name: "Réverbérations" }),
     ).toBeVisible();
     // ST 10.4 — la surface d'export (`DoublageExport`) est présente sur la
     // page publique de l'extrait. Le bouton n'apparaît qu'après un
@@ -67,5 +68,16 @@ test.describe("Bibliothèque → extrait → export", () => {
     await expect(
       page.getByText("Terminez un enregistrement pour pouvoir générer"),
     ).toBeVisible();
+  });
+
+  test("un extrait YouTube/Vimeo intégré annonce que l'export est indisponible", async ({
+    page,
+  }) => {
+    await page.goto("/extraits/mock-001");
+
+    await expect(
+      page.getByRole("heading", { name: "L'Odyssée Stellaire — Pilote" }),
+    ).toBeVisible();
+    await expect(page.getByTestId("doublage-export-indisponible")).toBeVisible();
   });
 });
