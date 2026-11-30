@@ -17,7 +17,9 @@
     "db:seed": "prisma db seed",
     "dev:setup": "prisma migrate dev && prisma db seed && node scripts/dev-setup-check.mjs",
     "dev:reset": "prisma migrate reset --force && docker compose down -v",
-    "worker": "tsx scripts/worker.ts"
+    "worker": "tsx scripts/worker.ts",
+    "admin:promouvoir": "tsx scripts/adminRole.ts ADMIN",
+    "admin:retrograder": "tsx scripts/adminRole.ts UTILISATEUR"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
