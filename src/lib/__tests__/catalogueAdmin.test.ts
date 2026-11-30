@@ -1,0 +1,142 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  ExtraitIntrouvableError,
+  listerExtraitsAdmin,
+  listerImportsEnAttente,
+  MotifRefusInvalideError,
+  publierImport,
+  refuserImport,
+  restaurerExtraitAdmin,
+  retirerExtraitAdmin,
+  TransitionInterditeError,
+} from "../catalogueAdmin";
+import { CATALOGUE_ADMIN_LIMITE, validerMotifRefus } from "../catalogueAdminClient";
+import { creerCatalogueEnMemoire, extrait } from "./fakes/catalogueStore";
+
+function deps(initial = [extrait({ id: "e1" })]) {
+  const { store, lignes } = creerCatalogueEnMemoire(initial);
+  const journal = { create: vi.fn().mockResolvedValue({}) };
+  return { deps: { extraits: store, journal }, lignes, journal };
+}
+
+describe("ST 13.2 — validation des imports", () => {
+  it("liste la file du plus ancien au plus récent, avec importeur et certification", async () => {
+    const { deps: d } = deps([
+      extrait({ id: "recent", dateCreation: new Date("2026-11-20T00:00:00Z") }),
+      extrait({ id: "ancien", dateCreation: new Date("2026-11-02T00:00:00Z") }),
+      extrait({ id: "publie", statut: "VALIDE" }),
+    ]);
+    const file = await listerImportsEnAttente(d.extraits);
+    expect(file.map((i) => i.id)).toEqual(["ancien", "recent"]);
+    expect(file[0]).toMatchObject({
+      importeur: { prenom: "Léa", nom: "Martin", email: "lea@exemple.fr" },
+      certificationDroitsLe: "2026-11-01T09:59:00.000Z",
+      dureeSecondes: 42,
+    });
+  });
+
+  it("publie un import et journalise PUBLICATION_IMPORT", async () => {
+    const { deps: d, lignes, journal } = deps();
+    await publierImport(d, { extraitId: "e1", moderateurId: "modo" });
+    expect(lignes.get("e1")?.statut).toBe("VALIDE");
+    expect(journal.create).toHaveBeenCalledWith({
+      action: "PUBLICATION_IMPORT",
+      moderateurId: "modo",
+      contenuType: "EXTRAIT",
+      contenuId: "e1",
+    });
+  });
+
+  it("refuse un import avec motif (trimé), stocké et journalisé", async () => {
+    const { deps: d, lignes, journal } = deps();
+    await refuserImport(d, { extraitId: "e1", moderateurId: "modo", motif: "  Son inaudible " });
+    expect(lignes.get("e1")).toMatchObject({ statut: "REJETE", motifRefus: "Son inaudible" });
+    expect(journal.create).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "REFUS_IMPORT", commentaire: "Son inaudible" })
+    );
+  });
+
+  it.each([
+    ["", "Le motif est obligatoire."],
+    ["   ", "Le motif est obligatoire."],
+    [undefined, "Le motif est obligatoire."],
+    ["x".repeat(501), "Le motif ne doit pas dépasser 500 caractères."],
+  ])("bloque un refus au motif invalide (%j)", async (motif, message) => {
+    const { deps: d, lignes, journal } = deps();
+    await expect(
+      refuserImport(d, { extraitId: "e1", moderateurId: "modo", motif })
+    ).rejects.toThrow(new MotifRefusInvalideError(message));
+    expect(lignes.get("e1")?.statut).toBe("EN_ATTENTE");
+    expect(journal.create).not.toHaveBeenCalled();
+  });
+
+  it("accepte un motif de 500 caractères exactement", () => {
+    expect(validerMotifRefus("x".repeat(500))).toBeNull();
+  });
+
+  it("refuse de traiter deux fois le même import (409)", async () => {
+    const { deps: d, journal } = deps();
+    await publierImport(d, { extraitId: "e1", moderateurId: "modo-a" });
+    const err = await publierImport(d, { extraitId: "e1", moderateurId: "modo-b" }).catch((e) => e);
+    expect(err).toBeInstanceOf(TransitionInterditeError);
+    expect(err.message).toBe("Cet import a déjà été traité.");
+    expect(err.statut).toBe("VALIDE");
+    expect(journal.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("signale un extrait introuvable (404)", async () => {
+    const { deps: d } = deps();
+    await expect(
+      publierImport(d, { extraitId: "absent", moderateurId: "modo" })
+    ).rejects.toBeInstanceOf(ExtraitIntrouvableError);
+  });
+});
+
+describe("ST 13.4 — catalogue : liste, retrait, restauration", () => {
+  it("liste tous les statuts, filtre par statut et par titre (insensible à la casse)", async () => {
+    const { deps: d } = deps([
+      extrait({ id: "a", titre: "Scène du pont", statut: "VALIDE" }),
+      extrait({ id: "b", titre: "Pont-Neuf", statut: "RETRAIT_ADMIN" }),
+      extrait({ id: "c", titre: "Autre", statut: "REJETE" }),
+    ]);
+    expect((await listerExtraitsAdmin(d.extraits, {})).items).toHaveLength(3);
+    expect((await listerExtraitsAdmin(d.extraits, { statut: "REJETE" })).items.map((e) => e.id)).toEqual(["c"]);
+    expect((await listerExtraitsAdmin(d.extraits, { q: "PONT" })).items.map((e) => e.id).sort()).toEqual(["a", "b"]);
+  });
+
+  it("signale une liste tronquée au-delà de la limite", async () => {
+    const nombreux = Array.from({ length: CATALOGUE_ADMIN_LIMITE + 1 }, (_, i) =>
+      extrait({ id: `e${i}`, statut: "VALIDE" })
+    );
+    const res = await listerExtraitsAdmin(creerCatalogueEnMemoire(nombreux).store, {});
+    expect(res.items).toHaveLength(CATALOGUE_ADMIN_LIMITE);
+    expect(res.tronque).toBe(true);
+  });
+
+  it("retire puis restaure un extrait publié, en journalisant chaque action", async () => {
+    const { deps: d, lignes, journal } = deps([extrait({ id: "e1", statut: "VALIDE" })]);
+    await retirerExtraitAdmin(d, { extraitId: "e1", adminId: "admin" });
+    expect(lignes.get("e1")?.statut).toBe("RETRAIT_ADMIN");
+    await restaurerExtraitAdmin(d, { extraitId: "e1", adminId: "admin" });
+    expect(lignes.get("e1")?.statut).toBe("VALIDE");
+    expect(journal.create.mock.calls.map((c) => c[0].action)).toEqual([
+      "RETRAIT_ADMIN",
+      "RESTAURATION_ADMIN",
+    ]);
+  });
+
+  it("ne restaure pas un retrait sur demande d'ayant droit", async () => {
+    const { deps: d, lignes } = deps([extrait({ id: "e1", statut: "RETRAIT_AYANT_DROIT" })]);
+    await expect(
+      restaurerExtraitAdmin(d, { extraitId: "e1", adminId: "admin" })
+    ).rejects.toBeInstanceOf(TransitionInterditeError);
+    expect(lignes.get("e1")?.statut).toBe("RETRAIT_AYANT_DROIT");
+  });
+
+  it("ne retire pas un extrait déjà refusé", async () => {
+    const { deps: d } = deps([extrait({ id: "e1", statut: "REJETE" })]);
+    await expect(
+      retirerExtraitAdmin(d, { extraitId: "e1", adminId: "admin" })
+    ).rejects.toBeInstanceOf(TransitionInterditeError);
+  });
+});

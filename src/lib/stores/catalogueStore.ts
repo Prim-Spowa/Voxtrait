@@ -1,0 +1,95 @@
+/**
+ * Adaptateur Prisma de `CatalogueStore` (`src/lib/catalogueAdmin.ts`) —
+ * Epic 13. Serveur uniquement.
+ */
+
+import { prisma } from "@/lib/prisma";
+import type { CatalogueStore, ExtraitCatalogue } from "@/lib/catalogueAdmin";
+import type { StatutExtrait } from "@/lib/catalogueAdminClient";
+
+interface ExtraitRow {
+  id: string;
+  titre: string;
+  origine: ExtraitCatalogue["origine"];
+  type: ExtraitCatalogue["type"];
+  source: ExtraitCatalogue["source"];
+  urlSource: string;
+  statut: StatutExtrait;
+  createdAt: Date;
+  dureeSecondes: number | null;
+  certificationDroitsLe: Date | null;
+  motifRefus: string | null;
+  importePar: { id: string; prenom: string; nom: string; email: string } | null;
+}
+
+interface ExtraitDelegate {
+  findUnique(args: unknown): Promise<ExtraitRow | null>;
+  findMany(args: unknown): Promise<ExtraitRow[]>;
+  updateMany(args: unknown): Promise<{ count: number }>;
+  create(args: unknown): Promise<{ id: string }>;
+}
+
+const INCLUDE_IMPORTEUR = {
+  importePar: { select: { id: true, prenom: true, nom: true, email: true } },
+} as const;
+
+function toEntity(row: ExtraitRow): ExtraitCatalogue {
+  return {
+    id: row.id,
+    titre: row.titre,
+    origine: row.origine,
+    type: row.type,
+    source: row.source,
+    urlSource: row.urlSource,
+    statut: row.statut,
+    dateCreation: row.createdAt,
+    dureeSecondes: row.dureeSecondes,
+    certificationDroitsLe: row.certificationDroitsLe,
+    motifRefus: row.motifRefus,
+    importeur: row.importePar,
+  };
+}
+
+export function getCatalogueStore(): CatalogueStore {
+  const extrait = (prisma as unknown as { extrait: ExtraitDelegate }).extrait;
+
+  return {
+    async trouver(id) {
+      const row = await extrait.findUnique({ where: { id }, include: INCLUDE_IMPORTEUR });
+      return row ? toEntity(row) : null;
+    },
+    async listerParStatut(statut) {
+      const rows = await extrait.findMany({
+        where: { statut },
+        orderBy: { createdAt: "asc" },
+        include: INCLUDE_IMPORTEUR,
+      });
+      return rows.map(toEntity);
+    },
+    async rechercher({ statut, q, limite }) {
+      const rows = await extrait.findMany({
+        where: {
+          ...(statut ? { statut } : {}),
+          ...(q ? { titre: { contains: q, mode: "insensitive" } } : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: limite,
+        include: INCLUDE_IMPORTEUR,
+      });
+      return rows.map(toEntity);
+    },
+    async changerStatutSi(id, depuis, vers, extra) {
+      const { count } = await extrait.updateMany({
+        where: { id, statut: { in: [...depuis] } },
+        data: {
+          statut: vers,
+          ...(extra && "motifRefus" in extra ? { motifRefus: extra.motifRefus } : {}),
+        },
+      });
+      return count > 0;
+    },
+    async creer(input) {
+      return extrait.create({ data: input, select: { id: true } });
+    },
+  };
+}

@@ -38,6 +38,12 @@ export function Dialog({
 }: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  // Epic 13 — `onClose` lu via une ref : un `onClose` en ligne (nouvelle
+  // fonction à chaque rendu) relançait l'effet, donc `panelRef.focus()`, à
+  // chaque frappe dans un champ du dialogue (saisie interrompue après le
+  // premier caractère). L'effet ne dépend plus que de `open`.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -45,9 +51,9 @@ export function Dialog({
     panelRef.current?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && onClose) {
+      if (event.key === "Escape" && onCloseRef.current) {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     }
     document.addEventListener("keydown", onKeyDown);
@@ -55,7 +61,7 @@ export function Dialog({
       document.removeEventListener("keydown", onKeyDown);
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

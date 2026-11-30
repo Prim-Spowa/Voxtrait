@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { Dialog } from "../Dialog";
 
@@ -42,5 +43,20 @@ describe("Dialog (ST 11.1)", () => {
       </Dialog>
     );
     expect(screen.getByRole("button", { name: "Télécharger" })).toBeInTheDocument();
+  });
+
+  it("ne vole pas le focus d'un champ quand onClose change à chaque rendu (Epic 13)", async () => {
+    function AvecChamp() {
+      const [valeur, setValeur] = useState("");
+      return (
+        <Dialog title="Refus" onClose={() => undefined}>
+          <label htmlFor="champ">Motif</label>
+          <input id="champ" value={valeur} onChange={(e) => setValeur(e.target.value)} />
+        </Dialog>
+      );
+    }
+    render(<AvecChamp />);
+    await userEvent.type(screen.getByLabelText("Motif"), "Son inaudible");
+    expect(screen.getByLabelText("Motif")).toHaveValue("Son inaudible");
   });
 });
