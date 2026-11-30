@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AjoutEmbedInvalideError,
   ajouterExtraitEmbed,
+  ConfirmationInvalideError,
+  refDepuisUrlMedia,
+  supprimerExtraitDefinitivement,
   ExtraitIntrouvableError,
   listerExtraitsAdmin,
   listerImportsEnAttente,
@@ -177,5 +180,93 @@ describe("ST 13.4 — ajout d'un lien YouTube / Vimeo", () => {
     expect(Object.keys(err.fieldErrors).sort()).toEqual(["origine", "titre", "type", "url"]);
     expect(lignes.size).toBe(0);
     expect(journal.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("ST 13.6 — suppression définitive", () => {
+  const fichierDoublage = "/api/media/download/doublages/output/d1.mp4?exp=1&sig=abc";
+
+  function suppression(initial = [extrait({ id: "e1", titre: "Scène du pont", source: "UPLOAD" })]) {
+    const { store, lignes, doublages } = creerCatalogueEnMemoire(initial, { e1: [fichierDoublage] });
+    const journal = { create: vi.fn().mockResolvedValue({}) };
+    const fichiers = { delete: vi.fn().mockResolvedValue(undefined) };
+    const signalerEchec = vi.fn();
+    return { deps: { extraits: store, journal, fichiers, signalerEchec }, lignes, doublages, journal, fichiers, signalerEchec };
+  }
+
+  it.each([
+    ["https://site/api/media/play/imports/output/a.mp4", null],
+    ["/api/media/play/imports/output/a.mp4", "imports/output/a.mp4"],
+    ["/api/media/download/doublages/output/d.mp4?exp=1&sig=x", "doublages/output/d.mp4"],
+    ["/api/media/play/../../etc/passwd", null],
+    ["/api/media/play/imports/%2e%2e/x", null],
+    ["https://www.youtube.com/embed/abc123XYZ_0", null],
+    ["/api/media/play/", null],
+    ["", null],
+  ])("refDepuisUrlMedia(%j) → %j", (url, attendu) => {
+    expect(refDepuisUrlMedia(url)).toBe(attendu);
+  });
+
+  it("refuse une confirmation qui ne reprend pas exactement le titre, sans rien supprimer", async () => {
+    const { deps: d, lignes, fichiers } = suppression();
+    for (const confirmation of ["", "scène du pont", "Scène", undefined]) {
+      await expect(
+        supprimerExtraitDefinitivement(d, { extraitId: "e1", adminId: "admin", confirmationTitre: confirmation })
+      ).rejects.toBeInstanceOf(ConfirmationInvalideError);
+    }
+    expect(lignes.has("e1")).toBe(true);
+    expect(fichiers.delete).not.toHaveBeenCalled();
+  });
+
+  it("supprime en base, journalise puis nettoie la vidéo et les fichiers de doublage", async () => {
+    const { deps: d, lignes, doublages, journal, fichiers } = suppression();
+    const res = await supprimerExtraitDefinitivement(d, {
+      extraitId: "e1",
+      adminId: "admin",
+      confirmationTitre: "  Scène du pont ",
+    });
+
+    expect(lignes.has("e1")).toBe(false);
+    expect(doublages.has("e1")).toBe(false);
+    expect(journal.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "SUPPRESSION_DEFINITIVE",
+        contenuId: "e1",
+        commentaire: "« Scène du pont » (e1) — 1 doublage(s) supprimé(s)",
+      })
+    );
+    expect(fichiers.delete.mock.calls.map((c) => c[0]).sort()).toEqual([
+      "doublages/output/d1.mp4",
+      "imports/output/e1.mp4",
+    ]);
+    expect(res).toEqual({ doublagesSupprimes: 1, fichiersNonSupprimes: 0 });
+  });
+
+  it("ne tente pas de supprimer de fichier pour un extrait EMBED", async () => {
+    const { deps: d, fichiers } = suppression([
+      extrait({ id: "e1", titre: "Lien", source: "EMBED", urlSource: "https://www.youtube.com/embed/abc123XYZ_0" }),
+    ]);
+    await supprimerExtraitDefinitivement(d, { extraitId: "e1", adminId: "admin", confirmationTitre: "Lien" });
+    expect(fichiers.delete.mock.calls.map((c) => c[0])).toEqual(["doublages/output/d1.mp4"]);
+  });
+
+  it("ne bloque pas si le nettoyage des fichiers échoue : l'échec est signalé et compté", async () => {
+    const { deps: d, lignes, fichiers, signalerEchec } = suppression();
+    fichiers.delete.mockRejectedValue(new Error("stockage indisponible"));
+    const res = await supprimerExtraitDefinitivement(d, {
+      extraitId: "e1",
+      adminId: "admin",
+      confirmationTitre: "Scène du pont",
+    });
+    expect(lignes.has("e1")).toBe(false);
+    expect(res.fichiersNonSupprimes).toBe(2);
+    expect(signalerEchec).toHaveBeenCalledTimes(2);
+  });
+
+  it("signale un extrait introuvable", async () => {
+    const { deps: d } = suppression();
+    await expect(
+      supprimerExtraitDefinitivement(d, { extraitId: "absent", adminId: "admin", confirmationTitre: "x" })
+    ).rejects.toBeInstanceOf(ExtraitIntrouvableError);
   });
 });

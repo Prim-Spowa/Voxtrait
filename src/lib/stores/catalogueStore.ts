@@ -50,8 +50,20 @@ function toEntity(row: ExtraitRow): ExtraitCatalogue {
   };
 }
 
+interface TransactionClient {
+  doublage: {
+    findMany(args: unknown): Promise<{ fichierUrl: string }[]>;
+    deleteMany(args: unknown): Promise<{ count: number }>;
+  };
+  favori: { deleteMany(args: unknown): Promise<{ count: number }> };
+  extrait: { delete(args: unknown): Promise<unknown> };
+}
+
 export function getCatalogueStore(): CatalogueStore {
   const extrait = (prisma as unknown as { extrait: ExtraitDelegate }).extrait;
+  const transaction = (
+    prisma as unknown as { $transaction<T>(fn: (tx: TransactionClient) => Promise<T>): Promise<T> }
+  ).$transaction.bind(prisma);
 
   return {
     async trouver(id) {
@@ -90,6 +102,21 @@ export function getCatalogueStore(): CatalogueStore {
     },
     async creer(input) {
       return extrait.create({ data: input, select: { id: true } });
+    },
+    async supprimerDefinitivement(id) {
+      // ST 13.6 — tout ou rien côté base. `Doublage` et `Favori` n'ont pas de
+      // clé étrangère vers `Extrait` (supprimés explicitement) ; les lignes de
+      // script partent en cascade (`onDelete: Cascade`).
+      return transaction(async (tx) => {
+        const doublages = await tx.doublage.findMany({
+          where: { extraitId: id },
+          select: { fichierUrl: true },
+        });
+        await tx.doublage.deleteMany({ where: { extraitId: id } });
+        await tx.favori.deleteMany({ where: { extraitId: id } });
+        await tx.extrait.delete({ where: { id } });
+        return { fichiersDoublages: doublages.map((d) => d.fichierUrl) };
+      });
     },
   };
 }

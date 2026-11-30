@@ -113,3 +113,47 @@ describe("CatalogueAdminDashboard (ST 13.4)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
+
+describe("CatalogueAdminDashboard — suppression définitive (ST 13.6)", () => {
+  it("n'active la suppression qu'une fois le titre ressaisi exactement", async () => {
+    const fetchImpl = routeur([publie], {
+      "DELETE /api/admin/extraits/pub": reponse({ id: "pub", doublagesSupprimes: 2, fichiersNonSupprimes: 0 }),
+    });
+    const user = userEvent.setup();
+    render(<CatalogueAdminDashboard fetchImpl={fetchImpl as unknown as typeof fetch} />);
+
+    await user.click(within(await screen.findByRole("row", { name: "Scène du pont" })).getByRole("button", { name: "Supprimer" }));
+    const dialogue = screen.getByRole("dialog");
+    expect(within(dialogue).getByText(/irréversible/)).toBeInTheDocument();
+    const bouton = within(dialogue).getByRole("button", { name: "Supprimer définitivement" });
+    expect(bouton).toBeDisabled();
+
+    const champ = within(dialogue).getByLabelText("Tapez « Scène du pont » pour confirmer");
+    await user.type(champ, "Scène du");
+    expect(bouton).toBeDisabled();
+    await user.type(champ, " pont");
+    expect(bouton).toBeEnabled();
+
+    await user.click(bouton);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/api/admin/extraits/pub",
+      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ confirmationTitre: "Scène du pont" }) })
+    );
+    expect(await screen.findByText("« Scène du pont » est supprimé définitivement, avec 2 doublage(s).")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("affiche l'erreur du serveur dans le dialogue", async () => {
+    const fetchImpl = routeur([publie], {
+      "DELETE /api/admin/extraits/pub": reponse({ error: "La confirmation ne correspond pas au titre de l'extrait." }, 400),
+    });
+    const user = userEvent.setup();
+    render(<CatalogueAdminDashboard fetchImpl={fetchImpl as unknown as typeof fetch} />);
+
+    await user.click(within(await screen.findByRole("row", { name: "Scène du pont" })).getByRole("button", { name: "Supprimer" }));
+    const dialogue = screen.getByRole("dialog");
+    await user.type(within(dialogue).getByLabelText(/pour confirmer/), "Scène du pont");
+    await user.click(within(dialogue).getByRole("button", { name: "Supprimer définitivement" }));
+    expect(await within(dialogue).findByText(/ne correspond pas/)).toBeInTheDocument();
+  });
+});

@@ -57,6 +57,12 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
   const [formulaire, setFormulaire] = useState<AjoutEmbedInput>(FORMULAIRE_VIDE);
   const [erreursAjout, setErreursAjout] = useState<AjoutEmbedErrors>({});
 
+  // ST 13.6 — suppression définitive : ressaisie exacte du titre.
+  const [aSupprimer, setASupprimer] = useState<ExtraitAdminView | null>(null);
+  const [confirmation, setConfirmation] = useState("");
+  const [erreurSuppression, setErreurSuppression] = useState<string | null>(null);
+  const confirmationValide = aSupprimer !== null && confirmation.trim() === aSupprimer.titre.trim();
+
   // La recherche relance une requête à chaque frappe : seule la réponse de la
   // dernière requête est prise en compte (une réponse lente plus ancienne ne
   // doit pas écraser la plus récente).
@@ -138,6 +144,46 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
       await charger();
     } catch {
       setErreursAjout({ url: "Ajout impossible : vérifiez votre connexion." });
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  function ouvrirSuppression(extrait: ExtraitAdminView) {
+    setASupprimer(extrait);
+    setConfirmation("");
+    setErreurSuppression(null);
+  }
+
+  async function supprimer() {
+    if (!aSupprimer || !confirmationValide) return;
+    const extrait = aSupprimer;
+    setEnCours(extrait.id);
+    try {
+      const res = await doFetch(`${EXTRAITS_ADMIN_API_PATH}/${encodeURIComponent(extrait.id)}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmationTitre: confirmation }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        doublagesSupprimes?: number;
+        fichiersNonSupprimes?: number;
+      };
+      if (!res.ok) {
+        setErreurSuppression(body.error ?? `Erreur ${res.status}`);
+        return;
+      }
+      const avertissement = body.fichiersNonSupprimes
+        ? ` ${body.fichiersNonSupprimes} fichier(s) n'ont pas pu être effacés du stockage (consignés dans les journaux du serveur).`
+        : "";
+      setMessage(
+        `« ${extrait.titre} » est supprimé définitivement, avec ${body.doublagesSupprimes ?? 0} doublage(s).${avertissement}`
+      );
+      setASupprimer(null);
+      await charger();
+    } catch {
+      setErreurSuppression("Suppression impossible : vérifiez votre connexion.");
     } finally {
       setEnCours(null);
     }
@@ -227,6 +273,9 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
                       <Button size="sm" variant="ghost" onClick={() => window.location.assign(`/admin/scripts/${encodeURIComponent(e.id)}`)}>
                         Script
                       </Button>
+                      <Button size="sm" variant="danger" disabled={enCours === e.id} onClick={() => ouvrirSuppression(e)}>
+                        Supprimer
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -240,6 +289,45 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
           Seuls les 100 extraits les plus récents sont affichés : affinez la recherche.
         </p>
       ) : null}
+
+      <Dialog
+        open={aSupprimer !== null}
+        title="Supprimer définitivement"
+        onClose={() => setASupprimer(null)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setASupprimer(null)}>
+              Annuler
+            </Button>
+            <Button
+              variant="danger"
+              disabled={!confirmationValide || enCours === aSupprimer?.id}
+              onClick={() => void supprimer()}
+            >
+              Supprimer définitivement
+            </Button>
+          </>
+        }
+      >
+        {aSupprimer ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+            <p style={{ margin: 0 }}>
+              <strong>Cette action est irréversible.</strong> L&apos;extrait « {aSupprimer.titre} »,
+              son script, tous les doublages réalisés dessus (et leurs fichiers) et les favoris
+              qui le visent seront effacés. Pour simplement le masquer, utilisez « Retirer ».
+            </p>
+            <Input
+              label={`Tapez « ${aSupprimer.titre} » pour confirmer`}
+              value={confirmation}
+              onChange={(e) => {
+                setConfirmation(e.target.value);
+                setErreurSuppression(null);
+              }}
+              error={erreurSuppression ?? undefined}
+            />
+          </div>
+        ) : null}
+      </Dialog>
 
       <Dialog open={ajoutOuvert} title="Ajouter un lien YouTube / Vimeo" onClose={() => setAjoutOuvert(false)}>
         <form onSubmit={(e) => void ajouter(e)} noValidate style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>

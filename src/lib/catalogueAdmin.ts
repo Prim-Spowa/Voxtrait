@@ -66,6 +66,13 @@ export interface CatalogueStore {
     extra?: { motifRefus?: string | null }
   ): Promise<boolean>;
   creer(input: NouvelExtrait): Promise<{ id: string }>;
+  /**
+   * ST 13.6 — supprime dans **une transaction** les doublages et favoris de
+   * l'extrait puis l'extrait lui-même (le script part en cascade). Renvoie
+   * les URL de fichiers des doublages supprimés (nettoyage après commit).
+   * Signalements et demandes de retrait ne sont pas touchés (historique).
+   */
+  supprimerDefinitivement(id: string): Promise<{ fichiersDoublages: string[] }>;
 }
 
 export interface Journal {
@@ -104,6 +111,14 @@ export class AjoutEmbedInvalideError extends Error {
     super("Certains champs sont invalides.");
     this.name = "AjoutEmbedInvalideError";
     this.fieldErrors = fieldErrors;
+  }
+}
+
+/** La ressaisie du titre ne correspond pas (US 13.12) → 400. */
+export class ConfirmationInvalideError extends Error {
+  constructor() {
+    super("La confirmation ne correspond pas au titre de l'extrait.");
+    this.name = "ConfirmationInvalideError";
   }
 }
 
@@ -320,4 +335,104 @@ export async function ajouterExtraitEmbed(
     commentaire: `Lien ${embed.plateforme === "YOUTUBE" ? "YouTube" : "Vimeo"}`,
   });
   return cree;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  ST 13.6 — suppression définitive                                           */
+/* -------------------------------------------------------------------------- */
+
+const PREFIXES_MEDIA = ["/api/media/play/", "/api/media/download/"] as const;
+
+/**
+ * Référence de stockage local (`imports/…/x.mp4`) à partir d'une URL servie
+ * par `/api/media/play/<ref>` (vidéo d'un import) ou
+ * `/api/media/download/<ref>?exp&sig` (fichier de doublage). `null` pour une
+ * URL externe (extrait EMBED) ou suspecte — on ne supprime alors rien.
+ */
+export function refDepuisUrlMedia(url: string | null | undefined): string | null {
+  if (!url) return null;
+  // Refus des segments « . » / « .. », même encodés : `new URL` les
+  // résoudrait silencieusement avant toute vérification.
+  if (/(^|\/)(\.|%2e){1,2}(\/|$|\?)/i.test(url)) return null;
+  let chemin: string;
+  try {
+    // Base factice : accepte les URL relatives ; une URL absolue garde son hôte.
+    const u = new URL(url, "http://local.invalid");
+    if (u.host !== "local.invalid") return null;
+    chemin = u.pathname;
+  } catch {
+    return null;
+  }
+  const prefixe = PREFIXES_MEDIA.find((p) => chemin.startsWith(p));
+  if (!prefixe) return null;
+  const ref = chemin.slice(prefixe.length);
+  const segments = ref.split("/");
+  if (!ref || segments.some((seg) => seg === "" || seg === "." || seg === "..") || ref.includes("\\") || ref.includes("%")) {
+    return null;
+  }
+  return ref;
+}
+
+export interface SuppressionDeps extends CatalogueDeps {
+  fichiers: { delete(ref: string): Promise<void> };
+  /** Journal technique des échecs de nettoyage (défaut : `console.error`). */
+  signalerEchec?: (ref: string, err: unknown) => void;
+}
+
+export interface ResultatSuppression {
+  doublagesSupprimes: number;
+  fichiersNonSupprimes: number;
+}
+
+/**
+ * US 13.12 — suppression définitive par un administrateur.
+ *  1. la ressaisie du titre doit correspondre (vérifiée **côté serveur**) ;
+ *  2. base : doublages + favoris + extrait (+ script en cascade), en une
+ *     transaction ;
+ *  3. journal `SUPPRESSION_DEFINITIVE` (titre et identifiant conservés) ;
+ *  4. fichiers (vidéo importée, fichiers de doublage) supprimés après le
+ *     commit, en best-effort : un échec est signalé et compté, sans annuler
+ *     la suppression en base.
+ */
+export async function supprimerExtraitDefinitivement(
+  deps: SuppressionDeps,
+  input: { extraitId: string; adminId: string; confirmationTitre: unknown }
+): Promise<ResultatSuppression> {
+  const extrait = await deps.extraits.trouver(input.extraitId);
+  if (!extrait) throw new ExtraitIntrouvableError(input.extraitId);
+
+  const confirmation = typeof input.confirmationTitre === "string" ? input.confirmationTitre.trim() : "";
+  if (confirmation !== extrait.titre.trim()) throw new ConfirmationInvalideError();
+
+  const { fichiersDoublages } = await deps.extraits.supprimerDefinitivement(extrait.id);
+
+  await deps.journal.create({
+    action: "SUPPRESSION_DEFINITIVE",
+    moderateurId: input.adminId,
+    contenuType: "EXTRAIT",
+    contenuId: extrait.id,
+    commentaire: `« ${extrait.titre} » (${extrait.id}) — ${fichiersDoublages.length} doublage(s) supprimé(s)`,
+  });
+
+  const refs = [
+    extrait.source === "UPLOAD" ? refDepuisUrlMedia(extrait.urlSource) : null,
+    ...fichiersDoublages.map(refDepuisUrlMedia),
+  ].filter((r): r is string => r !== null);
+
+  const signaler =
+    deps.signalerEchec ??
+    ((ref: string, err: unknown) =>
+      console.error(`[suppression définitive] fichier non supprimé : ${ref}`, err));
+
+  let fichiersNonSupprimes = 0;
+  for (const ref of new Set(refs)) {
+    try {
+      await deps.fichiers.delete(ref);
+    } catch (err) {
+      fichiersNonSupprimes += 1;
+      signaler(ref, err);
+    }
+  }
+
+  return { doublagesSupprimes: fichiersDoublages.length, fichiersNonSupprimes };
 }

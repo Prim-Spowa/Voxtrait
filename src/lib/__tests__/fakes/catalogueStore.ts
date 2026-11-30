@@ -1,8 +1,12 @@
 import type { CatalogueStore, ExtraitCatalogue } from "@/lib/catalogueAdmin";
 
 /** Faux `CatalogueStore` en mémoire pour les tests de l'Epic 13. */
-export function creerCatalogueEnMemoire(initial: ExtraitCatalogue[] = []) {
+export function creerCatalogueEnMemoire(
+  initial: ExtraitCatalogue[] = [],
+  doublagesParExtrait: Record<string, string[]> = {}
+) {
   const lignes = new Map(initial.map((e) => [e.id, { ...e }]));
+  const doublages = new Map(Object.entries(doublagesParExtrait));
   let seq = 0;
 
   const store: CatalogueStore = {
@@ -42,9 +46,15 @@ export function creerCatalogueEnMemoire(initial: ExtraitCatalogue[] = []) {
       });
       return { id };
     },
+    async supprimerDefinitivement(id) {
+      const fichiersDoublages = doublages.get(id) ?? [];
+      doublages.delete(id);
+      lignes.delete(id);
+      return { fichiersDoublages };
+    },
   };
 
-  return { store, lignes };
+  return { store, lignes, doublages };
 }
 
 export function extrait(partiel: Partial<ExtraitCatalogue> & { id: string }): ExtraitCatalogue {

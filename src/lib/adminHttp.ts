@@ -9,6 +9,7 @@ import { RoleInsuffisantError, type RoleUtilisateur } from "@/lib/authz";
 import { exigerRole, NonAuthentifieError, type ModerateurCourant } from "@/lib/moderationAuth";
 import {
   AjoutEmbedInvalideError,
+  ConfirmationInvalideError,
   ExtraitIntrouvableError,
   MotifRefusInvalideError,
   TransitionInterditeError,
@@ -45,6 +46,9 @@ export async function avecRole(
   } catch (err) {
     if (err instanceof AjoutEmbedInvalideError) {
       return json({ error: err.message, fieldErrors: err.fieldErrors }, 400);
+    }
+    if (err instanceof ConfirmationInvalideError) {
+      return json({ error: err.message, fieldErrors: { confirmationTitre: err.message } }, 400);
     }
     if (err instanceof MotifRefusInvalideError) {
       return json({ error: err.message, fieldErrors: { motif: err.message } }, 400);

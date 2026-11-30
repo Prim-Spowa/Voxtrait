@@ -1,5 +1,10 @@
 import { avecRole, json, lireJson } from "@/lib/adminHttp";
-import { restaurerExtraitAdmin, retirerExtraitAdmin } from "@/lib/catalogueAdmin";
+import {
+  restaurerExtraitAdmin,
+  retirerExtraitAdmin,
+  supprimerExtraitDefinitivement,
+} from "@/lib/catalogueAdmin";
+import { createLocalObjectStorageCleaner } from "@/lib/media/localObjectStorageAdapters";
 import { getCatalogueStore } from "@/lib/stores/catalogueStore";
 import { prismaDecisionModerationStore } from "@/lib/stores/moderationStores";
 
@@ -29,5 +34,22 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       default:
         return json({ error: "Action attendue : RETIRER ou RESTAURER." }, 400);
     }
+  });
+}
+
+/**
+ * `DELETE /api/admin/extraits/:id` — suppression **définitive** (ST 13.6,
+ * US 13.12). Corps `{ confirmationTitre }` : doit reprendre exactement le
+ * titre de l'extrait (vérifié côté serveur). Réservé `ADMIN`.
+ * `200 { doublagesSupprimes, fichiersNonSupprimes }` · `400` · `401` · `403` · `404`.
+ */
+export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+  return avecRole("ADMIN", async (admin) => {
+    const body = await lireJson(request);
+    const resultat = await supprimerExtraitDefinitivement(
+      { ...deps(), fichiers: createLocalObjectStorageCleaner() },
+      { extraitId: params.id, adminId: admin.utilisateurId, confirmationTitre: body?.confirmationTitre }
+    );
+    return json({ id: params.id, ...resultat });
   });
 }
