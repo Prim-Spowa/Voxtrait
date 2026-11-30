@@ -44,8 +44,13 @@ export default defineConfig({
   // avec « React is not defined » dans tous les tests de composant. On force
   // le runtime JSX automatique (`react/jsx-runtime`), qui n'exige pas d'avoir
   // `React` dans la portée.
-  esbuild: {
-    jsx: "automatic",
-    jsxImportSource: "react",
+  // Vitest 4 s'appuie sur Vite 8, qui transforme le TS/JSX avec Oxc et non
+  // plus esbuild : l'option `esbuild` est ignorée (les `.tsx` échouaient alors
+  // avec « Unexpected JSX expression »). La même configuration passe par `oxc`.
+  oxc: {
+    jsx: {
+      runtime: "automatic",
+      importSource: "react",
+    },
   },
 });
