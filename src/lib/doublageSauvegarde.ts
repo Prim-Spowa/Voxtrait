@@ -26,8 +26,8 @@
  * `src/lib/doublage.ts`). Ce module fournit le **contrat**
  * (`DoublageSauvegardeStore`) et la logique d'accès, testables sans base ; une
  * implémentation **en mémoire** (`createInMemoryDoublageSauvegardeStore`) sert
- * la CI et le mode `DATA_SOURCE=mock`. L'adaptateur Prisma
- * (`src/lib/mocks/doublageSauvegarde.mock.ts` → `prismaDoublageSauvegardeStore`)
+ * les tests unitaires. L'adaptateur Prisma
+ * (`src/lib/stores/doublageSauvegardeStore.ts` → `prismaDoublageSauvegardeStore`)
  * branche `prisma.doublage` sans toucher au reste du code.
  *
  * Rappel : après ajout du modèle `Doublage` au schéma, régénérer le client

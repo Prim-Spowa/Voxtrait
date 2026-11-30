@@ -28,9 +28,7 @@ export const dynamic = "force-dynamic";
  *    connecté mais non modérateur obtient une page « Accès refusé », sans
  *    formulaire de saisie.
  *
- * Contrairement à `/dev/lecteur` (ST 1.2), cette page n'est pas limitée au
- * mode `DATA_SOURCE=mock` : c'est un outil de contenu destiné à fonctionner
- * contre la base réelle.
+ * C'est un outil de contenu qui fonctionne contre la base réelle.
  */
 export default async function AdminScriptPage({ params }: { params: { extraitId: string } }) {
   try {

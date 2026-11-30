@@ -6,7 +6,7 @@ import {
   parseSignalementPayload,
   SignalementPayloadError,
 } from "@/lib/signalementClient";
-import { getSignalementStore } from "@/lib/mocks/signalement.mock";
+import { getSignalementStore } from "@/lib/stores/signalementStore";
 import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
 import { clientIp } from "@/lib/requestIp";
 
@@ -31,11 +31,9 @@ import { clientIp } from "@/lib/requestIp";
  *  - `500` : échec inattendu à l'écriture.
  *
  * ⚠️ Périmètre, cf. têtes de `src/lib/signalement.ts` et `src/lib/rateLimit.ts` :
- *  - rate limiting persisté dans Redis (`getFixedWindowRateLimiter`, ST 9.4),
- *    en mémoire par process seulement en mode `DATA_SOURCE=mock` ;
+ *  - rate limiting persisté dans Redis (`getFixedWindowRateLimiter`, ST 9.4) ;
  *  - captcha non implémenté (ST 7.1 : « éventuellement captcha si abus
  *    constaté ») — point d'extension documenté.
- *  - `DATA_SOURCE=mock` : store `Signalement` en mémoire (pas de Postgres).
  */
 
 /** Fenêtre : 10 signalements par IP toutes les 10 minutes. */

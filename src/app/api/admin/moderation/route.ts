@@ -26,7 +26,7 @@ import {
 import {
   getContenuModerationGateway,
   getModerationStores,
-} from "@/lib/mocks/moderation.mock";
+} from "@/lib/stores/moderationStores";
 
 /**
  * `GET  /api/admin/moderation` — file de modération (ST 7.2, tâche 2).

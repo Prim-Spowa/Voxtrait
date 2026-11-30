@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { isMockDataSource } from "@/lib/config";
 import { findExtraitById } from "@/lib/extraits";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
+import { EXPORT_INDISPONIBLE_EMBED_MESSAGE } from "@/lib/doublageClient";
 import {
   chargerHistoriqueDoublages,
   type ResolveExtraitResume,
 } from "@/lib/doublageSauvegarde";
-import { getDoublageSauvegardeStore } from "@/lib/mocks/doublageSauvegarde.mock";
+import { getDoublageSauvegardeStore } from "@/lib/stores/doublageSauvegardeStore";
 import {
   HistoriqueQueryError,
   parseHistoriqueQuery,
@@ -19,20 +19,12 @@ import {
 } from "@/lib/doublageClient";
 import {
   pruneExpiredDoublageJobs,
-  runDoublageJob,
   toDoublageJobView,
   type DoublageJobInput,
 } from "@/lib/doublage";
-import {
-  createMockDoublageProcessor,
-  createMockSignedUrlIssuer,
-  getDoublageJobStore,
-} from "@/lib/mocks/doublage.mock";
+import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
 import type { DoublageMixMode } from "@/lib/ffmpegCommand";
-import {
-  createLocalObjectStorageCleaner,
-  createLocalSignedUrlIssuer,
-} from "@/lib/media/localObjectStorageAdapters";
+import { createLocalObjectStorageCleaner } from "@/lib/media/localObjectStorageAdapters";
 import { generateMediaRef, writeMediaObjectFromBuffer } from "@/lib/media/localMediaStore";
 import { enqueueDoublageMixJob } from "@/lib/media/jobQueues";
 
@@ -51,14 +43,13 @@ import { enqueueDoublageMixJob } from "@/lib/media/jobQueues";
  * asynchrone, le frontend interroge ensuite `GET /api/doublages/:id`.
  *
  * ⚠️ Périmètre d'implémentation :
- *  - ST 9.3 « Traitement vidéo réel » : hors `DATA_SOURCE=mock`, le blob audio
+ *  - ST 9.3 « Traitement vidéo réel » : le blob audio
  *    est réellement persisté (stockage local, `localMediaStore.ts` — substitut
  *    provisoire à S3 tant que ST 9.2 n'est pas fusionnée sur `main`, cf.
  *    avertissement en tête de ce module), le job est ajouté à la file BullMQ
  *    `doublage-mix` (`enqueueDoublageMixJob`) plutôt qu'exécuté inline, et le
  *    mixage est effectué par un vrai `ffmpeg` (`createFfmpegDoublageProcessor`,
- *    consommé par `scripts/worker.ts`). En mode mock/test, comportement
- *    inchangé (blob non persisté, exécution inline, mock FFmpeg).
+ *    consommé par `scripts/worker.ts`).
  *  - Aucun contrôle d'accès (US 3.1 = visiteur non authentifié ; ST 4.x non
  *    développé) — un rate limiting par IP serait à ajouter avant production.
  */
@@ -92,40 +83,40 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Un extrait EMBED (YouTube/Vimeo) n'expose qu'une page de lecteur, pas un
+  // flux vidéo : FFmpeg ne peut pas le mixer. Refusé avant de persister la voix.
+  if (extrait.source === "EMBED") {
+    return NextResponse.json(
+      { error: EXPORT_INDISPONIBLE_EMBED_MESSAGE },
+      { status: 422 }
+    );
+  }
+
   const store = getDoublageJobStore();
-  const mock = isMockDataSource();
 
   // Nettoyage opportuniste des jobs expirés (« nettoyage des fichiers
-  // temporaires », points d'attention ST 3.1). En production ce serait une
-  // tâche planifiée dédiée ; ici on profite de chaque création de job. Le
-  // fichier de sortie (s'il existe) est supprimé du stockage réel hors mode
-  // mock (ST 9.3) — `onDeleteOutput` reste `undefined` en mock (rien de réel à
-  // supprimer, cf. avertissement ci-dessus).
-  await pruneExpiredDoublageJobs(
-    store,
-    new Date(),
-    mock ? undefined : (outputRef) => createLocalObjectStorageCleaner().delete(outputRef)
+  // temporaires », points d'attention ST 3.1) : le fichier de sortie (s'il
+  // existe) est supprimé du stockage. En production ce serait une tâche
+  // planifiée dédiée ; ici on profite de chaque création de job.
+  await pruneExpiredDoublageJobs(store, new Date(), (outputRef) =>
+    createLocalObjectStorageCleaner().delete(outputRef)
   ).catch(() => {
     /* le nettoyage ne doit jamais faire échouer une création de job */
   });
 
-  // ST 9.3 — hors mode mock, le blob audio reçu est réellement persisté (le
-  // mixage FFmpeg a besoin de vrais octets à lire) ; en mode mock, on garde
-  // la ref factice historique (le processeur mock ne lit jamais le fichier).
-  let audioRef = `pending-audio/${parsed.extraitId}-${Date.now()}`;
-  if (!mock) {
-    audioRef = generateMediaRef(
-      "doublages/audio",
-      extensionFromAudioMimeType(parsed.audioMimeType)
+  // ST 9.3 — le blob audio reçu est persisté : le mixage FFmpeg a besoin de
+  // vrais octets à lire.
+  const audioRef = generateMediaRef(
+    "doublages/audio",
+    extensionFromAudioMimeType(parsed.audioMimeType)
+  );
+  try {
+    await writeMediaObjectFromBuffer(audioRef, parsed.audioBytes);
+  } catch {
+    return NextResponse.json(
+      { error: "L'enregistrement de la voix a échoué. Réessayez." },
+      { status: 500 }
     );
-    try {
-      await writeMediaObjectFromBuffer(audioRef, parsed.audioBytes);
-    } catch {
-      return NextResponse.json(
-        { error: "L'enregistrement de la voix a échoué. Réessayez." },
-        { status: 500 }
-      );
-    }
   }
 
   const input: DoublageJobInput = {
@@ -143,25 +134,12 @@ export async function POST(request: NextRequest) {
 
   const job = await store.create(input);
 
-  if (mock) {
-    // --- Exécution inline du job (mode mock/QA/tests). ---
-    // On n'attend PAS la fin : la réponse part immédiatement avec le job en
-    // `en_attente`, et le frontend suit l'avancement par polling. `void` +
-    // `.catch` pour ne pas laisser une promesse rejetée non gérée.
-    void runDoublageJob(store, job.id, {
-      processor: createMockDoublageProcessor(),
-      issuer: createMockSignedUrlIssuer(),
-    }).catch(() => {
-      /* `runDoublageJob` convertit déjà les erreurs en `status: "echec"` */
-    });
-  } else {
-    // --- Exécution asynchrone via BullMQ (ST 9.3) ---
-    // Le worker (`scripts/worker.ts`) appellera `runDoublageJob` avec le vrai
-    // `DoublageProcessor` FFmpeg. Best-effort, même remarque que pour l'import
-    // (`POST /api/import`) : si l'ajout à la file échoue, le job reste visible
-    // en `en_attente` jusqu'à sa purge.
-    await enqueueDoublageMixJob(job.id).catch(() => {});
-  }
+  // Exécution asynchrone via BullMQ (ST 9.3) : le worker (`scripts/worker.ts`)
+  // appellera `runDoublageJob` avec le vrai `DoublageProcessor` FFmpeg.
+  // Best-effort, même remarque que pour l'import (`POST /api/import`) : si
+  // l'ajout à la file échoue, le job reste visible en `en_attente` jusqu'à sa
+  // purge.
+  await enqueueDoublageMixJob(job.id).catch(() => {});
 
   return NextResponse.json(
     { job: toDoublageJobView(job) },
@@ -190,8 +168,7 @@ export async function POST(request: NextRequest) {
  * `Cache-Control: no-store` : contenu strictement personnel, jamais mis en cache.
  *
  * Source de données : Prisma/Postgres pour l'extrait et l'historique des
- * sauvegardes (ST 9.1 « Bascule intégrale sur PostgreSQL » — l'ancienne
- * bascule `DATA_SOURCE=mock` a été retirée).
+ * sauvegardes (ST 9.1 « Bascule intégrale sur PostgreSQL »).
  */
 export async function GET(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
@@ -248,8 +225,7 @@ interface ParsedDoublageBody {
   mode?: DoublageMixMode;
   /**
    * Octets réels du blob audio — ST 9.3 : nécessaires au mixage FFmpeg réel
-   * (`createFfmpegDoublageProcessor`), qui doit lire un vrai fichier. Ignorés
-   * en mode mock (`DATA_SOURCE=mock`, cf. `POST` ci-dessus).
+   * (`createFfmpegDoublageProcessor`), qui doit lire un vrai fichier.
    */
   audioBytes: Buffer;
 }

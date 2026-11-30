@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { isMockDataSource } from "@/lib/config";
-import { mockUtilisateurDelegate } from "@/lib/mocks/auth.mock";
 import { toUtilisateurPublic, type UtilisateurDelegate } from "@/lib/auth";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 
@@ -31,9 +29,7 @@ export async function GET() {
     return NextResponse.json({ utilisateur: null }, { status: 200, headers: noStore });
   }
 
-  const delegate: UtilisateurDelegate = isMockDataSource()
-    ? mockUtilisateurDelegate
-    : prisma.utilisateur;
+  const delegate: UtilisateurDelegate = prisma.utilisateur;
 
   // Le compte a pu être supprimé / suspendu depuis l'émission du jeton :
   // on relit la source de vérité plutôt que de faire confiance au seul jeton.

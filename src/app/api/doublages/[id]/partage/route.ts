@@ -5,7 +5,7 @@ import {
   publishDoublageJob,
   toDoublageJobView,
 } from "@/lib/doublage";
-import { getDoublageJobStore } from "@/lib/mocks/doublage.mock";
+import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
 
 /**
  * POST /api/doublages/:id/partage — ST 3.2, découpage en tâches point 3 :

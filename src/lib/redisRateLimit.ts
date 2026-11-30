@@ -4,10 +4,9 @@
  * compteurs de rate limiting (ST 4.1 inscription, ST 7.1 signalement, ST 7.3
  * demandes de retrait) vers Redis ».
  *
- * Remplace, hors `DATA_SOURCE=mock`, `createFixedWindowRateLimiter`
- * (`lib/rateLimit.ts`) — même interface (`RateLimiter`), donc branchable sans
- * modifier les endpoints au-delà de la bascule déjà en place ailleurs dans le
- * projet (`getFixedWindowRateLimiter`, `lib/rateLimiterFactory.ts`). Un
+ * Remplace `createFixedWindowRateLimiter` (`lib/rateLimit.ts`, désormais
+ * réservé aux tests) — même interface (`RateLimiter`), fournie aux endpoints
+ * par `getFixedWindowRateLimiter` (`lib/rateLimiterFactory.ts`). Un
  * compteur partagé par tous les process (API et, le cas échéant, replicas)
  * survit à un redémarrage — condition nécessaire au delà d'un seul process
  * (texte de la story).

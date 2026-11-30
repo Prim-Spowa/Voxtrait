@@ -19,8 +19,8 @@ import { createSessionToken, revokeSession, verifySessionToken } from "@/lib/ses
  * l'équivalent ; `getRedisClient()` suffit ici car la propriété testée — la
  * donnée vit dans Redis, pas dans le process — ne dépend pas du client qui la
  * lit) plutôt qu'en relisant une variable de process : un store en mémoire
- * (`createInMemorySessionStore`/`createFixedWindowRateLimiter`, mode
- * `DATA_SOURCE=mock`) échouerait ce test par construction.
+ * (`createInMemorySessionStore`/`createFixedWindowRateLimiter`) échouerait ce
+ * test par construction.
  *
  * ⚠️ Non exécutés dans l'environnement de développement de cette story (Redis
  * absent du bac à sable) — vérifiés par relecture seulement, comme les tests

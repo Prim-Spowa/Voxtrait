@@ -21,7 +21,7 @@ import {
 import {
   createMockDoublageProcessor,
   createMockSignedUrlIssuer,
-} from "../mocks/doublage.mock";
+} from "./fakes/doublage.fake";
 
 // ST 6.1, Definition of Done technique : « Tests unitaires sur les règles
 // d'accès (propriétaire vs tiers) ».

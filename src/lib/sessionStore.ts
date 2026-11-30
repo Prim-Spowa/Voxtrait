@@ -16,13 +16,12 @@
  * déconnexion (`POST /api/auth/logout`) le révoque réellement, au lieu de se
  * limiter à effacer le cookie côté navigateur.
  *
- * Même bascule mémoire (`DATA_SOURCE=mock`) / Redis (sinon) que les stores de
- * jobs (ST 9.3, `getDoublageJobStore`) : Redis (déjà introduit en ST 9.3, cf.
- * texte de la story) est réutilisé plutôt qu'une dépendance supplémentaire.
+ * Adossé à Redis, comme les stores de jobs (ST 9.3, `getDoublageJobStore`) :
+ * Redis (déjà introduit en ST 9.3, cf. texte de la story) est réutilisé plutôt
+ * qu'une dépendance supplémentaire.
  */
 
 import type Redis from "ioredis";
-import { isMockDataSource } from "@/lib/config";
 import { getRedisClient } from "@/lib/media/redisConnection";
 
 export interface SessionStore {
@@ -35,8 +34,8 @@ export interface SessionStore {
 }
 
 /**
- * Implémentation en mémoire (mode `DATA_SOURCE=mock`, développement/tests
- * sans Redis) — une `Map` `jti → expiration`, même principe que
+ * Implémentation en mémoire, réservée aux tests unitaires (injectée via
+ * `setSessionStoreForTests`) — une `Map` `jti → expiration`, même principe que
  * `createFixedWindowRateLimiter` (`lib/rateLimit.ts`).
  */
 export function createInMemorySessionStore(now: () => number = () => Date.now()): SessionStore {
@@ -64,7 +63,7 @@ export function createInMemorySessionStore(now: () => number = () => Date.now())
 const SESSION_KEY_PREFIX = "session:";
 
 /**
- * Implémentation Redis (mode par défaut, hors `DATA_SOURCE=mock`) : chaque
+ * Implémentation Redis (celle de l'application) : chaque
  * session vivante est une clé `session:<jti>` valant `userId`, avec une
  * expiration Redis (`EX`) — le TTL Redis fait à la fois office de nettoyage
  * automatique (pas de purge applicative à écrire, contrairement aux jobs de
@@ -93,15 +92,18 @@ const globalForSessionStore = globalThis as unknown as {
   sessionStore?: SessionStore;
 };
 
-/**
- * Store singleton (pattern `globalThis`, cf. `lib/prisma.ts`) : en mémoire si
- * `DATA_SOURCE=mock`, adossé à Redis sinon.
- */
+/** Store singleton (pattern `globalThis`, cf. `lib/prisma.ts`), adossé à Redis. */
 export function getSessionStore(): SessionStore {
   if (!globalForSessionStore.sessionStore) {
-    globalForSessionStore.sessionStore = isMockDataSource()
-      ? createInMemorySessionStore()
-      : createRedisSessionStore(getRedisClient());
+    globalForSessionStore.sessionStore = createRedisSessionStore(getRedisClient());
   }
   return globalForSessionStore.sessionStore;
+}
+
+/**
+ * Outillage de test : remplace le singleton (typiquement par
+ * `createInMemorySessionStore()`), ou le réinitialise avec `undefined`.
+ */
+export function setSessionStoreForTests(store: SessionStore | undefined): void {
+  globalForSessionStore.sessionStore = store;
 }

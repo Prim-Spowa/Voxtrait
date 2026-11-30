@@ -19,7 +19,7 @@
  *    dépend ni de Prisma ni de Next. Il reçoit un `SignalementStore` (étendu en
  *    ST 7.2, cf. `src/lib/signalement.ts`), un `DecisionModerationStore` et un
  *    `ContenuModerationGateway` (mutations de contenu / compte). Les adaptateurs
- *    Prisma vivent dans `src/lib/mocks/moderation.mock.ts`.
+ *    Prisma vivent dans `src/lib/stores/moderationStores.ts`.
  *  - **Une action = une transition + une décision journalisée**, dans cet
  *    ordre : on n'écrit la décision qu'après la mutation réussie, pour ne pas
  *    laisser de trace d'une action qui a échoué.

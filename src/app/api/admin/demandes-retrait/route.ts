@@ -15,11 +15,11 @@ import {
   parseActionDemandeRetraitPayload,
   parseFileDemandesRetraitQuery,
 } from "@/lib/demandeRetraitClient";
-import { getDemandeRetraitStore } from "@/lib/mocks/demandeRetrait.mock";
+import { getDemandeRetraitStore } from "@/lib/stores/demandeRetraitStore";
 import {
   getContenuModerationGateway,
   getModerationStores,
-} from "@/lib/mocks/moderation.mock";
+} from "@/lib/stores/moderationStores";
 
 /**
  * `GET  /api/admin/demandes-retrait` — file des demandes de retrait (ST 7.3).

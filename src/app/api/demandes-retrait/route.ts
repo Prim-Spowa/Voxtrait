@@ -4,7 +4,7 @@ import {
   parseDemandeRetraitPayload,
   DemandeRetraitPayloadError,
 } from "@/lib/demandeRetraitClient";
-import { getDemandeRetraitStore } from "@/lib/mocks/demandeRetrait.mock";
+import { getDemandeRetraitStore } from "@/lib/stores/demandeRetraitStore";
 import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
 import { clientIp } from "@/lib/requestIp";
 
@@ -29,8 +29,7 @@ import { clientIp } from "@/lib/requestIp";
  *  - `500` : échec inattendu à l'écriture.
  *
  * ⚠️ Périmètre : rate limiting persisté dans Redis (`getFixedWindowRateLimiter`,
- * ST 9.4), en mémoire par process seulement en mode `DATA_SOURCE=mock` (qui
- * régit aussi le store des demandes). Aucune notification n'est envoyée au
+ * ST 9.4). Aucune notification n'est envoyée au
  * demandeur (l'accusé de réception est la réponse HTTP) ni à l'équipe — le
  * branchement email est un point d'extension (cf. dev-notes).
  */

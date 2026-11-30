@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { isMockDataSource } from "@/lib/config";
-import { mockUtilisateurDelegate } from "@/lib/mocks/auth.mock";
 import {
   acceptCguPourUtilisateur,
   UtilisateurIntrouvableError,
@@ -46,9 +44,7 @@ export async function POST() {
     );
   }
 
-  const delegate: UtilisateurDelegate = isMockDataSource()
-    ? mockUtilisateurDelegate
-    : prisma.utilisateur;
+  const delegate: UtilisateurDelegate = prisma.utilisateur;
 
   try {
     const utilisateur = await acceptCguPourUtilisateur(delegate, payload.sub);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   FfmpegProcessError,
   resolveFfmpegPath,
@@ -6,26 +6,33 @@ import {
   runProcess,
 } from "@/lib/media/ffmpegProcess";
 
-// Ces tests n'exécutent jamais réellement `ffmpeg`/`ffprobe` (absents de cet
-// environnement de développement, cf. notes de dev) : `runProcess` est
-// générique, on le vérifie avec `node` lui-même comme "binaire" (toujours
+// Ces tests n'exÃ©cutent jamais rÃ©ellement `ffmpeg`/`ffprobe` (absents de cet
+// environnement de dÃ©veloppement, cf. notes de dev) : `runProcess` est
+// gÃ©nÃ©rique, on le vÃ©rifie avec `node` lui-mÃªme comme "binaire" (toujours
 // disponible dans l'environnement de test) en lui passant des scripts `-e`
-// triviaux. Le branchement sur les vrais binaires (résolution du chemin,
-// arguments FFmpeg) est couvert séparément par `videoProbe`/`videoCompressor`/
+// triviaux. Le branchement sur les vrais binaires (rÃ©solution du chemin,
+// arguments FFmpeg) est couvert sÃ©parÃ©ment par `videoProbe`/`videoCompressor`/
 // `doublageProcessor` (mockant `runFfmpeg`/`runFfprobe`) et par les tests
-// d'intégration ST 9.3 (nécessitent un vrai FFmpeg).
+// d'intÃ©gration ST 9.3 (nÃ©cessitent un vrai FFmpeg).
 
 const node = process.execPath;
 
 describe("resolveFfmpegPath / resolveFfprobePath", () => {
-  it("retombe sur les noms de binaire par défaut hors configuration", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("retombe sur les noms de binaire par dÃ©faut hors configuration", () => {
+    // Neutralise un Ã©ventuel `FFMPEG_PATH`/`FFPROBE_PATH` du `.env` local.
+    vi.stubEnv("FFMPEG_PATH", "");
+    vi.stubEnv("FFPROBE_PATH", "");
     expect(resolveFfmpegPath()).toBe("ffmpeg");
     expect(resolveFfprobePath()).toBe("ffprobe");
   });
 });
 
 describe("runProcess", () => {
-  it("résout stdout/stderr sur un code de sortie 0", async () => {
+  it("rÃ©sout stdout/stderr sur un code de sortie 0", async () => {
     const { stdout } = await runProcess(node, [
       "-e",
       "process.stdout.write('bonjour'); process.exit(0);",
@@ -46,19 +53,19 @@ describe("runProcess", () => {
     await expect(runProcess("binaire-qui-nexiste-pas-xyz", [])).rejects.toThrow(/introuvable/);
   });
 
-  it("appelle onStdoutLine pour chaque ligne complète de stdout", async () => {
+  it("appelle onStdoutLine pour chaque ligne complÃ¨te de stdout", async () => {
     const lines: string[] = [];
     await runProcess(
       node,
       ["-e", "process.stdout.write('a\\nb\\nc'); process.exit(0);"],
       { onStdoutLine: (line) => lines.push(line) }
     );
-    // "c" n'est jamais suivi de "\n" mais doit tout de même être livré à la
-    // clôture du process (dernier fragment, cf. `runProcess`).
+    // "c" n'est jamais suivi de "\n" mais doit tout de mÃªme Ãªtre livrÃ© Ã  la
+    // clÃ´ture du process (dernier fragment, cf. `runProcess`).
     expect(lines).toEqual(["a", "b", "c"]);
   });
 
-  it("tue le process et rejette après le délai imparti", async () => {
+  it("tue le process et rejette aprÃ¨s le dÃ©lai imparti", async () => {
     await expect(
       runProcess(node, ["-e", "setTimeout(() => {}, 10000);"], { timeoutMs: 100 })
     ).rejects.toMatchObject({ name: "FfmpegProcessError" });

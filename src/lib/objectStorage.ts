@@ -2,10 +2,7 @@
  * Client de stockage objet réel — ST 9.2 « Stockage objet réel pour les
  * fichiers vidéo/audio » (cf. `stories-techniques-site-doublage.md`).
  *
- * Remplace les adaptateurs mockés de `src/lib/mocks/import.mock.ts`
- * (`createMockSignedUploadUrlIssuer`, `createMockObjectStorageCleaner`) et de
- * `src/lib/mocks/doublage.mock.ts` (`createMockSignedUrlIssuer`) par de vraies
- * implémentations des interfaces posées par ST 3.1/ST 5.1
+ * Fournit des implémentations S3 des interfaces posées par ST 3.1/ST 5.1
  * (`SignedUploadUrlIssuer`, `ObjectStorageCleaner` dans `src/lib/import.ts` ;
  * `SignedUrlIssuer` dans `src/lib/doublage.ts`), sans toucher à ces contrats.
  *

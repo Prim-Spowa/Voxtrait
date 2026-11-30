@@ -3,8 +3,7 @@
  * en tâches point 2 : « Implémenter la sonde réelle de durée/format (`ffprobe`)
  * pour la validation post-upload (ST 5.1) ».
  *
- * Remplace `createMockUploadedVideoProbe` (`src/lib/mocks/import.mock.ts`) par
- * une implémentation de `UploadedVideoProbe` (`lib/import.ts`) qui interroge
+ * Implémentation de `UploadedVideoProbe` (`lib/import.ts`) qui interroge
  * réellement le fichier uploadé via `ffprobe -show_format -show_streams
  * -print_format json`. Le fichier est résolu via `localMediaStore.ts` (cf.
  * avertissement en tête de ce module sur le périmètre ST 9.2/ST 9.3).

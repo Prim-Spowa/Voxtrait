@@ -10,9 +10,8 @@
  * cycle requête/réponse HTTP — cf. « dimensionnement CPU/mémoire du worker à
  * prévoir », points d'attention de la story.
  *
- * N'est utile que hors `DATA_SOURCE=mock` : en mode mock, les jobs sont
- * toujours exécutés inline par les endpoints eux-mêmes (`POST /api/import`,
- * `POST /api/doublages`), ce worker n'a alors rien à consommer.
+ * Indispensable : les endpoints (`POST /api/import`, `POST /api/doublages`) ne
+ * font qu'ajouter les jobs à la file, sans jamais les exécuter eux-mêmes.
  *
  * Concurrence (`concurrency`) volontairement basse par défaut : chaque job
  * FFmpeg est déjà multi-thread en interne (encodage x264) et coûteux en
@@ -22,6 +21,7 @@
  * tourne sur une machine dédiée avec plus de ressources.
  */
 
+import "./loadEnv";
 import { Worker } from "bullmq";
 import {
   IMPORT_COMPRESSION_QUEUE_NAME,
@@ -29,8 +29,8 @@ import {
   type MediaQueueJobData,
 } from "@/lib/media/jobQueues";
 import { createDedicatedRedisConnection } from "@/lib/media/redisConnection";
-import { getImportJobStore } from "@/lib/mocks/import.mock";
-import { getDoublageJobStore } from "@/lib/mocks/doublage.mock";
+import { getImportJobStore } from "@/lib/stores/importJobStore";
+import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
 import { runImportJob } from "@/lib/import";
 import { runDoublageJob } from "@/lib/doublage";
 import { createFfmpegVideoCompressor } from "@/lib/videoCompressor";

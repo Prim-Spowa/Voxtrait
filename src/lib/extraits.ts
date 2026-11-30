@@ -185,7 +185,7 @@ export async function listExtraits(
  * doublage ») : le endpoint `POST /api/doublages` doit résoudre l'URL de la
  * vidéo source et le titre de l'extrait à partir de son id. Implémenté via
  * `findMany` (et non `findFirst`) pour rester sur le sous-ensemble minimal de
- * `ExtraitDelegate` déjà mocké (`src/lib/mocks/extraits.mock.ts`).
+ * `ExtraitDelegate`.
  *
  * ⚠️ Contrairement à `listExtraits`, aucun filtre de statut n'est appliqué
  * ici : c'est l'appelant qui décide si un extrait non `VALIDE` peut être

@@ -16,8 +16,8 @@
  *
  * Choix techniques (ST 8.1) : même architecture « store injecté » que
  * `lib/doublageSauvegarde.ts` (ST 6.1) — logique métier testable sans base,
- * store en mémoire pour `DATA_SOURCE=mock` et la CI, adaptateur Prisma isolé
- * dans `src/lib/mocks/favori.mock.ts`.
+ * store en mémoire pour les tests unitaires, adaptateur Prisma isolé
+ * dans `src/lib/stores/favoriStore.ts`.
  *
  * ⚠️ Périmètre : après ajout du modèle `Favori` au schéma, régénérer le client
  * Prisma (`npm run prisma:generate`) — cf. note dans le README.

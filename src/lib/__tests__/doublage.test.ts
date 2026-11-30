@@ -15,7 +15,7 @@ import {
 import {
   createMockDoublageProcessor,
   createMockSignedUrlIssuer,
-} from "../mocks/doublage.mock";
+} from "./fakes/doublage.fake";
 
 // ST 3.1, Definition of Done : « test d'intégration bout-en-bout sur un extrait
 // court » — ici avec processeur et émetteur d'URL mockés (FFmpeg/S3 absents).

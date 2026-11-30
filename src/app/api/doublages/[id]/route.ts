@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { toDoublageJobView } from "@/lib/doublage";
-import { getDoublageJobStore } from "@/lib/mocks/doublage.mock";
+import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
 
 /**
  * GET /api/doublages/:id — ST 3.1, découpage en tâches point 4 :

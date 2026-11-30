@@ -16,9 +16,9 @@
  *  - le **contrat** (`SignedUploadUrlIssuer`, `UploadedVideoProbe`,
  *    `VideoCompressor`, `ObjectStorageCleaner`, `ExtraitLibraryWriter`,
  *    `ImportJobStore`) et la **machine à états** du job, entièrement testables ;
- *  - une implémentation **en mémoire** par défaut (`createInMemoryImportJobStore`)
- *    et des adaptateurs **mock** (`src/lib/mocks/import.mock.ts`) pour la CI et
- *    la QA `DATA_SOURCE=mock`.
+ *  - une implémentation **en mémoire** (`createInMemoryImportJobStore`) pour
+ *    les tests unitaires ; l'application utilise le store Redis
+ *    (`src/lib/stores/importJobStore.ts`).
  * Le branchement des vraies briques (client S3, spawn `ffprobe`/`ffmpeg`,
  * worker BullMQ, `prisma.extrait.create`) se fait en fournissant d'autres
  * implémentations de ces interfaces, sans toucher au reste du code — signalé

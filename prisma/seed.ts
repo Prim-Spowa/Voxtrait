@@ -2,12 +2,10 @@
  * Script de seed Prisma — ST 9.1 « Bascule intégrale sur PostgreSQL »,
  * découpage en tâches point 1.
  *
- * Reproduit, dans une vraie base Postgres, le jeu de données jusqu'ici servi
- * par `DATA_SOURCE=mock` — `src/lib/mocks/extraits.mock.ts` (toujours
- * présent, encore utilisé par les favoris, ST 8.1, hors périmètre de
- * ST 9.1) et l'ancien `src/lib/mocks/script.mock.ts` (supprimé, devenu
- * inutile une fois `GET`/`POST /api/extraits/:id/script` toujours branchés
- * sur Prisma) : même identifiants (`mock-001`, …),
+ * Injecte dans la base Postgres le jeu de données de démonstration autrefois
+ * servi par l'ancien mode mock (supprimé, comme `src/lib/mocks/`) : mêmes
+ * identifiants (`mock-001`, …, conservés pour ne pas casser les bases déjà
+ * seedées),
  * mêmes titres/origines/types/statuts, même script de démonstration sur
  * `mock-001`. Objectif : permettre de développer/tester la bibliothèque
  * (ST 1.1), le lecteur vidéo (ST 1.2) et la synchronisation de script
@@ -19,7 +17,7 @@
  * reproduire : les signalements (ST 7.1), les demandes de retrait (ST 7.3)
  * et les doublages sauvegardés (ST 6.1). Contrairement aux extraits et aux
  * scripts, ces trois entités n'ont jamais eu de jeu de données mocké fixe
- * dans `src/lib/mocks/*.mock.ts` — seulement des stores en mémoire vides,
+ * — seulement des stores en mémoire vides,
  * peuplés au fil des actions utilisateur (signaler, demander un retrait,
  * sauvegarder un doublage). Un jeu de données de démonstration pour ces
  * entités serait donc inventé, pas repris d'un mock existant — décision
@@ -48,7 +46,7 @@ function iso(daysAgo: number): Date {
 }
 
 const UPLOAD_SAMPLE_URL =
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+  "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4";
 const EMBED_SAMPLE_URL_YOUTUBE = "https://www.youtube.com/embed/aqz-KE-bpKQ";
 const EMBED_SAMPLE_URL_VIMEO = "https://player.vimeo.com/video/1084537";
 
@@ -57,7 +55,7 @@ type SeedExtrait = Pick<
   "id" | "titre" | "origine" | "type" | "source" | "urlSource" | "statut"
 > & { daysAgo: number };
 
-// Même jeu de données que `src/lib/mocks/extraits.mock.ts` (`namedExtraits`) :
+// Jeu de données de démonstration (repris de l'ancien mode mock) :
 // 14 extraits VALIDE couvrant les 3 origines/types/sources, 3 EN_ATTENTE et
 // 2 REJETE pour vérifier que le endpoint public les exclut bien.
 const NAMED_EXTRAITS: SeedExtrait[] = [
@@ -99,9 +97,8 @@ const FILLER_EXTRAITS: SeedExtrait[] = Array.from({ length: FILLER_COUNT }, (_, 
 
 const SEED_EXTRAITS: SeedExtrait[] = [...NAMED_EXTRAITS, ...FILLER_EXTRAITS];
 
-// Même script de démonstration que `src/lib/mocks/script.mock.ts`, porté par
-// `mock-001` — silence volontaire entre 5.4s et 5.9s (cf. commentaire du
-// fichier mocké). Les autres extraits restent volontairement sans script.
+// Script de démonstration porté par `mock-001` — silence volontaire entre
+// 5.4s et 5.9s. Les autres extraits restent volontairement sans script.
 type SeedScriptLigne = Pick<
   ScriptLigne,
   "id" | "extraitId" | "texte" | "timestampDebut" | "timestampFin"

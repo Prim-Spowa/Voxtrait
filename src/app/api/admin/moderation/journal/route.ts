@@ -7,7 +7,7 @@ import {
   FileModerationQueryError,
   parseFileModerationQuery,
 } from "@/lib/moderationClient";
-import { getModerationStores } from "@/lib/mocks/moderation.mock";
+import { getModerationStores } from "@/lib/stores/moderationStores";
 
 /**
  * `GET /api/admin/moderation/journal` — journal des décisions de modération

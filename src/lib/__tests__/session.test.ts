@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   buildClearedSessionCookie,
   buildSessionCookie,
@@ -14,6 +14,7 @@ import {
   SESSION_TTL_SHORT_SECONDS,
   verifySessionToken,
 } from "../session";
+import { createInMemorySessionStore, setSessionStoreForTests } from "../sessionStore";
 
 // ST 4.1 — émission du jeton de session à l'inscription. `verifySessionToken`
 // est fourni pour ST 4.2 mais testé ici.
@@ -136,13 +137,16 @@ describe("readSessionFromCookieStore", () => {
   });
 });
 
-// ST 9.4 — révocation des sessions (`lib/sessionStore.ts`). `DATA_SOURCE=mock`
-// force le store en mémoire (`createInMemorySessionStore`, cf.
+// ST 9.4 — révocation des sessions (`lib/sessionStore.ts`). Le singleton est
+// remplacé par le store en mémoire (`createInMemorySessionStore`, cf.
 // `sessionStore.test.ts` pour les deux implémentations) : ces tests
 // n'exigent donc pas de Redis, comme le reste de la suite unitaire.
 describe("jti et store de révocation (ST 9.4)", () => {
+  beforeEach(() => {
+    setSessionStoreForTests(createInMemorySessionStore());
+  });
   afterEach(() => {
-    vi.unstubAllEnvs();
+    setSessionStoreForTests(undefined);
   });
 
   it("createSessionToken génère un jti par défaut, stable pour un même jeton", () => {
@@ -163,7 +167,6 @@ describe("jti et store de révocation (ST 9.4)", () => {
   });
 
   it("issueSession enregistre la session : readActiveSessionFromCookieStore l'accepte", async () => {
-    vi.stubEnv("DATA_SOURCE", "mock");
     const { token } = await issueSession("user-1", { secret: SECRET, ttlSeconds: 60 });
 
     const payload = await readActiveSessionFromCookieStore(store(token), { secret: SECRET });
@@ -171,7 +174,6 @@ describe("jti et store de révocation (ST 9.4)", () => {
   });
 
   it("revokeSession invalide immédiatement une session émise par issueSession", async () => {
-    vi.stubEnv("DATA_SOURCE", "mock");
     const { token } = await issueSession("user-2", { secret: SECRET, ttlSeconds: 60 });
 
     await revokeSession(token, { secret: SECRET });
@@ -183,7 +185,6 @@ describe("jti et store de révocation (ST 9.4)", () => {
   });
 
   it("readActiveSessionFromCookieStore accepte un jeton sans jti (compatibilité pré-ST 9.4)", async () => {
-    vi.stubEnv("DATA_SOURCE", "mock");
     const now = () => new Date("2026-08-28T10:00:00Z");
     // `createSessionToken` génère toujours un jti désormais ; on simule un
     // jeton pré-ST 9.4 en le retirant du payload puis en resignant.
@@ -205,7 +206,6 @@ describe("jti et store de révocation (ST 9.4)", () => {
   });
 
   it("revokeSession est silencieuse pour un jeton absent/invalide (déconnexion idempotente)", async () => {
-    vi.stubEnv("DATA_SOURCE", "mock");
     await expect(revokeSession(undefined)).resolves.toBeUndefined();
     await expect(revokeSession("nimportequoi")).resolves.toBeUndefined();
   });

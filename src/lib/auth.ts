@@ -79,8 +79,8 @@ export class CompteSuspenduError extends Error {
 }
 
 /**
- * Sous-ensemble de `prisma.utilisateur` utilisé ici — permet un mock simple
- * en test (cf. `src/lib/mocks/auth.mock.ts`), comme `ExtraitDelegate` (ST 1.1)
+ * Sous-ensemble de `prisma.utilisateur` utilisé ici — permet une doublure
+ * simple en test (cf. `src/lib/__tests__/fakes/auth.fake.ts`), comme `ExtraitDelegate` (ST 1.1)
  * ou `ScriptLigneDelegate` (ST 1.3).
  */
 export type UtilisateurDelegate = {

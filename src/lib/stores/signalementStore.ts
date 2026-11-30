@@ -1,12 +1,9 @@
 /**
  * Adaptateur et accesseur pour le signalement de contenu (ST 7.1).
  *
- * - `getSignalementStore` : store Prisma (`prisma.signalement`). Jusqu'à
- *   ST 9.1 (« Bascule intégrale sur PostgreSQL »), sélectionnait un store
- *   in-memory quand `DATA_SOURCE=mock` ; bascule retirée, cf. README — le
- *   store in-memory (`createInMemorySignalementStore`, toujours défini dans
- *   `src/lib/signalement.ts`) reste utilisé, mais uniquement injecté
- *   directement par les tests unitaires du module métier.
+ * - `getSignalementStore` : store Prisma (`prisma.signalement`). Le store
+ *   en mémoire (`createInMemorySignalementStore`, `src/lib/signalement.ts`) est réservé aux tests
+ *   unitaires du module métier.
  * - `prismaSignalementStore` : adaptateur `SignalementStore` →
  *   `prisma.signalement`. Isolé ici pour que `src/lib/signalement.ts` reste
  *   sans dépendance Prisma et testable.

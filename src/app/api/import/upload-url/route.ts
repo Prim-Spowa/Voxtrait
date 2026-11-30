@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isMockDataSource } from "@/lib/config";
 import { resolveImportAccess } from "@/lib/importAuth";
 import { clientIp } from "@/lib/requestIp";
 import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
@@ -8,7 +7,6 @@ import {
   ImportUploadRequestError,
   IMPORT_UPLOAD_URL_TTL_SECONDS,
 } from "@/lib/import";
-import { createMockSignedUploadUrlIssuer } from "@/lib/mocks/import.mock";
 import { createLocalSignedUploadUrlIssuer } from "@/lib/media/localObjectStorageAdapters";
 
 /**
@@ -34,10 +32,8 @@ import { createLocalSignedUploadUrlIssuer } from "@/lib/media/localObjectStorage
  * ⚠️ Périmètre — ST 9.3 : l'URL signée pointe vers le stockage **local**
  * (`localMediaStore.ts`/`PUT /api/media/upload/:ref`, signée par HMAC — cf.
  * `mediaUrlSigning.ts`), substitut provisoire à une vraie URL S3 pré-signée
- * tant que ST 9.2 n'est pas fusionnée sur `main`. Reste mockée si
- * `DATA_SOURCE=mock`. Le rate limiting est persisté dans Redis
- * (`getFixedWindowRateLimiter`, ST 9.4), en mémoire par process seulement en
- * mode `DATA_SOURCE=mock`.
+ * tant que ST 9.2 n'est pas fusionnée sur `main`. Le rate limiting est
+ * persisté dans Redis (`getFixedWindowRateLimiter`, ST 9.4).
  */
 
 /** Fenêtre : 20 demandes d'URL par IP toutes les 10 minutes. */
@@ -80,9 +76,7 @@ export async function POST(request: NextRequest) {
   const contentType = typeof body.contentType === "string" ? body.contentType : "";
   const sizeBytes = Number(body.sizeBytes);
 
-  const issuer = isMockDataSource()
-    ? createMockSignedUploadUrlIssuer()
-    : createLocalSignedUploadUrlIssuer();
+  const issuer = createLocalSignedUploadUrlIssuer();
 
   try {
     const upload = await createSignedUpload(

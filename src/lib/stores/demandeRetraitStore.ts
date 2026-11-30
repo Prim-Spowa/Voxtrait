@@ -1,12 +1,9 @@
 /**
  * Adaptateur et accesseur pour la procédure notice-and-takedown (ST 7.3).
  *
- * - `getDemandeRetraitStore` : store Prisma (`prisma.demandeRetrait`). Jusqu'à
- *   ST 9.1 (« Bascule intégrale sur PostgreSQL »), sélectionnait un store
- *   in-memory quand `DATA_SOURCE=mock` ; bascule retirée, cf. README — le
- *   store in-memory (`createInMemoryDemandeRetraitStore`, toujours défini
- *   dans `src/lib/demandeRetrait.ts`) reste utilisé, mais uniquement injecté
- *   directement par les tests unitaires du module métier.
+ * - `getDemandeRetraitStore` : store Prisma (`prisma.demandeRetrait`). Le store
+ *   en mémoire (`createInMemoryDemandeRetraitStore`, `src/lib/demandeRetrait.ts`) est réservé aux tests
+ *   unitaires du module métier.
  * - `prismaDemandeRetraitStore` : adaptateur `DemandeRetraitStore` →
  *   `prisma.demandeRetrait`. Isolé ici pour que `src/lib/demandeRetrait.ts`
  *   reste sans dépendance Prisma et testable.

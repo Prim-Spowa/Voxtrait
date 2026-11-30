@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isMockDataSource } from "@/lib/config";
 import { resolveImportAccess } from "@/lib/importAuth";
 import {
   collectImportFormErrors,
@@ -8,25 +7,16 @@ import {
 } from "@/lib/importClient";
 import {
   finalizeImport,
-  runImportJob,
   pruneExpiredImportJobs,
   toImportJobView,
   ImportFormValidationError,
   ImportRejeteError,
   UploadIntrouvableError,
-  type ExtraitLibraryWriter,
 } from "@/lib/import";
-import {
-  createMockObjectStorageCleaner,
-  createMockUploadedVideoProbe,
-  createMockVideoCompressor,
-  getImportJobStore,
-  getMockImportLibraryWriter,
-} from "@/lib/mocks/import.mock";
+import { getImportJobStore } from "@/lib/stores/importJobStore";
 import { createLocalObjectStorageCleaner } from "@/lib/media/localObjectStorageAdapters";
 import { createFfprobeVideoProbe } from "@/lib/videoProbe";
 import { enqueueImportCompressionJob } from "@/lib/media/jobQueues";
-import { prismaExtraitLibraryWriter } from "@/lib/importLibraryWriter";
 
 /**
  * POST /api/import — ST 5.1 « Import et compression vidéo », découpage en
@@ -57,7 +47,7 @@ import { prismaExtraitLibraryWriter } from "@/lib/importLibraryWriter";
  *    **le fichier a été supprimé du stockage** (point d'attention ST 5.1).
  *
  * ⚠️ Périmètre — ST 9.3 « Traitement vidéo réel » : sonde (`ffprobe`) et
- * compression (`ffmpeg`) réelles hors `DATA_SOURCE=mock`, job de compression
+ * compression (`ffmpeg`) réelles, job de compression
  * exécuté via BullMQ (`enqueueImportCompressionJob`, consommé par
  * `scripts/worker.ts`) plutôt qu'inline. Stockage du fichier source **local**
  * (`localMediaStore.ts`), substitut provisoire à S3 tant que ST 9.2 n'est pas
@@ -119,18 +109,14 @@ export async function POST(request: NextRequest) {
     /* le nettoyage ne doit jamais faire échouer un import */
   });
 
-  const mock = isMockDataSource();
-  const cleaner = mock ? createMockObjectStorageCleaner() : createLocalObjectStorageCleaner();
-  const library: ExtraitLibraryWriter = mock
-    ? getMockImportLibraryWriter()
-    : prismaExtraitLibraryWriter();
+  const cleaner = createLocalObjectStorageCleaner();
 
   let job;
   try {
     job = await finalizeImport(
       {
         store,
-        probe: mock ? createMockUploadedVideoProbe() : createFfprobeVideoProbe(),
+        probe: createFfprobeVideoProbe(),
         cleaner,
       },
       { objectRef, utilisateurId: access.utilisateurId, titre, origine, type, certifieDroits }
@@ -154,27 +140,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (mock) {
-    // --- Exécution inline du job de compression (mode mock/QA/tests). ---
-    // On n'attend PAS la fin : réponse immédiate avec le job `en_attente`, le
-    // frontend suit l'avancement par polling.
-    void runImportJob(store, job.id, {
-      compressor: createMockVideoCompressor(),
-      library,
-      cleaner,
-    }).catch(() => {
-      /* `runImportJob` convertit déjà les erreurs en `status: "echec"` */
-    });
-  } else {
-    // --- Exécution asynchrone via BullMQ (ST 9.3) ---
-    // Le job métier existe déjà (`store.create` dans `finalizeImport`) ; on ne
-    // fait qu'ajouter une entrée à la file — le worker (`scripts/worker.ts`)
-    // appellera `runImportJob` avec le vrai compresseur FFmpeg. Best-effort :
-    // si l'ajout à la file échoue (Redis indisponible), le job reste visible
-    // en `en_attente` jusqu'à sa purge (`pruneExpiredImportJobs`) — signalé en
-    // notes de dev comme limite à surveiller.
-    await enqueueImportCompressionJob(job.id).catch(() => {});
-  }
+  // Exécution asynchrone via BullMQ (ST 9.3) : le worker (`scripts/worker.ts`)
+  // appellera `runImportJob` avec le vrai compresseur FFmpeg. Best-effort : si
+  // l'ajout à la file échoue (Redis indisponible), le job reste visible en
+  // `en_attente` jusqu'à sa purge (`pruneExpiredImportJobs`).
+  await enqueueImportCompressionJob(job.id).catch(() => {});
 
   return NextResponse.json(
     { job: toImportJobView(job) },

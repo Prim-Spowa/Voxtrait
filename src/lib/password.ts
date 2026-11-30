@@ -55,7 +55,7 @@ const SCRYPT_PREFIX = "scrypt";
 /**
  * Contrat de hachage, injecté dans `registerUtilisateur` (et, à terme, dans
  * la vérification de connexion ST 4.2) — testable avec une implémentation
- * factice rapide (`createFakePasswordHasher`, cf. `mocks/auth.mock.ts`).
+ * factice rapide (`createFakePasswordHasher`, cf. `__tests__/fakes/auth.fake.ts`).
  */
 export interface PasswordHasher {
   /** Produit une représentation stockable (algo + paramètres + sel + hash). */

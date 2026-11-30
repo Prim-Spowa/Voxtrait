@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { exigerModerateur, NonAuthentifieError } from "@/lib/moderationAuth";
 import { RoleInsuffisantError } from "@/lib/authz";
 import { genererRapportDelais } from "@/lib/demandeRetrait";
-import { getDemandeRetraitStore } from "@/lib/mocks/demandeRetrait.mock";
+import { getDemandeRetraitStore } from "@/lib/stores/demandeRetraitStore";
 
 /**
  * `GET /api/admin/demandes-retrait/rapport` — rapport des délais de traitement

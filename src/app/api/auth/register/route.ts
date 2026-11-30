@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { isMockDataSource } from "@/lib/config";
-import { mockUtilisateurDelegate } from "@/lib/mocks/auth.mock";
 import {
   EmailDejaUtiliseError,
   RegistrationValidationError,
@@ -37,9 +35,7 @@ import { clientIp } from "@/lib/requestIp";
  *  - jeton de session émis ici et enregistré dans le store de révocation
  *    (`issueSession`, ST 9.4) : la vérification (middleware) relève de ST 4.2,
  *    la déconnexion révoque réellement la session depuis ST 9.4 ;
- *  - rate limiting persisté dans Redis (`getFixedWindowRateLimiter`, ST 9.4),
- *    en mémoire par process seulement en mode `DATA_SOURCE=mock`.
- *  - `DATA_SOURCE=mock` : store `Utilisateur` en mémoire (pas de Postgres).
+ *  - rate limiting persisté dans Redis (`getFixedWindowRateLimiter`, ST 9.4).
  */
 
 /** Fenêtre : 5 inscriptions par IP toutes les 10 minutes. */
@@ -95,9 +91,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const delegate: UtilisateurDelegate = isMockDataSource()
-    ? mockUtilisateurDelegate
-    : prisma.utilisateur;
+  const delegate: UtilisateurDelegate = prisma.utilisateur;
 
   try {
     const utilisateur = await registerUtilisateur(delegate, getPasswordHasher(), {
