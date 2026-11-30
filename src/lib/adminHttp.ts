@@ -34,7 +34,7 @@ export async function avecRole(
 ): Promise<NextResponse> {
   let compte: ModerateurCourant;
   try {
-    compte = await exigerRole(cookies(), minimum);
+    compte = await exigerRole((await cookies()), minimum);
   } catch (err) {
     if (err instanceof NonAuthentifieError) return json({ error: err.message }, 401);
     if (err instanceof RoleInsuffisantError) return json({ error: err.message }, 403);

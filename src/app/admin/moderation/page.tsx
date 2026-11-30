@@ -33,7 +33,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ModerationPage() {
   try {
-    await exigerModerateur(cookies());
+    await exigerModerateur(await cookies());
   } catch (err) {
     if (err instanceof NonAuthentifieError) {
       redirect(buildLoginRedirectPath(MODERATION_ADMIN_PATH));

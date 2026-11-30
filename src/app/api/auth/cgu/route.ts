@@ -36,7 +36,7 @@ import { CGU_VERSION } from "@/lib/cgu";
 export async function POST() {
   const noStore = { "Cache-Control": "no-store" };
 
-  const payload = await readActiveSessionFromCookieStore(cookies());
+  const payload = await readActiveSessionFromCookieStore(await cookies());
   if (!payload) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour accepter les CGU." },

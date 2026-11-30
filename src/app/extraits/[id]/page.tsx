@@ -27,7 +27,8 @@ export const metadata = {
  * (ST 3.2), qui doit lui exposer des balises Open Graph dynamiques ; rien
  * de tel n'est requis ici (cf. notes de dev ST 10.3).
  */
-export default function ExtraitPage({ params }: { params: { id: string } }) {
+export default async function ExtraitPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       <TopBar active="library" />

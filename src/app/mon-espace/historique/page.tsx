@@ -30,8 +30,8 @@ export const metadata: Metadata = {
 // L'historique dépend de la session : jamais de rendu statique.
 export const dynamic = "force-dynamic";
 
-export default function MonHistoriquePage() {
-  const session = readSessionFromCookieStore(cookies());
+export default async function MonHistoriquePage() {
+  const session = readSessionFromCookieStore(await cookies());
   if (!session) {
     redirect(buildLoginRedirectPath(MON_ESPACE_HISTORIQUE_PATH));
   }

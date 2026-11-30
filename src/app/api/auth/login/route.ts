@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
 
     const { token } = await issueSession(utilisateur.id, { ttlSeconds });
     const cookie = buildSessionCookie(token, { maxAge: ttlSeconds });
-    cookies().set(cookie.name, cookie.value, cookie.options);
+    (await cookies()).set(cookie.name, cookie.value, cookie.options);
 
     return NextResponse.json({ utilisateur }, { status: 200, headers: noStore });
   } catch (err) {

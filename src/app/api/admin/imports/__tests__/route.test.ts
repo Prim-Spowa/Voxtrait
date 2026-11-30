@@ -32,7 +32,7 @@ import { POST } from "../[id]/route";
 import { NonAuthentifieError } from "@/lib/moderationAuth";
 import { RoleInsuffisantError } from "@/lib/authz";
 
-const params = { params: { id: "e1" } };
+const params = { params: Promise.resolve({ id: "e1" }) };
 const post = (body: unknown) =>
   new Request("http://localhost/api/admin/imports/e1", {
     method: "POST",
@@ -82,6 +82,6 @@ describe("/api/admin/imports (ST 13.2)", () => {
 
   it("répond 400 pour une décision inconnue et 404 pour un extrait absent", async () => {
     expect((await POST(post({ decision: "SUPPRIMER" }), params)).status).toBe(400);
-    expect((await POST(post({ decision: "PUBLIER" }), { params: { id: "x" } })).status).toBe(404);
+    expect((await POST(post({ decision: "PUBLIER" }), { params: Promise.resolve({ id: "x" }) })).status).toBe(404);
   });
 });

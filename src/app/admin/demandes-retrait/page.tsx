@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 export default async function DemandesRetraitPage() {
   try {
-    await exigerModerateur(cookies());
+    await exigerModerateur(await cookies());
   } catch (err) {
     if (err instanceof NonAuthentifieError) {
       redirect(buildLoginRedirectPath(DEMANDES_RETRAIT_ADMIN_PATH));

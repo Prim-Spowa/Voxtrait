@@ -20,7 +20,8 @@ function deps() {
  * `200` · `400` · `401` · `403` · `404` · `409` (transition interdite, ex.
  * restaurer un retrait ayant droit).
  */
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   return avecRole("ADMIN", async (admin) => {
     const body = await lireJson(request);
     const input = { extraitId: params.id, adminId: admin.utilisateurId };
@@ -43,7 +44,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
  * titre de l'extrait (vérifié côté serveur). Réservé `ADMIN`.
  * `200 { doublagesSupprimes, fichiersNonSupprimes }` · `400` · `401` · `403` · `404`.
  */
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   return avecRole("ADMIN", async (admin) => {
     const body = await lireJson(request);
     const resultat = await supprimerExtraitDefinitivement(

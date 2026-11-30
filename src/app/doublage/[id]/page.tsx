@@ -40,16 +40,18 @@ async function findPublicDoublage(id: string): Promise<DoublageJob | null> {
 }
 
 export async function generateMetadata({
-  params,
+  params: paramsPromise,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }): Promise<Metadata> {
+  const params = await paramsPromise;
   const job = await findPublicDoublage(params.id);
   if (!job) return buildUnavailableDoublageMetadata();
   return toNextMetadata(doublageShareMetadataFromJob(job));
 }
 
-export default async function DoublagePartagePage({ params }: { params: { id: string } }) {
+export default async function DoublagePartagePage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const job = await findPublicDoublage(params.id);
   if (!job) notFound();
 

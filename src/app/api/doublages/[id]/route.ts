@@ -14,7 +14,8 @@ import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
  * `Cache-Control: no-store` : l'état d'un job change à chaque étape du
  * traitement, aucune mise en cache ne doit intervenir entre deux polls.
  */
-export async function GET(_request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_request: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const id = params.id?.trim();
   if (!id) {
     return NextResponse.json({ error: "Identifiant de job manquant." }, { status: 400 });

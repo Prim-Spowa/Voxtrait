@@ -29,7 +29,7 @@ import { GET, POST } from "../route";
 import { NonAuthentifieError } from "@/lib/moderationAuth";
 import { RoleInsuffisantError } from "@/lib/authz";
 
-const params = { params: { id: "mock-001" } };
+const params = { params: Promise.resolve({ id: "mock-001" }) };
 const lignesValides = { lignes: [{ texte: "Bonjour", timestampDebut: 0, timestampFin: 1.5 }] };
 
 function postRequest(body: unknown) {

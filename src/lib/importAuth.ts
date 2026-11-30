@@ -31,7 +31,7 @@ export type ImportAccess =
  *  - `ok` : `utilisateurId` prêt à être utilisé comme `importeParId`.
  */
 export async function resolveImportAccess(): Promise<ImportAccess> {
-  const payload = await readActiveSessionFromCookieStore(cookies());
+  const payload = await readActiveSessionFromCookieStore(await cookies());
   if (!payload) {
     return {
       ok: false,

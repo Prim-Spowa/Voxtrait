@@ -52,7 +52,7 @@ describe("/api/admin/extraits (ST 13.4)", () => {
     exigerRole.mockRejectedValue(new RoleInsuffisantError("ADMIN"));
     expect((await GET(req("/api/admin/extraits"))).status).toBe(403);
     expect((await POST(req("/api/admin/extraits", "POST", {}))).status).toBe(403);
-    expect((await PATCH(req("/api/admin/extraits/pub", "PATCH", { action: "RETIRER" }), { params: { id: "pub" } })).status).toBe(403);
+    expect((await PATCH(req("/api/admin/extraits/pub", "PATCH", { action: "RETIRER" }), { params: Promise.resolve({ id: "pub" }) })).status).toBe(403);
     expect(exigerRole).toHaveBeenCalledWith(expect.anything(), "ADMIN");
     expect(catalogue.lignes.get("pub")?.statut).toBe("VALIDE");
   });
@@ -77,18 +77,18 @@ describe("/api/admin/extraits (ST 13.4)", () => {
   });
 
   it("retire puis restaure (200) ; refuse de restaurer un retrait ayant droit (409)", async () => {
-    const p = { params: { id: "pub" } };
+    const p = { params: Promise.resolve({ id: "pub" }) };
     expect((await PATCH(req("/x", "PATCH", { action: "RETIRER" }), p)).status).toBe(200);
     expect(catalogue.lignes.get("pub")?.statut).toBe("RETRAIT_ADMIN");
     expect((await PATCH(req("/x", "PATCH", { action: "RESTAURER" }), p)).status).toBe(200);
     expect(catalogue.lignes.get("pub")?.statut).toBe("VALIDE");
 
-    expect((await PATCH(req("/x", "PATCH", { action: "RESTAURER" }), { params: { id: "ad" } })).status).toBe(409);
+    expect((await PATCH(req("/x", "PATCH", { action: "RESTAURER" }), { params: Promise.resolve({ id: "ad" }) })).status).toBe(409);
     expect((await PATCH(req("/x", "PATCH", { action: "AUTRE" }), p)).status).toBe(400);
   });
 
   it("supprime définitivement après confirmation du titre (DELETE)", async () => {
-    const p = { params: { id: "pub" } };
+    const p = { params: Promise.resolve({ id: "pub" }) };
     const ko = await DELETE(req("/x", "DELETE", { confirmationTitre: "mauvais" }), p);
     expect(ko.status).toBe(400);
     expect((await ko.json()).fieldErrors).toHaveProperty("confirmationTitre");
@@ -105,7 +105,7 @@ describe("/api/admin/extraits (ST 13.4)", () => {
 
   it("refuse la suppression à un modérateur (403)", async () => {
     exigerRole.mockRejectedValue(new RoleInsuffisantError("ADMIN"));
-    expect((await DELETE(req("/x", "DELETE", { confirmationTitre: "Scène du pont" }), { params: { id: "pub" } })).status).toBe(403);
+    expect((await DELETE(req("/x", "DELETE", { confirmationTitre: "Scène du pont" }), { params: Promise.resolve({ id: "pub" }) })).status).toBe(403);
     expect(catalogue.lignes.has("pub")).toBe(true);
   });
 });

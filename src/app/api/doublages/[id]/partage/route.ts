@@ -25,7 +25,8 @@ import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
  * `pruneExpiredDoublageJobs`). La persistance réelle d'un doublage partagé
  * (modèle Prisma) est signalée en notes de dev ST 3.2.
  */
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const id = params.id?.trim();
   if (!id) {
     return NextResponse.json({ error: "Identifiant de doublage manquant." }, { status: 400 });

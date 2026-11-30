@@ -39,7 +39,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function ImportPage() {
-  const session = readSessionFromCookieStore(cookies());
+  const session = readSessionFromCookieStore(await cookies());
   if (!session) {
     redirect(buildLoginRedirectPath("/import"));
   }
