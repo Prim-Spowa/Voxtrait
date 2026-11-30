@@ -2,8 +2,7 @@
  * Mixage vidéo + voix réel (`ffmpeg`) — ST 9.3, découpage en tâches point 3 :
  * « [...] et le mixage vidéo + voix réel à l'export (ST 3.1) ».
  *
- * Remplace `createMockDoublageProcessor` (`src/lib/mocks/doublage.mock.ts`) par
- * une implémentation de `DoublageProcessor` (`lib/doublage.ts`) qui lance
+ * Implémentation de `DoublageProcessor` (`lib/doublage.ts`) qui lance
  * réellement `ffmpeg` avec les arguments de `buildDoublageFfmpegArgs`
  * (`lib/ffmpegCommand.ts`, inchangé).
  *

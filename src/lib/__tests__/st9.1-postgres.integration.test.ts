@@ -2,13 +2,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { listExtraits, findExtraitById } from "@/lib/extraits";
 import { listScriptLignes, createScriptLignes } from "@/lib/script";
-import { prismaDoublageSauvegardeStore } from "@/lib/mocks/doublageSauvegarde.mock";
-import { prismaSignalementStore } from "@/lib/mocks/signalement.mock";
-import { prismaDemandeRetraitStore } from "@/lib/mocks/demandeRetrait.mock";
+import { prismaDoublageSauvegardeStore } from "@/lib/stores/doublageSauvegardeStore";
+import { prismaSignalementStore } from "@/lib/stores/signalementStore";
+import { prismaDemandeRetraitStore } from "@/lib/stores/demandeRetraitStore";
 import {
   prismaDecisionModerationStore,
   prismaContenuModerationGateway,
-} from "@/lib/mocks/moderation.mock";
+} from "@/lib/stores/moderationStores";
 
 /**
  * Tests d'intégration ST 9.1 « Bascule intégrale sur PostgreSQL ».
@@ -17,8 +17,7 @@ import {
  * directement dans les fonctions métier), ces tests parlent à une vraie base
  * Postgres via le client Prisma (`@/lib/prisma`) — DoD explicite de ST 9.1 :
  * « tests d'intégration exécutés contre une base réelle ». Ils exercent les
- * chemins de code qui, avant cette story, pouvaient être remplacés par un
- * store en mémoire via `DATA_SOURCE=mock` :
+ * chemins de code adossés à Postgres :
  *  - `listExtraits`/`findExtraitById` contre `prisma.extrait` (jeu de
  *    données injecté par `prisma/seed.ts`, cf. `npm run db:seed`) ;
  *  - `listScriptLignes`/`createScriptLignes` contre `prisma.scriptLigne` ;

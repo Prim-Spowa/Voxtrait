@@ -11,7 +11,7 @@ import {
   toNextMetadata,
 } from "@/lib/doublageShare";
 import { resolveDoublageShareUrl } from "@/lib/doublageShareClient";
-import { getDoublageJobStore } from "@/lib/mocks/doublage.mock";
+import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
 
 /**
  * Page publique de partage d'un doublage — ST 3.2, découpage en tâches

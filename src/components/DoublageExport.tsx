@@ -55,6 +55,12 @@ export interface DoublageExportProps {
    * n'est pas connu, pour ne jamais l'afficher à tort à un visiteur anonyme.
    */
   connecte?: boolean;
+  /**
+   * Raison pour laquelle l'export est impossible pour cet extrait (ex. vidéo
+   * YouTube/Vimeo intégrée, que FFmpeg ne peut pas mixer). Si renseignée, le
+   * bouton de génération est remplacé par ce message.
+   */
+  exportIndisponible?: string;
   /** `fetch` injectable (indisponible / à mocker en test). */
   fetchImpl?: typeof fetch;
   /** Planificateur du prochain poll — défaut `setTimeout`. Injecté pour contrôler le temps en test. */
@@ -93,6 +99,7 @@ export function DoublageExport({
   mode,
   style,
   connecte = false,
+  exportIndisponible,
   fetchImpl,
   schedulePoll,
   cancelPoll,
@@ -304,7 +311,10 @@ export function DoublageExport({
     }
   }, [doFetch]);
 
-  const canExport = recording !== null && (uiState === "idle" || uiState === "error" || uiState === "done");
+  const canExport =
+    !exportIndisponible &&
+    recording !== null &&
+    (uiState === "idle" || uiState === "error" || uiState === "done");
   const busy = uiState === "submitting" || uiState === "processing";
   const progressPct = Math.round((job?.progress ?? 0) * 100);
 
@@ -315,7 +325,16 @@ export function DoublageExport({
       data-testid="doublage-export"
       style={{ ...PANEL_BODY_STYLE, ...style }}
     >
-      {!recording && (
+      {exportIndisponible && (
+        <p
+          data-testid="doublage-export-indisponible"
+          style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}
+        >
+          {exportIndisponible}
+        </p>
+      )}
+
+      {!exportIndisponible && !recording && (
         <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
           Terminez un enregistrement pour pouvoir générer le fichier de doublage.
         </p>

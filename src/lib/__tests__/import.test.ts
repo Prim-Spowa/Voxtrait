@@ -21,7 +21,7 @@ import {
   createMockSignedUploadUrlIssuer,
   createMockUploadedVideoProbe,
   createMockVideoCompressor,
-} from "../mocks/import.mock";
+} from "./fakes/import.fake";
 
 const UTILISATEUR = "mock-user-001";
 

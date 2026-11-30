@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { isMockDataSource } from "@/lib/config";
-import { mockUtilisateurDelegate } from "@/lib/mocks/auth.mock";
 import {
   authenticateUtilisateur,
   CompteSuspenduError,
@@ -48,8 +46,7 @@ import { clientIp } from "@/lib/requestIp";
  *  - hachage **scrypt** (`node:crypto`), pas argon2 — contrat `PasswordHasher`
  *    prêt pour la bascule ;
  *  - rate limiting et session persistés dans Redis (`getFixedWindowRateLimiter`,
- *    `issueSession` — ST 9.4), en mémoire par process seulement en mode
- *    `DATA_SOURCE=mock`.
+ *    `issueSession` — ST 9.4).
  */
 
 /** Fenêtre : 10 tentatives échouées par IP toutes les 15 minutes. */
@@ -107,9 +104,7 @@ export async function POST(request: NextRequest) {
   // courte, comme si la case n'était pas cochée.
   const ttlSeconds = resolveSessionTtlSeconds(rememberMe === true);
 
-  const delegate: UtilisateurDelegate = isMockDataSource()
-    ? mockUtilisateurDelegate
-    : prisma.utilisateur;
+  const delegate: UtilisateurDelegate = prisma.utilisateur;
 
   try {
     const utilisateur = await authenticateUtilisateur(delegate, getPasswordHasher(), {

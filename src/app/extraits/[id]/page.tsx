@@ -12,8 +12,7 @@ export const metadata = {
  * Route publique `/extraits/:id` — ST 10.3 « Page publique unifiée d'un
  * extrait (visionnage + script + doublage) », découpage en tâches point 1.
  *
- * Réunit dans un même parcours les composants jusqu'ici seulement assemblés
- * dans l'outil de QA `/dev/enregistrement` (ST 2.1) : `VideoPlayer` (ST 1.2),
+ * Réunit dans un même parcours les composants `VideoPlayer` (ST 1.2),
  * `ScriptSynchronise` (ST 1.3), `VoiceRecorder` avec réinitialisation
  * (ST 2.1/2.2) et `DoublageExport` (ST 3.1). C'est cette route que les
  * cartes de la bibliothèque (`BibliothequeListing`, ST 1.1) ciblent

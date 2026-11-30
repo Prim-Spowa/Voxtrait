@@ -25,8 +25,8 @@
  *    `src/lib/moderation.ts`, en passant `RETRAIT_AYANT_DROIT`. Aucune copie du
  *    code de mutation.
  *  - **Pattern « delegate injecté »** comme le reste du projet : ce module ne
- *    dépend ni de Prisma ni de Next. Adaptateurs dans
- *    `src/lib/mocks/demandeRetrait.mock.ts`.
+ *    dépend ni de Prisma ni de Next. Adaptateur Prisma dans
+ *    `src/lib/stores/demandeRetraitStore.ts`.
  *  - **Une action = mutation puis journalisation** (même règle que ST 7.2) :
  *    pour `TRAITER`, on ne journalise la décision et on ne clôt la demande
  *    qu'après le retrait effectif du contenu.

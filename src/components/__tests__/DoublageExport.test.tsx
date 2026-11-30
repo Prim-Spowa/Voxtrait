@@ -358,3 +358,23 @@ describe("DoublageExport", () => {
     });
   });
 });
+
+describe("DoublageExport — extrait non exportable", () => {
+  it("remplace le bouton de génération par le message fourni (ex. vidéo EMBED)", () => {
+    const fetchImpl = vi.fn();
+    render(
+      <DoublageExport
+        extraitId="mock-001"
+        extraitTitre="L'Odyssée Stellaire"
+        recording={makeRecording()}
+        exportIndisponible="Export indisponible pour les vidéos intégrées."
+        fetchImpl={fetchImpl as unknown as typeof fetch}
+      />
+    );
+    expect(screen.getByTestId("doublage-export-indisponible")).toHaveTextContent(
+      "Export indisponible pour les vidéos intégrées."
+    );
+    expect(screen.queryByRole("button", { name: /générer/i })).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

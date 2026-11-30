@@ -1,5 +1,6 @@
 "use client";
 
+import { EXPORT_INDISPONIBLE_EMBED_MESSAGE } from "@/lib/doublageClient";
 import { useEffect, useState } from "react";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ScriptSynchronise } from "@/components/ScriptSynchronise";
@@ -355,6 +356,9 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
             extraitTitre={extrait.titre}
             recording={completed}
             connecte={favoriDisponible}
+            exportIndisponible={
+              extrait.source === "EMBED" ? EXPORT_INDISPONIBLE_EMBED_MESSAGE : undefined
+            }
           />
         </div>
 

@@ -11,8 +11,6 @@
 
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { isMockDataSource } from "@/lib/config";
-import { mockUtilisateurDelegate } from "@/lib/mocks/auth.mock";
 import type { UtilisateurDelegate } from "@/lib/auth";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { peutImporter, raisonBlocageImport } from "@/lib/cgu";
@@ -42,9 +40,7 @@ export async function resolveImportAccess(): Promise<ImportAccess> {
     };
   }
 
-  const delegate: UtilisateurDelegate = isMockDataSource()
-    ? mockUtilisateurDelegate
-    : prisma.utilisateur;
+  const delegate: UtilisateurDelegate = prisma.utilisateur;
 
   const user = await delegate.findFirst({ where: { id: payload.sub } });
   if (!user || user.statut === "SUSPENDU") {

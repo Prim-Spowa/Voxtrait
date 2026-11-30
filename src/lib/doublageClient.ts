@@ -194,3 +194,11 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
 }
+
+/**
+ * Message renvoyé quand on demande l'export d'un extrait `EMBED`
+ * (YouTube/Vimeo) : seule une page de lecteur est disponible, pas un flux
+ * vidéo que FFmpeg pourrait mixer avec la voix.
+ */
+export const EXPORT_INDISPONIBLE_EMBED_MESSAGE =
+  "L'export n'est pas disponible pour les vidéos YouTube ou Vimeo intégrées : seules les vidéos hébergées sur Voxtrait peuvent être mixées avec votre voix.";

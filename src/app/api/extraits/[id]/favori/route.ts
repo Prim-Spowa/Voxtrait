@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { getDataSource } from "@/lib/config";
-import { mockExtraitDelegate } from "@/lib/mocks/extraits.mock";
 import { findExtraitById } from "@/lib/extraits";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { ajouterFavori, retirerFavori, toFavoriView } from "@/lib/favori";
-import { getFavoriStore } from "@/lib/mocks/favori.mock";
+import { getFavoriStore } from "@/lib/stores/favoriStore";
 
 /**
  * POST /api/extraits/:id/favori — ST 8.1 « Marquer une scène en favori »,
@@ -45,8 +43,7 @@ export async function POST(
     );
   }
 
-  const extraitDelegate =
-    getDataSource() === "mock" ? mockExtraitDelegate : prisma.extrait;
+  const extraitDelegate = prisma.extrait;
   const extrait = await findExtraitById(extraitDelegate, extraitId);
   if (!extrait) {
     return NextResponse.json(

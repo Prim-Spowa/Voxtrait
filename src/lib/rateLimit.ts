@@ -3,18 +3,16 @@
  * limiting sur l'endpoint pour éviter les abus/bots ».
  *
  * Interface asynchrone (`RateLimiter`) commune aux deux implémentations du
- * projet, sélectionnées comme le reste de l'Epic 9 (cf. `getDoublageJobStore`,
- * `lib/mocks/doublage.mock.ts`) :
+ * projet :
  *  - **ici**, `createFixedWindowRateLimiter` : implémentation **en mémoire**
- *    (une `Map` `clé → compteur + début de fenêtre`), utilisée en mode
- *    `DATA_SOURCE=mock` (développement/tests sans Redis) ;
+ *    (une `Map` `clé → compteur + début de fenêtre`), réservée aux tests ;
  *  - `createRedisFixedWindowRateLimiter` (`lib/redisRateLimit.ts`) :
- *    implémentation **Redis**, utilisée sinon (ST 9.4 « Persistance des
- *    sessions et du rate limiting ») — seule variante correcte en déploiement
- *    multi-instances/serverless ou après un redémarrage de process.
+ *    implémentation **Redis**, celle de l'application (ST 9.4 « Persistance
+ *    des sessions et du rate limiting ») — seule variante correcte en
+ *    déploiement multi-instances/serverless ou après un redémarrage de process.
  *
- * `getFixedWindowRateLimiter` (`lib/rateLimiterFactory.ts`) fait cette
- * bascule pour les endpoints ; ce module reste **pur** (aucune dépendance,
+ * `getFixedWindowRateLimiter` (`lib/rateLimiterFactory.ts`) fournit le limiteur
+ * Redis aux endpoints ; ce module reste **pur** (aucune dépendance,
  * aucun accès réseau/base) : `now` est injectable pour des tests
  * déterministes, comme `createInMemoryDoublageJobStore` (ST 3.1).
  *
@@ -60,7 +58,7 @@ interface WindowState {
 }
 
 /**
- * Crée un limiteur à fenêtre fixe, **en mémoire** (mode `DATA_SOURCE=mock`
+ * Crée un limiteur à fenêtre fixe, **en mémoire** (tests unitaires
  * uniquement depuis ST 9.4 — cf. tête de fichier).
  *
  * Choix « fenêtre fixe » plutôt que « fenêtre glissante » / « token bucket » :

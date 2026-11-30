@@ -76,9 +76,7 @@ export function createLocalSignedUrlIssuer(): SignedUrlIssuer {
  * pour la vidéo compressée d'un import (`Extrait.urlSource`, consommée
  * indéfiniment par le lecteur `<video>`, ST 1.2), pas un artefact temporaire
  * comme le fichier de doublage. Sert la même logique qu'une URL de CDN public
- * en production (cf. commentaire « URL CDN » du mock `VideoCompressor`,
- * `src/lib/mocks/import.mock.ts`) : pas de signature, juste une référence
- * stable.
+ * en production : pas de signature, juste une référence stable.
  */
 export function resolveLocalPersistentPlaybackUrl(ref: string): string {
   return `/api/media/play/${ref}`;

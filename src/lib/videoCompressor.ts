@@ -3,8 +3,7 @@
  * « Implémenter la compression réelle à l'import (transcodage MP4 H.264/AAC
  * ≤ 720p, ST 5.1) [...] ».
  *
- * Remplace `createMockVideoCompressor` (`src/lib/mocks/import.mock.ts`) par une
- * implémentation de `VideoCompressor` (`lib/import.ts`) qui lance réellement
+ * Implémentation de `VideoCompressor` (`lib/import.ts`) qui lance réellement
  * `ffmpeg` avec les arguments de `buildImportJobFfmpegArgs`
  * (`lib/importFfmpegCommand.ts`, inchangé). Le fichier source est résolu via
  * `localMediaStore.ts` (cf. avertissement de périmètre en tête de ce module) ;

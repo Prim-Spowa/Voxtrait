@@ -1,48 +1,25 @@
 /**
- * Adaptateurs mock pour l'import de vidéos personnelles (ST 5.1) — utilisés
- * quand `DATA_SOURCE=mock` (cf. `src/lib/config.ts`) et dans les tests, à la
- * place d'un vrai client S3 / `ffprobe` / worker FFmpeg (absents du projet, cf.
- * avertissement en tête de `src/lib/import.ts`).
+ * Doublures de test pour l'import de vidéos personnelles (ST 5.1).
+ * Réservées aux tests unitaires : l'application utilise toujours les
+ * implémentations réelles (stockage local, `ffprobe`, worker FFmpeg, Prisma).
  *
- * - `createMockSignedUploadUrlIssuer` : fabrique une URL d'upload factice
- *   (aucune signature réelle) avec expiration calculée.
- * - `createMockUploadedVideoProbe` : renvoie des métadonnées configurables
- *   (durée, type, taille) par référence d'objet — ou `null` pour simuler un
- *   fichier introuvable. Sert à exercer les chemins « 4:59 accepté » /
- *   « 5:01 rejeté » de la DoD.
- * - `createMockObjectStorageCleaner` : enregistre les références supprimées
- *   (les tests vérifient que le fichier rejeté est bien nettoyé).
- * - `createMockVideoCompressor` : ne lance pas FFmpeg ; construit tout de même
- *   les arguments (`buildImportJobFfmpegArgs`) pour valider les entrées du job,
- *   simule une progression, renvoie une URL de lecture factice. Peut échouer
- *   sur demande.
- * - `createInMemoryExtraitLibraryWriter` : `ExtraitLibraryWriter` en mémoire
- *   (les tests inspectent `created`). En mode mock d'exécution, le singleton
- *   `getMockImportLibraryWriter` conserve les extraits importés le temps du
- *   process.
- * - `getImportJobStore` : store partagé entre `POST /api/import` et
- *   `GET /api/import/:id` — en mémoire par process en mode mock/test, adossé à
- *   Redis sinon (`createRedisImportJobStore`, ST 9.3 : nécessaire dès que le
- *   worker de compression tourne dans un process séparé, cf.
- *   `redisConnection.ts`).
+ * - `createMockSignedUploadUrlIssuer` : URL d'upload factice avec expiration.
+ * - `createMockUploadedVideoProbe` : métadonnées configurables par référence
+ *   (ou `null` pour simuler un fichier introuvable).
+ * - `createMockObjectStorageCleaner` : enregistre les références supprimées.
+ * - `createMockVideoCompressor` : simule la compression sans lancer FFmpeg.
+ * - `createInMemoryExtraitLibraryWriter` : `ExtraitLibraryWriter` en mémoire.
  */
 
 import {
   buildImportJobFfmpegArgs,
-  createInMemoryImportJobStore,
   type ExtraitLibraryWriter,
-  type ImportJob,
-  type ImportJobInput,
-  type ImportJobStore,
   type ObjectStorageCleaner,
   type SignedUploadUrlIssuer,
   type UploadedVideoProbe,
   type VideoCompressor,
 } from "@/lib/import";
 import type { ProbedVideoMetadata } from "@/lib/importClient";
-import { isMockDataSource } from "@/lib/config";
-import { getRedisClient } from "@/lib/media/redisConnection";
-import { createRedisJobStore } from "@/lib/media/redisJobStore";
 
 /* -------------------------------------------------------------------------- */
 /*  URL signée                                                                 */
@@ -218,53 +195,4 @@ export function createInMemoryExtraitLibraryWriter(): RecordingExtraitLibraryWri
       return { id };
     },
   };
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Singletons partagés (mode mock d'exécution)                                */
-/* -------------------------------------------------------------------------- */
-
-const globalForImport = globalThis as unknown as {
-  importJobStore?: ImportJobStore;
-  importLibraryWriter?: RecordingExtraitLibraryWriter;
-};
-
-/**
- * Store Redis (ST 9.3) — mêmes champs/statut initial que
- * `createInMemoryImportJobStore` (`lib/import.ts`), pour un comportement
- * identique aux tests existants qui exercent l'implémentation en mémoire.
- */
-function createRedisImportJobStore(): ImportJobStore {
-  return createRedisJobStore<ImportJobInput, ImportJob>("import", {
-    redis: getRedisClient(),
-    keyPrefix: "import-job:",
-    buildInitial: (id, ts, input) => ({
-      id,
-      status: "en_attente",
-      progress: 0,
-      createdAt: ts,
-      updatedAt: ts,
-      input,
-    }),
-  });
-}
-
-export function getImportJobStore(): ImportJobStore {
-  if (isMockDataSource()) {
-    if (!globalForImport.importJobStore) {
-      globalForImport.importJobStore = createInMemoryImportJobStore();
-    }
-    return globalForImport.importJobStore;
-  }
-  if (!globalForImport.importJobStore) {
-    globalForImport.importJobStore = createRedisImportJobStore();
-  }
-  return globalForImport.importJobStore;
-}
-
-export function getMockImportLibraryWriter(): RecordingExtraitLibraryWriter {
-  if (!globalForImport.importLibraryWriter) {
-    globalForImport.importLibraryWriter = createInMemoryExtraitLibraryWriter();
-  }
-  return globalForImport.importLibraryWriter;
 }

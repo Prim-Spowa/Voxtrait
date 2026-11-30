@@ -7,12 +7,8 @@
  * - `getContenuModerationGateway` : mutations de contenu / compte, toujours
  *   `prisma.extrait` / `prisma.doublage` / `prisma.utilisateur`.
  *
- * Jusqu'à ST 9.1 (« Bascule intégrale sur PostgreSQL »), ces deux accesseurs
- * basculaient vers un store in-memory / un gateway agissant sur le jeu de
- * données mocké quand `DATA_SOURCE=mock` — bascule retirée, cf. README ; le
- * store in-memory (`createInMemoryDecisionModerationStore`, toujours défini
- * dans `src/lib/moderation.ts`) reste utilisé, mais uniquement injecté
- * directement par les tests unitaires du module métier.
+ * Le store en mémoire (`createInMemoryDecisionModerationStore`,
+ * `src/lib/moderation.ts`) est réservé aux tests unitaires du module métier.
  */
 
 import { prisma } from "@/lib/prisma";
@@ -23,7 +19,7 @@ import type {
   DecisionModerationStore,
 } from "@/lib/moderation";
 import type { SignalementStore } from "@/lib/signalement";
-import { getSignalementStore } from "@/lib/mocks/signalement.mock";
+import { getSignalementStore } from "@/lib/stores/signalementStore";
 import type { TypeContenuSignale } from "@/lib/signalementClient";
 
 /* -------------------------------------------------------------------------- */

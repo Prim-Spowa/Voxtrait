@@ -18,7 +18,7 @@ import {
   mockUtilisateurDelegate,
   resetMockUtilisateurs,
   seedMockUtilisateur,
-} from "../mocks/auth.mock";
+} from "./fakes/auth.fake";
 
 // ST 4.1 — orchestration de l'inscription : validation, unicité e-mail,
 // hachage, création. Delegate et hacher injectés (pas de Postgres, pas de

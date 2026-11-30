@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { toImportJobView } from "@/lib/import";
-import { getImportJobStore } from "@/lib/mocks/import.mock";
+import { getImportJobStore } from "@/lib/stores/importJobStore";
 
 /**
  * GET /api/import/:id — ST 5.1, découpage en tâches point 3-4 (suivi

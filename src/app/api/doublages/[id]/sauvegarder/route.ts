@@ -6,8 +6,8 @@ import {
   sauvegarderDoublage,
   toDoublageSauvegardeView,
 } from "@/lib/doublageSauvegarde";
-import { getDoublageSauvegardeStore } from "@/lib/mocks/doublageSauvegarde.mock";
-import { getDoublageJobStore } from "@/lib/mocks/doublage.mock";
+import { getDoublageSauvegardeStore } from "@/lib/stores/doublageSauvegardeStore";
+import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
 
 /**
  * POST /api/doublages/:id/sauvegarder — ST 6.1 « Sauvegarde privée d'un

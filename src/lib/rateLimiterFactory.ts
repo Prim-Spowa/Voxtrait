@@ -2,20 +2,19 @@
  * Fabrique de limiteurs de débit — ST 9.4 « Persistance des sessions et du
  * rate limiting ».
  *
- * Centralise la bascule mémoire (`DATA_SOURCE=mock`) / Redis (sinon) déjà
- * appliquée ailleurs dans le projet pour les stores de jobs (ST 9.3,
- * `getDoublageJobStore`/`getImportJobStore`, `lib/mocks/*.mock.ts`) : chaque
+ * Centralise la création des limiteurs adossés à Redis, comme les stores de
+ * jobs (ST 9.3, `getDoublageJobStore`/`getImportJobStore`,
+ * `lib/stores/*JobStore.ts`) : chaque
  * route de l'Epic 4/7 (inscription, connexion, signalement, demande de
  * retrait, import) appelait auparavant directement
- * `createFixedWindowRateLimiter` avec son propre singleton `globalThis` — la
- * bascule Redis aurait dû être dupliquée cinq fois. `getFixedWindowRateLimiter`
+ * `createFixedWindowRateLimiter` avec son propre singleton `globalThis` — le
+ * branchement Redis aurait dû être dupliqué cinq fois. `getFixedWindowRateLimiter`
  * fait ce travail une seule fois, gardant un singleton **par `name`** (survit
  * au hot-reload Next comme les autres singletons `globalThis` du projet, cf.
  * `lib/prisma.ts`).
  */
 
-import { isMockDataSource } from "@/lib/config";
-import { createFixedWindowRateLimiter, type RateLimiter } from "@/lib/rateLimit";
+import type { RateLimiter } from "@/lib/rateLimit";
 import { createRedisFixedWindowRateLimiter } from "@/lib/redisRateLimit";
 
 export interface RateLimiterConfig {
@@ -32,8 +31,8 @@ const globalForRateLimiters = globalThis as unknown as {
 /**
  * Renvoie le `RateLimiter` singleton associé à `name` — **doit être unique
  * par endpoint** (sert de préfixe de clé Redis et de clé de registre en
- * mémoire). Créé au premier appel : en mémoire si `DATA_SOURCE=mock`, adossé
- * à Redis sinon (`createRedisFixedWindowRateLimiter`).
+ * mémoire). Créé au premier appel, adossé à Redis
+ * (`createRedisFixedWindowRateLimiter`).
  */
 export function getFixedWindowRateLimiter(name: string, config: RateLimiterConfig): RateLimiter {
   const registry = (globalForRateLimiters.rateLimiters ??= new Map<string, RateLimiter>());
@@ -41,9 +40,10 @@ export function getFixedWindowRateLimiter(name: string, config: RateLimiterConfi
   const existing = registry.get(name);
   if (existing) return existing;
 
-  const limiter = isMockDataSource()
-    ? createFixedWindowRateLimiter(config)
-    : createRedisFixedWindowRateLimiter({ ...config, keyPrefix: `ratelimit:${name}:` });
+  const limiter = createRedisFixedWindowRateLimiter({
+    ...config,
+    keyPrefix: `ratelimit:${name}:`,
+  });
 
   registry.set(name, limiter);
   return limiter;

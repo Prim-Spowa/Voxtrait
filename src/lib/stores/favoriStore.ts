@@ -1,23 +1,15 @@
 /**
- * Adaptateurs et singleton pour les favoris (ST 8.1).
+ * Adaptateur et accesseur pour les favoris (ST 8.1).
  *
- * - `getFavoriStore` : sélectionne le store selon `DATA_SOURCE`
- *   (`src/lib/config.ts`) — Prisma en mode `api`, in-memory partagé au sein du
- *   process en mode `mock`. Même pattern `globalThis` que
- *   `getDoublageSauvegardeStore` (ST 6.1).
+ * - `getFavoriStore` : store Prisma (`prisma.favori`).
  * - `prismaFavoriStore` : adaptateur `FavoriStore` → `prisma.favori`. Isolé ici
  *   pour que le module métier (`src/lib/favori.ts`) reste sans dépendance
- *   Prisma et testable.
- * - `resetMockFavoris` : vide le store mock entre deux tests.
- *
- * ⚠️ `prisma.favori` n'est typé qu'après régénération du client Prisma
- * (`npm run prisma:generate`) suite à l'ajout du modèle `Favori` — cf. note
- * dans le README.
+ *   Prisma et testable (les tests unitaires injectent
+ *   `createInMemoryFavoriStore`).
  */
 
 import { prisma } from "@/lib/prisma";
-import { isMockDataSource } from "@/lib/config";
-import { createInMemoryFavoriStore, type Favori, type FavoriStore } from "@/lib/favori";
+import type { Favori, FavoriStore } from "@/lib/favori";
 
 /* -------------------------------------------------------------------------- */
 /*  Adaptateur Prisma                                                          */
@@ -101,30 +93,7 @@ interface PrismaFavoriDelegate {
   count(args: { where: Record<string, unknown> }): Promise<number>;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Singleton                                                                  */
-/* -------------------------------------------------------------------------- */
-
-const globalForFavori = globalThis as unknown as {
-  favoriStore?: FavoriStore;
-};
-
-/**
- * Store des favoris. En mode `mock`, un singleton in-memory partagé au sein du
- * process (le `POST`/`DELETE` de bascule et le `GET` paginé voient les mêmes
- * données). En mode `api`, l'adaptateur Prisma.
- */
+/** Store des favoris — toujours l'adaptateur Prisma. */
 export function getFavoriStore(): FavoriStore {
-  if (!isMockDataSource()) {
-    return prismaFavoriStore();
-  }
-  if (!globalForFavori.favoriStore) {
-    globalForFavori.favoriStore = createInMemoryFavoriStore();
-  }
-  return globalForFavori.favoriStore;
-}
-
-/** Vide le store mock — à appeler dans un `beforeEach`/`afterEach` de test. */
-export function resetMockFavoris(): void {
-  globalForFavori.favoriStore = createInMemoryFavoriStore();
+  return prismaFavoriStore();
 }

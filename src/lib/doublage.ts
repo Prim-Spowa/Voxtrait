@@ -16,9 +16,9 @@
  * donc :
  *  - le **contrat** (`DoublageJobStore`, `DoublageProcessor`, `SignedUrlIssuer`)
  *    et la **machine à états** du job, entièrement testables ;
- *  - une implémentation **en mémoire** par défaut (`createInMemoryDoublageJobStore`)
- *    et des adaptateurs **mock** (`src/lib/mocks/doublage.mock.ts`) pour la CI
- *    et la page de QA `DATA_SOURCE=mock`.
+ *  - une implémentation **en mémoire** (`createInMemoryDoublageJobStore`) pour
+ *    les tests unitaires ; l'application utilise le store Redis
+ *    (`src/lib/stores/doublageJobStore.ts`).
  * Le branchement des vraies briques (worker BullMQ, spawn FFmpeg, client S3)
  * se fait en fournissant d'autres implémentations de ces interfaces, sans
  * toucher au reste du code — signalé comme point en suspens dans les notes de
@@ -261,7 +261,9 @@ export async function runDoublageJob(
       error: undefined,
     });
   } catch (err) {
-    // Le détail technique (`err`) est volontairement non propagé au client.
+    // Le détail technique (`err`) est volontairement non propagé au client,
+    // mais journalisé côté serveur (logs du worker) pour le diagnostic.
+    console.error(`[doublage] échec du job ${id} :`, err);
     return store.update(id, {
       status: "echec",
       progress: 1,

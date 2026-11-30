@@ -1,12 +1,9 @@
 /**
  * Adaptateur et accesseur pour la sauvegarde privée d'un doublage (ST 6.1).
  *
- * - `getDoublageSauvegardeStore` : store Prisma (`prisma.doublage`). Jusqu'à
- *   ST 9.1 (« Bascule intégrale sur PostgreSQL »), sélectionnait un store
- *   in-memory quand `DATA_SOURCE=mock` ; cette bascule a été retirée (cf.
- *   README) — le store in-memory (`createInMemoryDoublageSauvegardeStore`,
- *   toujours défini dans `src/lib/doublageSauvegarde.ts`) reste utilisé, mais
- *   uniquement injecté directement par les tests unitaires du module métier.
+ * - `getDoublageSauvegardeStore` : store Prisma (`prisma.doublage`). Le store
+ *   en mémoire (`createInMemoryDoublageSauvegardeStore`, `src/lib/doublageSauvegarde.ts`) est réservé aux tests
+ *   unitaires du module métier.
  * - `prismaDoublageSauvegardeStore` : adaptateur `DoublageSauvegardeStore` →
  *   `prisma.doublage`. Isolé ici pour que le module métier
  *   (`src/lib/doublageSauvegarde.ts`) reste sans dépendance Prisma et testable.

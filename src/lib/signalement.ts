@@ -21,9 +21,9 @@
  *    anti-abus.
  *  - **Pattern « delegate injecté »** comme le reste du projet
  *    (`DoublageSauvegardeStore`, ST 6.1) : ce module fournit le contrat et la
- *    logique, testables sans base ; une implémentation en mémoire sert la CI et
- *    le mode `DATA_SOURCE=mock`, l'adaptateur Prisma
- *    (`src/lib/mocks/signalement.mock.ts`) branche `prisma.signalement`.
+ *    logique, testables sans base ; une implémentation en mémoire sert les
+ *    tests unitaires, l'adaptateur Prisma
+ *    (`src/lib/stores/signalementStore.ts`) branche `prisma.signalement`.
  *
  * Rappel : après ajout du modèle `Signalement` au schéma, régénérer le client
  * Prisma (`npm run prisma:generate`) — cf. note dans le README.
@@ -82,7 +82,7 @@ export interface ListerSignalementsOptions {
  * (`page`), l'accès unitaire (`get`), la transition de statut (`setStatut`) et
  * le regroupement par contenu (`countPourContenu`) — toutes implémentées à la
  * fois par le store en mémoire (ci-dessous) et par l'adaptateur Prisma
- * (`src/lib/mocks/signalement.mock.ts`).
+ * (`src/lib/stores/signalementStore.ts`).
  */
 export interface SignalementStore {
   create(input: CreerSignalementInput): Promise<Signalement>;

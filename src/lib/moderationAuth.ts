@@ -16,8 +16,6 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { isMockDataSource } from "@/lib/config";
-import { mockUtilisateurDelegate } from "@/lib/mocks/auth.mock";
 import type { UtilisateurDelegate } from "@/lib/auth";
 import { readActiveSessionFromCookieStore, type ReadonlyCookieStore } from "@/lib/session";
 import { peutModerer, RoleInsuffisantError, type RoleUtilisateur } from "@/lib/authz";
@@ -47,9 +45,7 @@ export async function exigerModerateur(
   const payload = await readActiveSessionFromCookieStore(cookieStore);
   if (!payload) throw new NonAuthentifieError();
 
-  const delegate: UtilisateurDelegate = isMockDataSource()
-    ? mockUtilisateurDelegate
-    : (prisma.utilisateur as unknown as UtilisateurDelegate);
+  const delegate: UtilisateurDelegate = prisma.utilisateur as unknown as UtilisateurDelegate;
 
   const user = await delegate.findFirst({ where: { id: payload.sub } });
   if (!user || user.statut === "SUSPENDU") throw new NonAuthentifieError();

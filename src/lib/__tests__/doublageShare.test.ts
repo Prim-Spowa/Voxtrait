@@ -15,7 +15,7 @@ import {
 import {
   createMockDoublageProcessor,
   createMockSignedUrlIssuer,
-} from "../mocks/doublage.mock";
+} from "./fakes/doublage.fake";
 
 // ST 3.2, Definition of Done : « Tests unitaires sur la génération des
 // métadonnées Open Graph ».

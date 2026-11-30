@@ -3,9 +3,9 @@ import type { UtilisateurDelegate } from "@/lib/auth";
 import type { PasswordHasher } from "@/lib/password";
 
 /**
- * Adaptateurs mock pour l'inscription (ST 4.1) — utilisés quand
- * `DATA_SOURCE=mock` (cf. `src/lib/config.ts`) et dans les tests, à la place
- * de `prisma.utilisateur` et du hacher scrypt réel.
+ * Doublures de test pour l'authentification (ST 4.1-4.3), réservées aux tests
+ * unitaires — l'application utilise toujours `prisma.utilisateur` et le
+ * hacher scrypt réel.
  *
  * - `mockUtilisateurDelegate` : `UtilisateurDelegate` en mémoire (store
  *   `globalThis` partagé au sein d'un process, comme `getDoublageJobStore`

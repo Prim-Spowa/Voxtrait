@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { getDataSource } from "@/lib/config";
-import { mockExtraitDelegate } from "@/lib/mocks/extraits.mock";
 import { findExtraitById } from "@/lib/extraits";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { chargerFavoris, type ResolveExtraitResumeFavori } from "@/lib/favori";
-import { getFavoriStore } from "@/lib/mocks/favori.mock";
+import { getFavoriStore } from "@/lib/stores/favoriStore";
 import { FavorisQueryError, parseFavorisQuery } from "@/lib/favoriClient";
 
 /**
@@ -56,8 +54,7 @@ export async function GET(request: NextRequest) {
     throw err;
   }
 
-  const extraitDelegate =
-    getDataSource() === "mock" ? mockExtraitDelegate : prisma.extrait;
+  const extraitDelegate = prisma.extrait;
   const resolveExtrait: ResolveExtraitResumeFavori = async (extraitId) => {
     const extrait = await findExtraitById(extraitDelegate, extraitId);
     if (!extrait) return null;
