@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AjoutEmbedInvalideError,
+  ajouterExtraitEmbed,
   ExtraitIntrouvableError,
   listerExtraitsAdmin,
   listerImportsEnAttente,
@@ -138,5 +140,42 @@ describe("ST 13.4 — catalogue : liste, retrait, restauration", () => {
     await expect(
       retirerExtraitAdmin(d, { extraitId: "e1", adminId: "admin" })
     ).rejects.toBeInstanceOf(TransitionInterditeError);
+  });
+});
+
+describe("ST 13.4 — ajout d'un lien YouTube / Vimeo", () => {
+  it("publie directement un extrait EMBED avec l'URL reconstruite et journalise", async () => {
+    const { deps: d, lignes, journal } = deps([]);
+    const { id } = await ajouterExtraitEmbed(d, {
+      titre: "  Scène du pont ",
+      origine: "JP",
+      type: "DESSIN_ANIME",
+      url: "https://youtu.be/abc123XYZ_0?si=x",
+      adminId: "admin",
+    });
+    expect(lignes.get(id)).toMatchObject({
+      titre: "Scène du pont",
+      source: "EMBED",
+      statut: "VALIDE",
+      urlSource: "https://www.youtube.com/embed/abc123XYZ_0",
+    });
+    expect(journal.create).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "PUBLICATION_ADMIN", contenuId: id, commentaire: "Lien YouTube" })
+    );
+  });
+
+  it("renvoie une erreur par champ invalide sans rien créer", async () => {
+    const { deps: d, lignes, journal } = deps([]);
+    const err = await ajouterExtraitEmbed(d, {
+      titre: "",
+      origine: "XX",
+      type: undefined,
+      url: "https://www.youtube.com.evil.io/watch?v=abc123XYZ_0",
+      adminId: "admin",
+    }).catch((e) => e);
+    expect(err).toBeInstanceOf(AjoutEmbedInvalideError);
+    expect(Object.keys(err.fieldErrors).sort()).toEqual(["origine", "titre", "type", "url"]);
+    expect(lignes.size).toBe(0);
+    expect(journal.create).not.toHaveBeenCalled();
   });
 });

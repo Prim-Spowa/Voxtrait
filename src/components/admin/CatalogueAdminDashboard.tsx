@@ -1,0 +1,281 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Dialog } from "@/components/ui/Dialog";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import {
+  collecterErreursAjoutEmbed,
+  EXTRAITS_ADMIN_API_PATH,
+  formaterDate,
+  LIBELLES_STATUT_EXTRAIT,
+  peutRestaurer,
+  peutRetirer,
+  STATUTS_EXTRAIT,
+  tonStatut,
+  type ActionCatalogue,
+  type AjoutEmbedErrors,
+  type AjoutEmbedInput,
+  type CatalogueAdminResponse,
+  type ExtraitAdminView,
+} from "@/lib/catalogueAdminClient";
+import { ORIGINES_IMPORT, TYPES_IMPORT } from "@/lib/importClient";
+import { ORIGINE_LABELS, TYPE_LABELS } from "@/types/extrait";
+
+/**
+ * Gestion du catalogue par l'administrateur — ST 13.4 (US 13.8, 13.10, 13.11)
+ * et ST 13.6 (US 13.12).
+ *
+ * La page serveur `/admin/extraits` a vérifié le rôle `ADMIN` ; ce composant
+ * consomme `/api/admin/extraits` (re-protégé). `fetchImpl` : injection tests.
+ */
+export interface CatalogueAdminDashboardProps {
+  fetchImpl?: typeof fetch;
+}
+
+const CELLULE: CSSProperties = {
+  padding: "var(--space-2) var(--space-3)",
+  borderBottom: "var(--border-hairline)",
+  textAlign: "left",
+  verticalAlign: "middle",
+};
+
+const FORMULAIRE_VIDE: AjoutEmbedInput = { titre: "", origine: "", type: "", url: "" };
+
+export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDashboardProps) {
+  const doFetch = fetchImpl ?? fetch;
+  const [statut, setStatut] = useState("");
+  const [recherche, setRecherche] = useState("");
+  const [donnees, setDonnees] = useState<CatalogueAdminResponse | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [enCours, setEnCours] = useState<string | null>(null);
+
+  const [ajoutOuvert, setAjoutOuvert] = useState(false);
+  const [formulaire, setFormulaire] = useState<AjoutEmbedInput>(FORMULAIRE_VIDE);
+  const [erreursAjout, setErreursAjout] = useState<AjoutEmbedErrors>({});
+
+  // La recherche relance une requête à chaque frappe : seule la réponse de la
+  // dernière requête est prise en compte (une réponse lente plus ancienne ne
+  // doit pas écraser la plus récente).
+  const derniereRequete = useRef(0);
+
+  const charger = useCallback(async () => {
+    const numero = ++derniereRequete.current;
+    const params = new URLSearchParams();
+    if (statut) params.set("statut", statut);
+    if (recherche.trim()) params.set("q", recherche.trim());
+    const qs = params.toString();
+    try {
+      const res = await doFetch(`${EXTRAITS_ADMIN_API_PATH}${qs ? `?${qs}` : ""}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status === 403 ? "Accès refusé." : `Erreur ${res.status}`);
+      const body = (await res.json()) as CatalogueAdminResponse;
+      if (numero === derniereRequete.current) setDonnees(body);
+    } catch (e) {
+      if (numero !== derniereRequete.current) return;
+      setMessage(e instanceof Error ? e.message : "Chargement impossible.");
+      setDonnees({ items: [], tronque: false });
+    }
+  }, [doFetch, statut, recherche]);
+
+  useEffect(() => {
+    void charger();
+  }, [charger]);
+
+  async function agir(extrait: ExtraitAdminView, action: ActionCatalogue) {
+    setEnCours(extrait.id);
+    setMessage(null);
+    try {
+      const res = await doFetch(`${EXTRAITS_ADMIN_API_PATH}/${encodeURIComponent(extrait.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setMessage(body.error ?? `Erreur ${res.status}`);
+      } else {
+        setMessage(
+          action === "RETIRER"
+            ? `« ${extrait.titre} » est retiré : il n'est plus visible publiquement.`
+            : `« ${extrait.titre} » est restauré dans la bibliothèque.`
+        );
+      }
+      await charger();
+    } catch {
+      setMessage("Action impossible : vérifiez votre connexion.");
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  async function ajouter(e: FormEvent) {
+    e.preventDefault();
+    const erreurs = collecterErreursAjoutEmbed(formulaire);
+    setErreursAjout(erreurs);
+    if (Object.keys(erreurs).length > 0) return;
+    setEnCours("ajout");
+    try {
+      const res = await doFetch(EXTRAITS_ADMIN_API_PATH, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formulaire),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string; fieldErrors?: AjoutEmbedErrors };
+      if (res.status === 400 && body.fieldErrors) {
+        setErreursAjout(body.fieldErrors);
+        return;
+      }
+      if (!res.ok) {
+        setErreursAjout({ url: body.error ?? `Erreur ${res.status}` });
+        return;
+      }
+      setMessage(`« ${formulaire.titre.trim()} » est publié dans la bibliothèque.`);
+      setAjoutOuvert(false);
+      setFormulaire(FORMULAIRE_VIDE);
+      await charger();
+    } catch {
+      setErreursAjout({ url: "Ajout impossible : vérifiez votre connexion." });
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  function champ(nom: keyof AjoutEmbedInput, valeur: string) {
+    setFormulaire((f) => ({ ...f, [nom]: valeur }));
+    setErreursAjout((e) => ({ ...e, [nom]: undefined }));
+  }
+
+  return (
+    <section aria-label="Catalogue" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+      <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-end", flexWrap: "wrap" }}>
+        <Select
+          label="Statut"
+          value={statut}
+          onChange={(e) => setStatut(e.target.value)}
+          options={[
+            { value: "", label: "Tous les statuts" },
+            ...STATUTS_EXTRAIT.map((s) => ({ value: s, label: LIBELLES_STATUT_EXTRAIT[s] })),
+          ]}
+        />
+        <Input
+          label="Rechercher un titre"
+          type="search"
+          icon="search"
+          value={recherche}
+          onChange={(e) => setRecherche(e.target.value)}
+        />
+        <Button icon="link" onClick={() => setAjoutOuvert(true)} style={{ marginLeft: "auto" }}>
+          Ajouter un lien YouTube / Vimeo
+        </Button>
+      </div>
+
+      <p style={{ margin: 0, color: "var(--text-muted)" }}>
+        Pour publier un fichier vidéo, utilisez <a href="/import">l&apos;import</a> : en tant
+        qu&apos;administrateur, il est publié sans validation.
+      </p>
+
+      {message ? <p role="status">{message}</p> : null}
+
+      {donnees === null ? (
+        <p aria-busy="true">Chargement du catalogue…</p>
+      ) : donnees.items.length === 0 ? (
+        <Card>
+          <p style={{ margin: 0 }}>Aucun extrait ne correspond à ces critères.</p>
+        </Card>
+      ) : (
+        <Card padding="0">
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={CELLULE}>Titre</th>
+                <th style={CELLULE}>Statut</th>
+                <th style={CELLULE}>Source</th>
+                <th style={CELLULE}>Ajouté le</th>
+                <th style={CELLULE}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {donnees.items.map((e) => (
+                <tr key={e.id} aria-label={e.titre}>
+                  <td style={CELLULE}>
+                    {e.statut === "VALIDE" ? <a href={`/extraits/${encodeURIComponent(e.id)}`}>{e.titre}</a> : e.titre}
+                    <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
+                      {ORIGINE_LABELS[e.origine]} · {TYPE_LABELS[e.type]}
+                      {e.importeur ? ` · importé par ${e.importeur.prenom} ${e.importeur.nom}` : ""}
+                    </div>
+                  </td>
+                  <td style={CELLULE}>
+                    <Badge tone={tonStatut(e.statut)}>{LIBELLES_STATUT_EXTRAIT[e.statut]}</Badge>
+                  </td>
+                  <td style={CELLULE}>{e.source === "EMBED" ? "Lien" : "Fichier"}</td>
+                  <td style={CELLULE}>{formaterDate(e.dateCreation)}</td>
+                  <td style={{ ...CELLULE, whiteSpace: "nowrap" }}>
+                    <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                      {peutRetirer(e.statut) ? (
+                        <Button size="sm" variant="secondary" disabled={enCours === e.id} onClick={() => void agir(e, "RETIRER")}>
+                          Retirer
+                        </Button>
+                      ) : null}
+                      {peutRestaurer(e.statut) ? (
+                        <Button size="sm" variant="secondary" disabled={enCours === e.id} onClick={() => void agir(e, "RESTAURER")}>
+                          Restaurer
+                        </Button>
+                      ) : null}
+                      <Button size="sm" variant="ghost" onClick={() => window.location.assign(`/admin/scripts/${encodeURIComponent(e.id)}`)}>
+                        Script
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+      {donnees?.tronque ? (
+        <p style={{ margin: 0, color: "var(--text-muted)" }}>
+          Seuls les 100 extraits les plus récents sont affichés : affinez la recherche.
+        </p>
+      ) : null}
+
+      <Dialog open={ajoutOuvert} title="Ajouter un lien YouTube / Vimeo" onClose={() => setAjoutOuvert(false)}>
+        <form onSubmit={(e) => void ajouter(e)} noValidate style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+          <Input label="Titre" value={formulaire.titre} onChange={(e) => champ("titre", e.target.value)} error={erreursAjout.titre} />
+          <Select
+            label="Origine"
+            value={formulaire.origine}
+            onChange={(e) => champ("origine", e.target.value)}
+            options={[{ value: "", label: "Choisir…" }, ...ORIGINES_IMPORT.map((o) => ({ value: o, label: ORIGINE_LABELS[o] }))]}
+          />
+          {erreursAjout.origine ? <p role="alert" style={{ margin: 0 }}>{erreursAjout.origine}</p> : null}
+          <Select
+            label="Type"
+            value={formulaire.type}
+            onChange={(e) => champ("type", e.target.value)}
+            options={[{ value: "", label: "Choisir…" }, ...TYPES_IMPORT.map((t) => ({ value: t, label: TYPE_LABELS[t] }))]}
+          />
+          {erreursAjout.type ? <p role="alert" style={{ margin: 0 }}>{erreursAjout.type}</p> : null}
+          <Input
+            label="URL de la vidéo"
+            type="url"
+            placeholder="https://youtu.be/…"
+            value={formulaire.url}
+            onChange={(e) => champ("url", e.target.value)}
+            error={erreursAjout.url}
+          />
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+            <Button variant="ghost" onClick={() => setAjoutOuvert(false)}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={enCours === "ajout"}>
+              Publier le lien
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </section>
+  );
+}

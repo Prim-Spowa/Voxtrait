@@ -8,9 +8,12 @@
  */
 
 import type { CreerDecisionInput } from "@/lib/moderation";
+import { analyserUrlEmbed } from "@/lib/embedUrl";
 import {
   CATALOGUE_ADMIN_LIMITE,
+  collecterErreursAjoutEmbed,
   validerMotifRefus,
+  type AjoutEmbedErrors,
   type ExtraitAdminView,
   type ImportEnAttenteView,
   type StatutExtrait,
@@ -92,6 +95,15 @@ export class TransitionInterditeError extends Error {
     super(message);
     this.name = "TransitionInterditeError";
     this.statut = statut;
+  }
+}
+
+export class AjoutEmbedInvalideError extends Error {
+  readonly fieldErrors: AjoutEmbedErrors;
+  constructor(fieldErrors: AjoutEmbedErrors) {
+    super("Certains champs sont invalides.");
+    this.name = "AjoutEmbedInvalideError";
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -271,4 +283,41 @@ export async function restaurerExtraitAdmin(
     contenuType: "EXTRAIT",
     contenuId: input.extraitId,
   });
+}
+
+/**
+ * US 13.10 — ajout d'un extrait YouTube / Vimeo par un admin : publié
+ * directement (`VALIDE`, source `EMBED`), journalisé `PUBLICATION_ADMIN`.
+ * L'URL stockée est l'URL d'intégration **reconstruite** (`analyserUrlEmbed`).
+ */
+export async function ajouterExtraitEmbed(
+  deps: CatalogueDeps,
+  input: { titre?: unknown; origine?: unknown; type?: unknown; url?: unknown; adminId: string }
+): Promise<{ id: string }> {
+  const brut = {
+    titre: typeof input.titre === "string" ? input.titre : "",
+    origine: typeof input.origine === "string" ? input.origine : "",
+    type: typeof input.type === "string" ? input.type : "",
+    url: typeof input.url === "string" ? input.url : "",
+  };
+  const erreurs = collecterErreursAjoutEmbed(brut);
+  if (Object.keys(erreurs).length > 0) throw new AjoutEmbedInvalideError(erreurs);
+  const embed = analyserUrlEmbed(brut.url)!;
+
+  const cree = await deps.extraits.creer({
+    titre: brut.titre.trim(),
+    origine: brut.origine as Origine,
+    type: brut.type as TypeContenu,
+    source: "EMBED",
+    urlSource: embed.urlIntegration,
+    statut: "VALIDE",
+  });
+  await deps.journal.create({
+    action: "PUBLICATION_ADMIN",
+    moderateurId: input.adminId,
+    contenuType: "EXTRAIT",
+    contenuId: cree.id,
+    commentaire: `Lien ${embed.plateforme === "YOUTUBE" ? "YouTube" : "Vimeo"}`,
+  });
+  return cree;
 }

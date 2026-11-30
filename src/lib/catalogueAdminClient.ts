@@ -6,6 +6,13 @@
  */
 
 import type { Origine as OrigineExtrait, TypeContenu as TypeExtrait } from "@/types/extrait";
+import { analyserUrlEmbed, MESSAGE_URL_EMBED_INVALIDE } from "@/lib/embedUrl";
+import {
+  IMPORT_TITRE_MAX_LENGTH,
+  IMPORT_TITRE_MIN_LENGTH,
+  ORIGINES_IMPORT,
+  TYPES_IMPORT,
+} from "@/lib/importClient";
 
 export const IMPORTS_ADMIN_PATH = "/admin/imports";
 export const IMPORTS_API_PATH = "/api/admin/imports";
@@ -154,4 +161,39 @@ export function formaterDate(iso: string): string {
     month: "long",
     year: "numeric",
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Ajout d'un lien YouTube / Vimeo (ST 13.4, US 13.10)                        */
+/* -------------------------------------------------------------------------- */
+
+export interface AjoutEmbedInput {
+  titre: string;
+  origine: string;
+  type: string;
+  url: string;
+}
+
+export type AjoutEmbedErrors = Partial<Record<keyof AjoutEmbedInput, string>>;
+
+/**
+ * Validation partagée formulaire / `POST /api/admin/extraits` : mêmes règles
+ * de titre, d'origine et de type que l'import (ST 9.5), URL en liste blanche.
+ */
+export function collecterErreursAjoutEmbed(input: Partial<AjoutEmbedInput>): AjoutEmbedErrors {
+  const errors: AjoutEmbedErrors = {};
+  const titre = (input.titre ?? "").trim();
+  if (titre.length < IMPORT_TITRE_MIN_LENGTH) errors.titre = "Le titre est requis.";
+  else if (titre.length > IMPORT_TITRE_MAX_LENGTH) {
+    errors.titre = `Le titre ne doit pas dépasser ${IMPORT_TITRE_MAX_LENGTH} caractères.`;
+  }
+  if (!(ORIGINES_IMPORT as readonly string[]).includes(input.origine ?? "")) {
+    errors.origine = "Choisissez une origine.";
+  }
+  if (!(TYPES_IMPORT as readonly string[]).includes(input.type ?? "")) {
+    errors.type = "Choisissez un type.";
+  }
+  if (!(input.url ?? "").trim()) errors.url = "L'URL de la vidéo est requise.";
+  else if (!analyserUrlEmbed(input.url ?? "")) errors.url = MESSAGE_URL_EMBED_INVALIDE;
+  return errors;
 }
