@@ -23,8 +23,9 @@ import { getFavoriStore } from "@/lib/stores/favoriStore";
  */
 export async function POST(
   _request: NextRequest,
-  { params }: { params: { id: string } }
+  { params: paramsPromise }: { params: Promise<{ id: string }> }
 ) {
+  const params = await paramsPromise;
   const noStore = { "Cache-Control": "no-store" };
 
   const extraitId = params.id?.trim();
@@ -35,7 +36,7 @@ export async function POST(
     );
   }
 
-  const session = await readActiveSessionFromCookieStore(cookies());
+  const session = await readActiveSessionFromCookieStore(await cookies());
   if (!session) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour ajouter un favori." },
@@ -83,8 +84,9 @@ export async function POST(
  */
 export async function DELETE(
   _request: NextRequest,
-  { params }: { params: { id: string } }
+  { params: paramsPromise }: { params: Promise<{ id: string }> }
 ) {
+  const params = await paramsPromise;
   const noStore = { "Cache-Control": "no-store" };
 
   const extraitId = params.id?.trim();
@@ -95,7 +97,7 @@ export async function DELETE(
     );
   }
 
-  const session = await readActiveSessionFromCookieStore(cookies());
+  const session = await readActiveSessionFromCookieStore(await cookies());
   if (!session) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour retirer un favori." },

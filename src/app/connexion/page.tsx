@@ -18,11 +18,12 @@ export const metadata = {
   robots: { index: false, follow: true },
 };
 
-export default function ConnexionPage({
-  searchParams,
+export default async function ConnexionPage({
+  searchParams: searchParamsPromise,
 }: {
-  searchParams?: { next?: string };
+  searchParams?: Promise<{ next?: string }>;
 }) {
+  const searchParams = await searchParamsPromise;
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       <TopBar />

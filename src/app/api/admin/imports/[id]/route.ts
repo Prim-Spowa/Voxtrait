@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
  * `200` · `400` (décision inconnue / motif invalide) · `401` · `403` ·
  * `404` (extrait introuvable) · `409` (déjà traité par quelqu'un d'autre).
  */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   return avecRole("MODERATEUR", async (moderateur) => {
     const body = await lireJson(request);
     const deps = { extraits: getCatalogueStore(), journal: prismaDecisionModerationStore() };

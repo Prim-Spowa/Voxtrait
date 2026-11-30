@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Session facultative : renseigne l'auteur si le visiteur est connecté.
-  const session = await readActiveSessionFromCookieStore(cookies());
+  const session = await readActiveSessionFromCookieStore(await cookies());
 
   try {
     const signalement = await creerSignalement(getSignalementStore(), payload, {

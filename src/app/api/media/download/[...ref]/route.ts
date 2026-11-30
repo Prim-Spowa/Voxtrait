@@ -21,7 +21,8 @@ import { verifyMediaToken } from "@/lib/media/mediaUrlSigning";
  * quel dans `Content-Disposition`, échappé pour rester dans les limites d'un
  * en-tête HTTP (pas de guillemets/retours à la ligne).
  */
-export async function GET(request: NextRequest, { params }: { params: { ref: string[] } }) {
+export async function GET(request: NextRequest, { params: paramsPromise }: { params: Promise<{ ref: string[] }> }) {
+  const params = await paramsPromise;
   const ref = (params.ref ?? []).join("/");
   const { searchParams } = new URL(request.url);
 

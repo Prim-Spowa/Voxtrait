@@ -31,8 +31,8 @@ export const metadata: Metadata = {
 // Le listing dépend de la session : jamais de rendu statique.
 export const dynamic = "force-dynamic";
 
-export default function MesFavorisPage() {
-  const session = readSessionFromCookieStore(cookies());
+export default async function MesFavorisPage() {
+  const session = readSessionFromCookieStore(await cookies());
   if (!session) {
     redirect(buildLoginRedirectPath(MON_ESPACE_FAVORIS_PATH));
   }

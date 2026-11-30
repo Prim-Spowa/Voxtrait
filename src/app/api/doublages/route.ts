@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
 
-  const session = await readActiveSessionFromCookieStore(cookies());
+  const session = await readActiveSessionFromCookieStore(await cookies());
   if (!session) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour consulter votre historique." },

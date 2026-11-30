@@ -19,7 +19,8 @@ import { readMediaObject } from "@/lib/media/localMediaStore";
  * sa vidéo est publique au même titre qu'un lien EMBED YouTube/Vimeo — même
  * niveau d'exposition qu'une URL de CDN public en production.
  */
-export async function GET(request: NextRequest, { params }: { params: { ref: string[] } }) {
+export async function GET(request: NextRequest, { params: paramsPromise }: { params: Promise<{ ref: string[] }> }) {
+  const params = await paramsPromise;
   const ref = (params.ref ?? []).join("/");
   const object = await readMediaObject(ref).catch(() => null);
   if (!object) {
