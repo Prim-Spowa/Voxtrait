@@ -74,6 +74,11 @@ export interface ImportFormProps {
   schedulePoll?: (callback: () => void, delayMs: number) => number;
   /** Annulation d'un poll planifié — défaut `clearTimeout`. */
   cancelPoll?: (handle: number) => void;
+  /**
+   * ST 13.5 — l'import est publié sans validation (compte administrateur).
+   * Ne change que le message final : la décision est prise côté serveur.
+   */
+  publicationDirecte?: boolean;
 }
 
 type UiState = "selection" | "upload" | "traitement" | "pret" | "echec";
@@ -120,7 +125,13 @@ function formatMegabytes(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} Mo`;
 }
 
-export function ImportForm({ style, fetchImpl, schedulePoll, cancelPoll }: ImportFormProps) {
+export function ImportForm({
+  style,
+  fetchImpl,
+  schedulePoll,
+  cancelPoll,
+  publicationDirecte = false,
+}: ImportFormProps) {
   const [etat, setEtat] = useState<UiState>("selection");
   const [file, setFile] = useState<File | null>(null);
   const [titre, setTitre] = useState("");
@@ -344,8 +355,9 @@ export function ImportForm({ style, fetchImpl, schedulePoll, cancelPoll }: Impor
       <div style={{ ...PANEL_STYLE, ...style }} data-testid="import-form">
         <div role="status" style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
           <p style={{ margin: 0 }}>
-            Votre vidéo a bien été importée et compressée. Elle est désormais en
-            attente de modération avant d&apos;apparaître dans la bibliothèque.
+            {publicationDirecte
+              ? "Votre vidéo a bien été importée et compressée. Elle est publiée dans la bibliothèque."
+              : "Votre vidéo a bien été importée et compressée. Elle est désormais en attente de modération avant d’apparaître dans la bibliothèque."}
           </p>
         </div>
         <div style={{ display: "flex", gap: "var(--space-3)" }}>

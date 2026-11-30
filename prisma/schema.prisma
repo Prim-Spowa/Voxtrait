@@ -41,11 +41,25 @@ enum RoleUtilisateur {
 // distinguer, dans le journal, un retrait décidé sur demande d'un ayant droit
 // d'un retrait de modération classique (`RETRAIT_CONTENU`). Permet le reporting
 // séparé des délais de traitement exigé par la procédure notice-and-takedown.
+//
+// Epic 13 : actions du catalogue administré — validation des imports
+// (`PUBLICATION_IMPORT`, `REFUS_IMPORT`, ST 13.2), ajout direct par un admin
+// (`PUBLICATION_ADMIN`, ST 13.4 / 13.5), retrait réversible et restauration
+// (`RETRAIT_ADMIN`, `RESTAURATION_ADMIN`, ST 13.4), suppression définitive
+// (`SUPPRESSION_DEFINITIVE`, ST 13.6) et changement de rôle en ligne de
+// commande (`CHANGEMENT_ROLE`, ST 13.1).
 enum ActionModeration {
   REJET_SIGNALEMENT
   RETRAIT_CONTENU
   SUSPENSION_COMPTE
   RETRAIT_AYANT_DROIT
+  PUBLICATION_IMPORT
+  REFUS_IMPORT
+  PUBLICATION_ADMIN
+  RETRAIT_ADMIN
+  RESTAURATION_ADMIN
+  SUPPRESSION_DEFINITIVE
+  CHANGEMENT_ROLE
 }
 
 // Cycle de vie d'une demande de retrait émise par un ayant droit — cf. ST 7.3
@@ -99,6 +113,8 @@ enum StatutModeration {
   REJETE
   RETRAIT_MODERATION
   RETRAIT_AYANT_DROIT
+  // ST 13.4 — retrait réversible décidé par un administrateur (restaurable).
+  RETRAIT_ADMIN
 }
 
 // Type de contenu visé par un signalement — cf. ST 7.1 « Signalement de
@@ -455,6 +471,10 @@ model Extrait {
   // `null` pour les extraits ajoutés par seed/admin (hors flux d'import).
   certificationDroitsLe      DateTime? @map("certification_droits_le")
   certificationDroitsVersion String?   @map("certification_droits_version")
+
+  // ST 13.2 — motif d'un import refusé (`statut = REJETE`), visible de son
+  // seul importeur dans Mon espace (ST 13.3).
+  motifRefus String? @map("motif_refus")
 
   // cf. ST 1.3 — un extrait peut avoir 0..n lignes de script.
   scriptLignes ScriptLigne[]

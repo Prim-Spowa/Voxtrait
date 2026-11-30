@@ -190,9 +190,13 @@ export function TopBar({ active = "library", fetchImpl }: TopBarProps) {
             {/* ST 11.1 : avatar de compte de la maquette (`nav/TopBar` du design
                 system) — initiales sur fond encre à défaut d'image. */}
             <Avatar name={nomAffiche(session.utilisateur)} size="sm" aria-hidden />
-            <span
-              title={nomAffiche(session.utilisateur)}
+            {/* ST 13.3 : le nom du compte mène à Mon espace (aucun autre lien
+                de navigation n'y conduisait). */}
+            <a
+              href="/mon-espace"
+              title={`Mon espace — ${nomAffiche(session.utilisateur)}`}
               style={{
+                textDecoration: "none",
                 maxWidth: 160,
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -202,7 +206,7 @@ export function TopBar({ active = "library", fetchImpl }: TopBarProps) {
               }}
             >
               {nomAffiche(session.utilisateur)}
-            </span>
+            </a>
           </span>
         )}
         {session.status === "authenticated" && <LogoutButton variant="ghost" size="sm" />}

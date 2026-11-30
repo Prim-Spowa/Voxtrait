@@ -22,6 +22,12 @@ describe("isProtectedPath", () => {
     }
   });
 
+  it("protège les outils d'administration de l'Epic 13 (ST 13.0)", () => {
+    for (const p of ["/admin/imports", "/admin/extraits", "/admin/extraits/abc"]) {
+      expect(isProtectedPath(p), p).toBe(true);
+    }
+  });
+
   it("laisse passer les routes publiques", () => {
     for (const p of ["/", "/bibliotheque", "/connexion", "/inscription", "/doublage/abc", "/api/doublages"]) {
       expect(isProtectedPath(p), p).toBe(false);

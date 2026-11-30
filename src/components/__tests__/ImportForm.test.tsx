@@ -138,6 +138,45 @@ describe("ImportForm", () => {
     expect(fetchImpl.mock.calls.length).toBe(callsAfterReady);
   });
 
+  it("annonce une publication directe pour un administrateur (ST 13.5)", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          upload: {
+            uploadUrl: "/api/media/upload/obj-1?sig=x&exp=1",
+            method: "PUT",
+            headers: { "Content-Type": "video/mp4" },
+            objectRef: "obj-1",
+            expiresAt: new Date().toISOString(),
+          },
+        })
+      )
+      .mockResolvedValueOnce(jsonResponse({}, { status: 200 }))
+      .mockResolvedValueOnce(
+        jsonResponse({ job: { id: "job-1", status: "en_attente", progress: 0 } }, { status: 202 })
+      )
+      .mockResolvedValue(
+        jsonResponse({ job: { id: "job-1", status: "pret", progress: 1, extraitId: "extrait-1" } })
+      );
+
+    render(
+      <ImportForm
+        fetchImpl={fetchImpl as unknown as typeof fetch}
+        schedulePoll={immediateSchedule}
+        publicationDirecte
+      />
+    );
+    await remplirChampsValides();
+    await userEvent.click(screen.getByRole("button", { name: /Importer cette vidéo/i }));
+
+    await waitFor(
+      () => expect(screen.getByText(/Elle est publiée dans la bibliothèque/i)).toBeInTheDocument(),
+      { timeout: 5000 }
+    );
+    expect(screen.queryByText(/en attente de modération/i)).not.toBeInTheDocument();
+  });
+
   it("affiche l'erreur et n'uploade pas si la demande d'URL échoue (CGU non acceptées)", async () => {
     const fetchImpl = vi
       .fn()

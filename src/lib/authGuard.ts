@@ -44,6 +44,10 @@ const PROTECTED_PREFIXES = [
   // Présence du cookie ici ; rôle vérifié par la page et par `POST
   // /api/extraits/:id/script` (`exigerModerateur`).
   "/admin/scripts",
+  // Epic 13 : validation des imports (MODERATEUR, ST 13.2) et gestion du
+  // catalogue (ADMIN, ST 13.4 → 13.6). Rôle vérifié côté serveur (`exigerRole`).
+  "/admin/imports",
+  "/admin/extraits",
 ] as const;
 
 /**

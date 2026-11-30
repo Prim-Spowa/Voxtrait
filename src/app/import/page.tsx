@@ -5,6 +5,9 @@ import ImportForm from "@/components/ImportForm";
 import { Footer } from "@/components/nav/Footer";
 import { TopBar } from "@/components/nav/TopBar";
 import { readSessionFromCookieStore } from "@/lib/session";
+import { prisma } from "@/lib/prisma";
+import type { RoleUtilisateur } from "@/lib/authz";
+import { statutInitialImport } from "@/lib/importLibraryWriter";
 import { buildLoginRedirectPath } from "@/lib/authGuard";
 
 /**
@@ -35,11 +38,19 @@ export const metadata: Metadata = {
 // Dépend de la session : jamais de rendu statique.
 export const dynamic = "force-dynamic";
 
-export default function ImportPage() {
+export default async function ImportPage() {
   const session = readSessionFromCookieStore(cookies());
   if (!session) {
     redirect(buildLoginRedirectPath("/import"));
   }
+
+  // ST 13.5 — un administrateur publie sans validation : on adapte les
+  // messages (la décision réelle est reprise par le worker, rôle relu en base).
+  const compte = (await prisma.utilisateur.findUnique({
+    where: { id: session.sub },
+    select: { role: true, statut: true },
+  })) as { role: RoleUtilisateur; statut: "ACTIF" | "SUSPENDU" } | null;
+  const publicationDirecte = statutInitialImport(compte) === "VALIDE";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -60,11 +71,13 @@ export default function ImportPage() {
           <h1 style={{ margin: 0, fontSize: "var(--text-display-md)" }}>Importer un extrait</h1>
           <p style={{ margin: 0, fontSize: "var(--text-body)", color: "var(--text-secondary)" }}>
             Cinq minutes maximum, son inclus. Votre extrait est vérifié puis
-            recompressé automatiquement ; il n&apos;apparaît dans la bibliothèque
-            qu&apos;après validation par la modération.
+            recompressé automatiquement ;{" "}
+            {publicationDirecte
+              ? "en tant qu’administrateur, il est publié directement dans la bibliothèque."
+              : "il n’apparaît dans la bibliothèque qu’après validation par la modération."}
           </p>
         </header>
-        <ImportForm />
+        <ImportForm publicationDirecte={publicationDirecte} />
       </main>
       <Footer />
     </div>

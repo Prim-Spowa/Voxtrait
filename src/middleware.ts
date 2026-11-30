@@ -59,5 +59,7 @@ export const config = {
     "/admin/moderation/:path*",
     "/admin/demandes-retrait/:path*",
     "/admin/scripts/:path*",
+    "/admin/imports/:path*",
+    "/admin/extraits/:path*",
   ],
 };

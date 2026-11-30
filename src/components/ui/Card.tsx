@@ -23,6 +23,8 @@ export interface CardProps {
   as?: ElementType;
   id?: string;
   "data-testid"?: string;
+  /** Libellé accessible (ex. `as="article"` dans une liste, Epic 13). */
+  "aria-label"?: string;
   style?: CSSProperties;
 }
 

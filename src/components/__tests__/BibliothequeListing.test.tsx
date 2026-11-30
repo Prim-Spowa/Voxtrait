@@ -213,7 +213,10 @@ describe("BibliothequeListing", () => {
     render(<BibliothequeListing />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
-    expect(screen.getByText("1 extrait")).toBeInTheDocument();
+    // `findByText` (et non `getByText`) : l'appel réseau est terminé mais le
+    // rendu de la réponse peut arriver un tick plus tard — course observée en
+    // CI (PR #40), invisible en local.
+    expect(await screen.findByText("1 extrait")).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(filterColumn().getByRole("button", { name: "Japon" }));
