@@ -16,4 +16,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # nécessaire pour analyser l'historique git
-      - uses: Prim-Spowa/Secu-Echo@77648b628fcd0fe992cd98955ae3fdf51237163a # main
+      - uses: Prim-Spowa/Secu-Echo@ba31e1a3403b0f76d6e90c80a963ae4a087da81d # main
