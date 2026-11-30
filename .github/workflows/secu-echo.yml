@@ -16,4 +16,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # nécessaire pour analyser l'historique git
-      - uses: Prim-Spowa/Secu-Echo@ba31e1a3403b0f76d6e90c80a963ae4a087da81d # main
+      - uses: Prim-Spowa/Secu-Echo@3633735243a8e03818e1f73a121970d6bc62cfad # main
+        with:
+          # Optionnel : jeton personnel (droits repo + workflow) pour le contrôle complet
+          # des réglages et les PR de correction. Créez le secret SECU_ECHO_TOKEN pour l'activer.
+          admin-token: ${{ secrets.SECU_ECHO_TOKEN }}
