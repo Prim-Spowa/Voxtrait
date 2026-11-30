@@ -36,8 +36,9 @@ import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
  */
 export async function POST(
   _request: NextRequest,
-  { params }: { params: { id: string } }
+  { params: paramsPromise }: { params: Promise<{ id: string }> }
 ) {
+  const params = await paramsPromise;
   const noStore = { "Cache-Control": "no-store" };
 
   const id = params.id?.trim();
@@ -48,7 +49,7 @@ export async function POST(
     );
   }
 
-  const payload = await readActiveSessionFromCookieStore(cookies());
+  const payload = await readActiveSessionFromCookieStore(await cookies());
   if (!payload) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour sauvegarder un doublage." },

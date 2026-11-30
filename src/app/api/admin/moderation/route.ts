@@ -65,7 +65,7 @@ function reponseAcces(err: unknown): NextResponse | null {
 
 export async function GET(request: NextRequest) {
   try {
-    await exigerModerateur(cookies());
+    await exigerModerateur(await cookies());
   } catch (err) {
     const reponse = reponseAcces(err);
     if (reponse) return reponse;
@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   let moderateur;
   try {
-    moderateur = await exigerModerateur(cookies());
+    moderateur = await exigerModerateur(await cookies());
   } catch (err) {
     const reponse = reponseAcces(err);
     if (reponse) return reponse;

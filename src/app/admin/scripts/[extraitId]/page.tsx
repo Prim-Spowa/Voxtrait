@@ -30,9 +30,10 @@ export const dynamic = "force-dynamic";
  *
  * C'est un outil de contenu qui fonctionne contre la base réelle.
  */
-export default async function AdminScriptPage({ params }: { params: { extraitId: string } }) {
+export default async function AdminScriptPage({ params: paramsPromise }: { params: Promise<{ extraitId: string }> }) {
+  const params = await paramsPromise;
   try {
-    await exigerModerateur(cookies());
+    await exigerModerateur(await cookies());
   } catch (err) {
     if (err instanceof NonAuthentifieError) {
       redirect(buildLoginRedirectPath(`/admin/scripts/${encodeURIComponent(params.extraitId)}`));

@@ -17,7 +17,7 @@ export async function garderPage(
   minimum: RoleUtilisateur
 ): Promise<ModerateurCourant | null> {
   try {
-    return await exigerRole(cookies(), minimum);
+    return await exigerRole((await cookies()), minimum);
   } catch (err) {
     if (err instanceof NonAuthentifieError) redirect(buildLoginRedirectPath(chemin));
     if (err instanceof RoleInsuffisantError) return null;

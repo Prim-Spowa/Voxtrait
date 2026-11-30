@@ -26,7 +26,7 @@ import { buildClearedSessionCookie, revokeSession, SESSION_COOKIE_NAME } from "@
  * (`revokeSession`/`buildClearedSessionCookie` sont silencieux dans ce cas).
  */
 export async function POST() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   await revokeSession(cookieStore.get(SESSION_COOKIE_NAME)?.value);
 
   const cookie = buildClearedSessionCookie();

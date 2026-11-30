@@ -19,7 +19,7 @@ const noStore = { "Cache-Control": "no-store" } as const;
 
 export async function GET() {
   try {
-    await exigerModerateur(cookies());
+    await exigerModerateur(await cookies());
   } catch (err) {
     if (err instanceof NonAuthentifieError) {
       return NextResponse.json({ error: err.message }, { status: 401, headers: noStore });

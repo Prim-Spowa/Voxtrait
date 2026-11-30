@@ -20,7 +20,8 @@ import { verifyMediaToken } from "@/lib/media/mediaUrlSigning";
  * Réponses : `204` (succès), `403` (jeton absent/invalide/expiré), `400`
  * (référence de fichier invalide), `500` (échec d'écriture disque).
  */
-export async function PUT(request: NextRequest, { params }: { params: { ref: string[] } }) {
+export async function PUT(request: NextRequest, { params: paramsPromise }: { params: Promise<{ ref: string[] }> }) {
+  const params = await paramsPromise;
   const ref = (params.ref ?? []).join("/");
   const { searchParams } = new URL(request.url);
 

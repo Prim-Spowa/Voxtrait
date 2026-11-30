@@ -23,7 +23,7 @@ import { readActiveSessionFromCookieStore } from "@/lib/session";
  */
 export async function GET() {
   const noStore = { "Cache-Control": "no-store" };
-  const payload = await readActiveSessionFromCookieStore(cookies());
+  const payload = await readActiveSessionFromCookieStore(await cookies());
 
   if (!payload) {
     return NextResponse.json({ utilisateur: null }, { status: 200, headers: noStore });

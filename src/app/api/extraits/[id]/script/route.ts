@@ -28,7 +28,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * PostgreSQL » — même retrait de bascule que `GET /api/extraits`, ST 1.1 ;
  * jeu de données de démonstration injecté par `prisma/seed.ts`).
  */
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const extraitId = params.id?.trim();
   if (!extraitId) {
     return NextResponse.json({ error: "Identifiant d'extrait manquant." }, { status: 400 });
@@ -64,9 +65,10 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
  * réponses que les endpoints `/api/admin/*` (ST 7.2). Le `GET` ci-dessus
  * reste public : il alimente le prompteur de la page de doublage.
  */
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   try {
-    await exigerModerateur(cookies());
+    await exigerModerateur(await cookies());
   } catch (err) {
     if (err instanceof NonAuthentifieError) {
       return NextResponse.json({ error: err.message }, { status: 401, headers: NO_STORE });

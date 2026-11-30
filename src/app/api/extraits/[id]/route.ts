@@ -20,8 +20,9 @@ import { findVisibleExtraitById } from "@/lib/extraits";
  */
 export async function GET(
   _request: NextRequest,
-  { params }: { params: { id: string } }
+  { params: paramsPromise }: { params: Promise<{ id: string }> }
 ) {
+  const params = await paramsPromise;
   const extraitId = params.id?.trim();
   if (!extraitId) {
     return NextResponse.json({ error: "Identifiant d'extrait manquant." }, { status: 400 });

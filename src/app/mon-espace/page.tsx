@@ -28,7 +28,7 @@ const MON_ESPACE_PATH = "/mon-espace";
  * reconnexion). Les données sont filtrées par l'utilisateur de la session.
  */
 export default async function MonEspacePage() {
-  const session = await readActiveSessionFromCookieStore(cookies());
+  const session = await readActiveSessionFromCookieStore(await cookies());
   if (!session) redirect(buildLoginRedirectPath(MON_ESPACE_PATH));
 
   const donnees = await chargerMonEspace(getMonEspaceStore(), session.sub);

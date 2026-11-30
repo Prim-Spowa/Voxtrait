@@ -28,11 +28,12 @@ function parseType(raw: string | string[] | undefined): TypeContenuSignale | und
     : undefined;
 }
 
-export default function DemandeRetraitPage({
-  searchParams,
+export default async function DemandeRetraitPage({
+  searchParams: searchParamsPromise,
 }: {
-  searchParams?: Record<string, string | string[] | undefined>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const searchParams = await searchParamsPromise;
   const contenuTypeInitial = parseType(searchParams?.type);
   const idRaw = searchParams?.id;
   const contenuIdInitial = (Array.isArray(idRaw) ? idRaw[0] : idRaw) ?? undefined;
