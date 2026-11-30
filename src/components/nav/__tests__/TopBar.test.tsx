@@ -67,6 +67,21 @@ describe("TopBar — nom du compte connecté (ST 10.2)", () => {
     expect(await screen.findByText("Alice Dupont")).toBeInTheDocument();
   });
 
+  it("fait du nom du compte un lien vers Mon espace (ST 13.3)", async () => {
+    const fetchImpl = fetchImplWith({
+      id: "u1",
+      email: "alice@example.com",
+      nom: "Dupont",
+      prenom: "Alice",
+    });
+    render(<TopBar fetchImpl={fetchImpl as unknown as typeof fetch} />);
+
+    expect(await screen.findByRole("link", { name: "Alice Dupont" })).toHaveAttribute(
+      "href",
+      "/mon-espace"
+    );
+  });
+
   it("replie sur l'e-mail quand nom et prénom sont vides (compte historique)", async () => {
     const fetchImpl = fetchImplWith({
       id: "u2",

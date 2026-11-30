@@ -32,7 +32,8 @@ export function AdminLayout({
   children,
   largeur = 960,
 }: {
-  titre: string;
+  /** Omis quand le contenu porte lui-même son titre `h1` (Mon espace). */
+  titre?: string;
   description?: ReactNode;
   children: ReactNode;
   largeur?: number;
@@ -52,12 +53,14 @@ export function AdminLayout({
           gap: "var(--space-4)",
         }}
       >
-        <header>
-          <h1 style={{ margin: 0 }}>{titre}</h1>
-          {description ? (
-            <p style={{ color: "var(--text-muted)", marginTop: "var(--space-2)" }}>{description}</p>
-          ) : null}
-        </header>
+        {titre ? (
+          <header>
+            <h1 style={{ margin: 0 }}>{titre}</h1>
+            {description ? (
+              <p style={{ color: "var(--text-muted)", marginTop: "var(--space-2)" }}>{description}</p>
+            ) : null}
+          </header>
+        ) : null}
         {children}
       </main>
       <Footer />
