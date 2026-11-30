@@ -1,0 +1,5 @@
+# Configuration de Secu-Echo — https://github.com/Prim-Spowa/Secu-Echo
+ignore:
+  - rule: SE-SECRET-ENV-FILE
+    path: ".env.test"
+    reason: "Versionné volontairement (ST 11.3) : identifiants de la base de test locale uniquement"
