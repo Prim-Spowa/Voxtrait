@@ -5,14 +5,9 @@ import {
   supprimerExtraitDefinitivement,
 } from "@/lib/catalogueAdmin";
 import { createLocalObjectStorageCleaner } from "@/lib/media/localObjectStorageAdapters";
-import { getCatalogueStore } from "@/lib/stores/catalogueStore";
-import { prismaDecisionModerationStore } from "@/lib/stores/moderationStores";
+import { getCatalogueDeps } from "@/lib/stores/catalogueDeps";
 
 export const dynamic = "force-dynamic";
-
-function deps() {
-  return { extraits: getCatalogueStore(), journal: prismaDecisionModerationStore() };
-}
 
 /**
  * `PATCH /api/admin/extraits/:id` — `{ action: "RETIRER" | "RESTAURER" }`
@@ -27,10 +22,10 @@ export async function PATCH(request: Request, { params: paramsPromise }: { param
     const input = { extraitId: params.id, adminId: admin.utilisateurId };
     switch (body?.action) {
       case "RETIRER":
-        await retirerExtraitAdmin(deps(), input);
+        await retirerExtraitAdmin(getCatalogueDeps(), input);
         return json({ id: params.id, statut: "RETRAIT_ADMIN" });
       case "RESTAURER":
-        await restaurerExtraitAdmin(deps(), input);
+        await restaurerExtraitAdmin(getCatalogueDeps(), input);
         return json({ id: params.id, statut: "VALIDE" });
       default:
         return json({ error: "Action attendue : RETIRER ou RESTAURER." }, 400);
@@ -49,7 +44,7 @@ export async function DELETE(request: Request, { params: paramsPromise }: { para
   return avecRole("ADMIN", async (admin) => {
     const body = await lireJson(request);
     const resultat = await supprimerExtraitDefinitivement(
-      { ...deps(), fichiers: createLocalObjectStorageCleaner() },
+      { ...getCatalogueDeps(), fichiers: createLocalObjectStorageCleaner() },
       { extraitId: params.id, adminId: admin.utilisateurId, confirmationTitre: body?.confirmationTitre }
     );
     return json({ id: params.id, ...resultat });

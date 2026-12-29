@@ -14,7 +14,8 @@ import {
   SESSION_TTL_SHORT_SECONDS,
   verifySessionToken,
 } from "../session";
-import { createInMemorySessionStore, setSessionStoreForTests } from "../sessionStore";
+import { setSessionStoreForTests } from "../sessionStore";
+import { createInMemorySessionStore } from "./fakes/sessionStore.fake";
 
 // ST 4.1 — émission du jeton de session à l'inscription. `verifySessionToken`
 // est fourni pour ST 4.2 mais testé ici.

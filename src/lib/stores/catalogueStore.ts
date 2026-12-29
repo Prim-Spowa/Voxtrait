@@ -55,12 +55,17 @@ interface TransactionClient {
     findMany(args: unknown): Promise<{ fichierUrl: string }[]>;
     deleteMany(args: unknown): Promise<{ count: number }>;
   };
+  doublagePartage: {
+    findMany(args: unknown): Promise<{ fichierRef: string }[]>;
+    deleteMany(args: unknown): Promise<{ count: number }>;
+  };
   favori: { deleteMany(args: unknown): Promise<{ count: number }> };
   extrait: { delete(args: unknown): Promise<unknown> };
 }
 
-export function getCatalogueStore(): CatalogueStore {
-  const extrait = (prisma as unknown as { extrait: ExtraitDelegate }).extrait;
+/** `client` : le client Prisma, ou celui d'une transaction en cours. */
+export function getCatalogueStore(client: unknown = prisma): CatalogueStore {
+  const extrait = (client as { extrait: ExtraitDelegate }).extrait;
   const transaction = (
     prisma as unknown as { $transaction<T>(fn: (tx: TransactionClient) => Promise<T>): Promise<T> }
   ).$transaction.bind(prisma);
@@ -113,9 +118,17 @@ export function getCatalogueStore(): CatalogueStore {
           select: { fichierUrl: true },
         });
         await tx.doublage.deleteMany({ where: { extraitId: id } });
+        const partages = await tx.doublagePartage.findMany({
+          where: { extraitId: id },
+          select: { fichierRef: true },
+        });
+        await tx.doublagePartage.deleteMany({ where: { extraitId: id } });
         await tx.favori.deleteMany({ where: { extraitId: id } });
         await tx.extrait.delete({ where: { id } });
-        return { fichiersDoublages: doublages.map((d) => d.fichierUrl) };
+        return {
+          fichiersDoublages: doublages.map((d) => d.fichierUrl),
+          fichiersPartages: partages.map((p) => p.fichierRef),
+        };
       });
     },
   };

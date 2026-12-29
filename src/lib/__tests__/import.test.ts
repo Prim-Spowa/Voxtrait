@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createInMemoryImportJobStore,
   createSignedUpload,
   finalizeImport,
   ImportFormValidationError,
@@ -21,6 +20,7 @@ import {
   createMockSignedUploadUrlIssuer,
   createMockUploadedVideoProbe,
   createMockVideoCompressor,
+  createInMemoryImportJobStore,
 } from "./fakes/import.fake";
 
 const UTILISATEUR = "mock-user-001";

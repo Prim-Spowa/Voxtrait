@@ -4,8 +4,8 @@
  * Partagé entre `POST /api/doublages`, `GET /api/doublages/:id`, la page
  * publique `/doublage/:id` et le worker de mixage (`scripts/worker.ts`), qui
  * tournent dans des process distincts : Redis est donc la seule source de
- * vérité. L'implémentation en mémoire (`createInMemoryDoublageJobStore`,
- * `lib/doublage.ts`) n'est utilisée que par les tests unitaires.
+ * vérité. L'implémentation en mémoire
+ * (`lib/__tests__/fakes/doublage.fake.ts`) n'est utilisée que par les tests unitaires.
  */
 
 import type { DoublageJob, DoublageJobInput, DoublageJobStore } from "@/lib/doublage";
@@ -16,7 +16,7 @@ const globalForDoublage = globalThis as unknown as {
   doublageJobStore?: DoublageJobStore;
 };
 
-/** Même statut et visibilité initiale que `createInMemoryDoublageJobStore` (`lib/doublage.ts`). */
+/** Même statut et visibilité initiale que la doublure `lib/__tests__/fakes/doublage.fake.ts`. */
 function createRedisDoublageJobStore(): DoublageJobStore {
   return createRedisJobStore<DoublageJobInput, DoublageJob>("doublage", {
     redis: getRedisClient(),

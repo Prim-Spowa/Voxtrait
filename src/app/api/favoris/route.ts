@@ -29,9 +29,8 @@ import { FavorisQueryError, parseFavorisQuery } from "@/lib/favoriClient";
  *
  * `Cache-Control: no-store` : contenu strictement personnel, jamais mis en cache.
  *
- * ⚠️ Périmètre : en mode `mock`, le store des favoris est en mémoire (perdu au
- * redémarrage) ; en mode `api`, il passe par `prisma.favori` (client à
- * régénérer, cf. README).
+ * Persistance : `prisma.favori` (client à régénérer après une évolution du
+ * schéma, cf. README).
  */
 export async function GET(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };

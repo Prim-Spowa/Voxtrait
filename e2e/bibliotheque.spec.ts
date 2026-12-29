@@ -32,7 +32,7 @@ test.describe("Bibliothèque → extrait → export", () => {
       .first()
       .click();
 
-    await expect(page).toHaveURL(/\/extraits\/mock-001/);
+    await expect(page).toHaveURL(/\/extraits\/demo-001/);
     await expect(
       page.getByRole("heading", { name: "L'Odyssée Stellaire — Pilote" }),
     ).toBeVisible();
@@ -56,7 +56,7 @@ test.describe("Bibliothèque → extrait → export", () => {
 
   test("la page de l'extrait expose la surface d'export", async ({ page }) => {
     // Extrait UPLOAD : seul ce type de source peut être mixé par FFmpeg.
-    await page.goto("/extraits/mock-002");
+    await page.goto("/extraits/demo-002");
 
     await expect(
       page.getByRole("heading", { name: "Réverbérations" }),
@@ -73,7 +73,7 @@ test.describe("Bibliothèque → extrait → export", () => {
   test("un extrait YouTube/Vimeo intégré annonce que l'export est indisponible", async ({
     page,
   }) => {
-    await page.goto("/extraits/mock-001");
+    await page.goto("/extraits/demo-001");
 
     await expect(
       page.getByRole("heading", { name: "L'Odyssée Stellaire — Pilote" }),

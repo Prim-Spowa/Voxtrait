@@ -284,7 +284,12 @@ export function VideoPlayer({
   onError,
   style,
 }: VideoPlayerProps) {
-  const validationError = validatePlayerUrl(url);
+  // Un fichier servi par l'application (`/api/…`) est désigné par un chemin
+  // relatif, que `validatePlayerUrl` refuserait : on le résout sur une origine
+  // factice pour la seule validation. `//hôte/…` n'est pas un chemin local.
+  const cheminLocal =
+    resolvePlayerMode(source) === "native" && url.startsWith("/") && !url.startsWith("//");
+  const validationError = validatePlayerUrl(cheminLocal ? `http://localhost${url}` : url);
   const reportedInvalidUrlRef = useRef<string | null>(null);
 
   // `onError` lu via ref : ne doit déclencher un nouveau signalement qu'à un

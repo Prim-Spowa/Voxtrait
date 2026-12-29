@@ -3,7 +3,6 @@ import {
   chargerJournalModeration,
   CompteModereIntrouvableError,
   ContenuModereIntrouvableError,
-  createInMemoryDecisionModerationStore,
   listerFileModeration,
   rejeterSignalement,
   retirerContenuSignale,
@@ -13,10 +12,9 @@ import {
   type ContenuModerationGateway,
   type DecisionModerationStore,
 } from "../moderation";
-import {
-  createInMemorySignalementStore,
-  type SignalementStore,
-} from "../signalement";
+import { type SignalementStore } from "../signalement";
+import { createInMemoryDecisionModerationStore } from "./fakes/moderation.fake";
+import { createInMemorySignalementStore } from "./fakes/signalement.fake";
 
 // ST 7.2, Definition of Done technique : « Tests unitaires sur les actions de
 // modération et le contrôle de rôle » (le contrôle de rôle est couvert par

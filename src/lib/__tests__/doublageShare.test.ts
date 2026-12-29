@@ -6,15 +6,11 @@ import {
   doublageShareMetadataFromJob,
   toNextMetadata,
 } from "../doublageShare";
-import {
-  createInMemoryDoublageJobStore,
-  publishDoublageJob,
-  runDoublageJob,
-  type DoublageJobInput,
-} from "../doublage";
+import { publishDoublageJob, runDoublageJob, type DoublageJobInput } from "../doublage";
 import {
   createMockDoublageProcessor,
   createMockSignedUrlIssuer,
+  createInMemoryDoublageJobStore,
 } from "./fakes/doublage.fake";
 
 // ST 3.2, Definition of Done : « Tests unitaires sur la génération des

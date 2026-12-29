@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createInMemoryDoublageJobStore,
   DoublageJobNotFoundError,
   DoublageJobNotReadyError,
   DOUBLAGE_URL_TTL_SECONDS,
@@ -15,6 +14,7 @@ import {
 import {
   createMockDoublageProcessor,
   createMockSignedUrlIssuer,
+  createInMemoryDoublageJobStore,
 } from "./fakes/doublage.fake";
 
 // ST 3.1, Definition of Done : « test d'intégration bout-en-bout sur un extrait

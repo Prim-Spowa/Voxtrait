@@ -54,3 +54,7 @@ Thumbs.db
 .vercel
 
 /Claude output
+
+# Rapports de test générés en local
+reports/
+flakeradar-report.json

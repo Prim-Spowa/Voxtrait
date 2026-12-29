@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { findExtraitById } from "@/lib/extraits";
+import { findExtraitById, findVisibleExtraitById } from "@/lib/extraits";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { EXPORT_INDISPONIBLE_EMBED_MESSAGE } from "@/lib/doublageClient";
 import {
@@ -23,6 +23,7 @@ import {
   type DoublageJobInput,
 } from "@/lib/doublage";
 import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
+import { getDoublagePartageStore } from "@/lib/stores/doublagePartageStore";
 import type { DoublageMixMode } from "@/lib/ffmpegCommand";
 import { createLocalObjectStorageCleaner } from "@/lib/media/localObjectStorageAdapters";
 import { generateMediaRef, writeMediaObjectFromBuffer } from "@/lib/media/localMediaStore";
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: validationError }, { status: 400 });
   }
 
-  const extrait = await findExtraitById(prisma.extrait, parsed.extraitId);
+  const extrait = await findVisibleExtraitById(prisma.extrait, parsed.extraitId);
   if (!extrait) {
     return NextResponse.json(
       { error: "L'extrait de référence est introuvable." },
@@ -98,9 +99,12 @@ export async function POST(request: NextRequest) {
   // temporaires », points d'attention ST 3.1) : le fichier de sortie (s'il
   // existe) est supprimé du stockage. En production ce serait une tâche
   // planifiée dédiée ; ici on profite de chaque création de job.
-  await pruneExpiredDoublageJobs(store, new Date(), (outputRef) =>
-    createLocalObjectStorageCleaner().delete(outputRef)
-  ).catch(() => {
+  const partages = getDoublagePartageStore();
+  await pruneExpiredDoublageJobs(store, new Date(), async (outputRef) => {
+    // Un fichier sauvegardé ou partagé survit à son job.
+    if (await partages.fichierConserve(outputRef)) return;
+    await createLocalObjectStorageCleaner().delete(outputRef);
+  }).catch(() => {
     /* le nettoyage ne doit jamais faire échouer une création de job */
   });
 

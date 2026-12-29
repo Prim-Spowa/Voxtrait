@@ -18,8 +18,7 @@ import {
  * Postgres via le client Prisma (`@/lib/prisma`) — DoD explicite de ST 9.1 :
  * « tests d'intégration exécutés contre une base réelle ». Ils exercent les
  * chemins de code adossés à Postgres :
- *  - `listExtraits`/`findExtraitById` contre `prisma.extrait` (jeu de
- *    données injecté par `prisma/seed.ts`, cf. `npm run db:seed`) ;
+ *  - `listExtraits`/`findExtraitById` contre `prisma.extrait` ;
  *  - `listScriptLignes`/`createScriptLignes` contre `prisma.scriptLigne` ;
  *  - les adaptateurs Prisma de sauvegarde de doublage (ST 6.1), signalement
  *    (ST 7.1), demande de retrait (ST 7.3) et décision de modération
@@ -27,14 +26,27 @@ import {
  *    renvoient désormais toujours ces adaptateurs.
  *
  * Prérequis : `DATABASE_URL` valide, migrations appliquées
- * (`npx prisma migrate deploy`) et seed exécuté (`npm run db:seed`) — comme
- * en CI (`.github/workflows/ci.yml`). Chaque test nettoie les lignes qu'il
- * crée lui-même ; les extraits du seed (`mock-001`, `mock-002`) ne sont que
- * lus, jamais modifiés.
+ * (`npx prisma migrate deploy`). Aucun seed requis : les tests créent leurs
+ * propres extraits et nettoient les lignes qu'ils créent.
  */
 
 const TEST_UTILISATEUR_ID = "st9-1-integration-utilisateur";
 const TEST_EXTRAIT_ID = "st9-1-integration-extrait";
+// Extraits lus par les tests de liste et de script (jamais modifiés par eux).
+const EXTRAIT_SCRIPTE_ID = "st9-1-integration-extrait-scripte";
+const EXTRAIT_SANS_SCRIPT_ID = "st9-1-integration-extrait-sans-script";
+const EXTRAIT_EN_ATTENTE_ID = "st9-1-integration-extrait-en-attente";
+
+const EXTRAITS_LUS = [
+  { id: EXTRAIT_SCRIPTE_ID, statut: "VALIDE", createdAt: new Date(Date.now() - 1000) },
+  { id: EXTRAIT_SANS_SCRIPT_ID, statut: "VALIDE", createdAt: new Date() },
+  { id: EXTRAIT_EN_ATTENTE_ID, statut: "EN_ATTENTE", createdAt: new Date() },
+] as const;
+
+async function supprimerExtraitsLus() {
+  // Les lignes de script partent en cascade avec leur extrait.
+  await prisma.extrait.deleteMany({ where: { id: { in: EXTRAITS_LUS.map((e) => e.id) } } });
+}
 
 beforeAll(async () => {
   // Compte et extrait jetables, indépendants du jeu de données du seed —
@@ -66,27 +78,50 @@ beforeAll(async () => {
     },
     update: {},
   });
+
+  await supprimerExtraitsLus();
+  await prisma.extrait.createMany({
+    data: EXTRAITS_LUS.map((extrait) => ({
+      ...extrait,
+      titre: `ST 9.1 — ${extrait.id}`,
+      origine: "FR" as const,
+      type: "FILM" as const,
+      source: "EMBED" as const,
+      urlSource: "https://example.test/video",
+    })),
+  });
+  // Insérées dans le désordre : le tri est à la charge de `listScriptLignes`.
+  await prisma.scriptLigne.createMany({
+    data: [3, 1, 0, 2].map((debut) => ({
+      extraitId: EXTRAIT_SCRIPTE_ID,
+      texte: `Ligne ${debut}`,
+      timestampDebut: debut,
+      timestampFin: debut + 1,
+    })),
+  });
 });
 
 afterAll(async () => {
+  await supprimerExtraitsLus();
   await prisma.extrait.delete({ where: { id: TEST_EXTRAIT_ID } }).catch(() => {});
   await prisma.utilisateur.delete({ where: { id: TEST_UTILISATEUR_ID } }).catch(() => {});
   await prisma.$disconnect();
 });
 
-describe("ST 9.1 — GET /api/extraits (Prisma, jeu de données du seed)", () => {
-  it("liste les extraits VALIDE seedés, triés par date de création décroissante", async () => {
+describe("ST 9.1 — GET /api/extraits (Prisma)", () => {
+  it("liste les extraits VALIDE, triés par date de création décroissante", async () => {
     const page = await listExtraits(prisma.extrait, { page: 1, pageSize: 50 });
     const ids = page.items.map((e) => e.id);
-    expect(ids).toContain("mock-001");
-    expect(ids).toContain("mock-002");
-    // Tous les items renvoyés sont VALIDE (le seed inclut aussi EN_ATTENTE/REJETE).
+    expect(ids).toContain(EXTRAIT_SCRIPTE_ID);
+    expect(ids).toContain(EXTRAIT_SANS_SCRIPT_ID);
+    expect(ids.indexOf(EXTRAIT_SANS_SCRIPT_ID)).toBeLessThan(ids.indexOf(EXTRAIT_SCRIPTE_ID));
+    expect(ids).not.toContain(EXTRAIT_EN_ATTENTE_ID);
     expect(page.items.every((e) => e.statut === "VALIDE")).toBe(true);
   });
 
-  it("findExtraitById retrouve un extrait seedé par id", async () => {
-    const extrait = await findExtraitById(prisma.extrait, "mock-001");
-    expect(extrait?.titre).toBe("L'Odyssée Stellaire — Pilote");
+  it("findExtraitById retrouve un extrait par id", async () => {
+    const extrait = await findExtraitById(prisma.extrait, EXTRAIT_SCRIPTE_ID);
+    expect(extrait?.titre).toBe(`ST 9.1 — ${EXTRAIT_SCRIPTE_ID}`);
   });
 
   it("findExtraitById renvoie null pour un id inconnu", async () => {
@@ -95,16 +130,16 @@ describe("ST 9.1 — GET /api/extraits (Prisma, jeu de données du seed)", () =>
   });
 });
 
-describe("ST 9.1 — GET /api/extraits/:id/script (Prisma, jeu de données du seed)", () => {
-  it("liste le script seedé de mock-001, trié par timestampDebut croissant", async () => {
-    const lignes = await listScriptLignes(prisma.scriptLigne, "mock-001");
+describe("ST 9.1 — GET /api/extraits/:id/script (Prisma)", () => {
+  it("liste le script d'un extrait, trié par timestampDebut croissant", async () => {
+    const lignes = await listScriptLignes(prisma.scriptLigne, EXTRAIT_SCRIPTE_ID);
     expect(lignes.length).toBeGreaterThanOrEqual(4);
     const timestamps = lignes.map((l) => l.timestampDebut);
     expect(timestamps).toEqual([...timestamps].sort((a, b) => a - b));
   });
 
   it("renvoie un tableau vide pour un extrait sans script (pas d'erreur)", async () => {
-    const lignes = await listScriptLignes(prisma.scriptLigne, "mock-002");
+    const lignes = await listScriptLignes(prisma.scriptLigne, EXTRAIT_SANS_SCRIPT_ID);
     expect(lignes).toEqual([]);
   });
 

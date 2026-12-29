@@ -3,11 +3,9 @@
  * pour la justification (store partagé entre le process API et le process
  * worker, cf. `scripts/worker.ts`).
  *
- * Remplace, en production, `createInMemoryImportJobStore`/
- * `createInMemoryDoublageJobStore` (`lib/import.ts`/`lib/doublage.ts`) — mêmes
- * interfaces (`ImportJobStore`/`DoublageJobStore`), donc branchable sans
- * modifier `runImportJob`/`runDoublageJob`/les endpoints (au-delà de la
- * bascule `isMockDataSource()` déjà en place ailleurs dans le projet).
+ * Implémente les interfaces `ImportJobStore`/`DoublageJobStore`
+ * (`lib/import.ts`/`lib/doublage.ts`) utilisées par
+ * `runImportJob`/`runDoublageJob` et les endpoints.
  *
  * Implémentation : chaque job est une simple valeur JSON sous la clé
  * `${keyPrefix}${id}`, avec une expiration Redis (`PEXPIRE`) recalculée à

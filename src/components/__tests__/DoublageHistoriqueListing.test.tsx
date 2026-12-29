@@ -23,7 +23,7 @@ const onePage: DoublageHistoriqueResponse = {
     {
       id: "d1",
       extraitId: "e1",
-      fichierUrl: "https://files.test/d1.mp4",
+      fichierUrl: "/api/doublages/sauvegardes/d1/fichier",
       visibilite: "PRIVEE",
       dateCreation: "2026-09-01T10:00:00.000Z",
       extraitTitre: "Réverbérations",
@@ -66,7 +66,10 @@ describe("DoublageHistoriqueListing", () => {
     const item = await screen.findByRole("listitem");
     expect(within(item).getByRole("button", { name: /rejouer/i })).toBeInTheDocument();
     const download = within(item).getByRole("link", { name: /télécharger/i });
-    expect(download).toHaveAttribute("href", "https://files.test/d1.mp4");
+    expect(download).toHaveAttribute(
+      "href",
+      "/api/doublages/sauvegardes/d1/fichier?telecharger=1"
+    );
     expect(download).toHaveAttribute("download");
     expect(within(item).getByRole("button", { name: /partager/i })).toBeInTheDocument();
   });
@@ -160,6 +163,96 @@ describe("DoublageHistoriqueListing", () => {
         "/api/doublages?utilisateur=me&page=2",
         expect.anything()
       );
+    });
+  });
+
+  it("lit le fichier privé dans le lecteur sans le déclarer invalide", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(jsonResponse(onePage));
+    const { container } = render(<DoublageHistoriqueListing />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /rejouer/i }));
+    expect(container.querySelector("video source")).toHaveAttribute(
+      "src",
+      "/api/doublages/sauvegardes/d1/fichier"
+    );
+  });
+
+  describe("partage", () => {
+    const shareUrl = "https://voxtrait.test/doublage/job-1";
+    const partageOk = () => jsonResponse({ partage: { id: "job-1", shareUrl } });
+
+    async function afficher(...reponses: Array<Response | Promise<Response> | Error>) {
+      const mock = fetch as ReturnType<typeof vi.fn>;
+      mock.mockResolvedValueOnce(jsonResponse(onePage));
+      for (const r of reponses) {
+        if (r instanceof Error) mock.mockRejectedValueOnce(r);
+        else mock.mockReturnValueOnce(Promise.resolve(r));
+      }
+      render(<DoublageHistoriqueListing />);
+      return screen.findByRole("button", { name: /^partager$/i });
+    }
+
+    it("crée le lien public et ne diffuse jamais l'URL du fichier", async () => {
+      const bouton = await afficher(partageOk());
+      await userEvent.click(bouton);
+
+      const boutons = await screen.findByTestId("doublage-share-buttons");
+      expect(fetch).toHaveBeenLastCalledWith("/api/doublages/sauvegardes/d1/partage", {
+        method: "POST",
+      });
+      const hrefs = within(boutons)
+        .getAllByRole("link")
+        .map((a) => decodeURIComponent(a.getAttribute("href") ?? ""));
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const href of hrefs) {
+        expect(href).toContain(shareUrl);
+        expect(href).not.toContain("/fichier");
+      }
+    });
+
+    it("désactive le bouton pendant la demande et n'envoie qu'une fois", async () => {
+      let repondre!: (r: Response) => void;
+      const bouton = await afficher(new Promise<Response>((r) => (repondre = r)));
+
+      await userEvent.dblClick(bouton);
+      expect(screen.getByRole("button", { name: /création du lien/i })).toBeDisabled();
+      expect(fetch).toHaveBeenCalledTimes(2); // listing + un seul partage
+
+      repondre(partageOk());
+      expect(await screen.findByTestId("doublage-share-buttons")).toBeInTheDocument();
+    });
+
+    it("réutilise le lien déjà créé à la réouverture", async () => {
+      const bouton = await afficher(partageOk());
+      await userEvent.click(bouton);
+      await screen.findByTestId("doublage-share-buttons");
+      const bascule = screen.getByRole("button", { name: /^partager$/i, pressed: true });
+      await userEvent.click(bascule);
+      expect(screen.queryByTestId("doublage-share-buttons")).not.toBeInTheDocument();
+      await userEvent.click(bascule);
+      expect(screen.getByTestId("doublage-share-buttons")).toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("affiche le refus de l'API (409) sans proposer de lien, et permet de réessayer", async () => {
+      const bouton = await afficher(
+        jsonResponse({ error: "Ce doublage a été retiré." }, false, 409),
+        partageOk()
+      );
+      await userEvent.click(bouton);
+      expect(await screen.findByRole("alert")).toHaveTextContent("Ce doublage a été retiré.");
+      expect(screen.queryByTestId("doublage-share-buttons")).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: /^partager$/i }));
+      expect(await screen.findByTestId("doublage-share-buttons")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("signale une panne réseau et réactive le bouton", async () => {
+      const bouton = await afficher(new Error("offline"));
+      await userEvent.click(bouton);
+      expect(await screen.findByRole("alert")).toHaveTextContent(/vérifiez votre connexion/i);
+      expect(screen.getByRole("button", { name: /^partager$/i })).toBeEnabled();
     });
   });
 });

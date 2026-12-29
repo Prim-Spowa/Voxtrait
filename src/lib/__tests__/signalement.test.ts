@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   creerSignalement,
-  createInMemorySignalementStore,
   toSignalementView,
   type SignalementStore,
 } from "../signalement";
 import { SignalementPayloadError } from "../signalementClient";
-import { createFixedWindowRateLimiter } from "../rateLimit";
+import { createInMemorySignalementStore } from "./fakes/signalement.fake";
+import { createFixedWindowRateLimiter } from "./fakes/rateLimit.fake";
 
 // ST 7.1, Definition of Done technique : « Tests unitaires sur la création de
 // signalement ; test de rate limiting ».

@@ -1,36 +1,21 @@
 /**
- * Commande de changement de rôle — ST 13.1.
+ * Commande de changement de rôle — ST 13.1. Usage : voir `adminRoleCommande.ts`.
  *
- *   npm run admin:promouvoir  -- <email>   → rôle ADMIN
- *   npm run admin:retrograder -- <email>   → rôle UTILISATEUR
- *
- * Le rôle cible est le premier argument (fixé par le script npm), l'e-mail le
- * second. Utilise la base de `DATABASE_URL` (chargée depuis `.env` par
- * `loadEnv`). Code de sortie : 0 si succès ou rôle déjà attribué, 1 sinon.
+ * Utilise la base de `DATABASE_URL` (chargée depuis `.env` par `loadEnv`, sans
+ * écraser une variable déjà posée dans le shell). Code de sortie : 0 si succès
+ * ou rôle déjà attribué, 1 sinon.
  */
 
 import "./loadEnv";
 import { prisma } from "@/lib/prisma";
-import { estRoleConnu } from "@/lib/authz";
-import {
-  changerRole,
-  CompteIntrouvableError,
-  CompteSuspenduError,
-  LIBELLES_ROLE,
-  type CompteRole,
-} from "@/lib/adminRole";
+import type { CompteRole } from "@/lib/adminRole";
 import { prismaDecisionModerationStore } from "@/lib/stores/moderationStores";
+import { executer, lireArguments } from "./adminRoleCommande";
 
 async function main(): Promise<number> {
-  const [role, email] = process.argv.slice(2);
-
-  if (!estRoleConnu(role)) {
-    console.error(`Rôle cible invalide : « ${role ?? ""} ».`);
-    return 1;
-  }
-  if (!email) {
-    const commande = role === "ADMIN" ? "admin:promouvoir" : "admin:retrograder";
-    console.error(`Usage : npm run ${commande} -- <email>`);
+  const demande = lireArguments(process.argv.slice(2));
+  if (!demande.ok) {
+    console.error(demande.message);
     return 1;
   }
   if (!process.env.DATABASE_URL) {
@@ -44,34 +29,20 @@ async function main(): Promise<number> {
   };
 
   try {
-    const resultat = await changerRole(
+    return await executer(
+      demande,
       {
         utilisateurs: {
-          trouverParEmail: (e) => delegate.findUnique({ where: { email: e } }),
-          changerRole: async (id, r) => {
-            await delegate.update({ where: { id }, data: { role: r } });
+          trouverParEmail: (email) => delegate.findUnique({ where: { email } }),
+          changerRole: async (id, role) => {
+            await delegate.update({ where: { id }, data: { role } });
           },
         },
         journal: prismaDecisionModerationStore(),
       },
-      { email, role }
+      { info: console.log, erreur: console.error }
     );
-
-    const libelle = LIBELLES_ROLE[resultat.nouveauRole];
-    if (resultat.statut === "inchange") {
-      console.log(`ℹ️  ${resultat.email} a déjà le rôle ${libelle} : rien à faire.`);
-    } else {
-      console.log(
-        `✅ ${resultat.email} : ${LIBELLES_ROLE[resultat.ancienRole]} → ${libelle}. ` +
-          "Le changement prend effet à la prochaine requête."
-      );
-    }
-    return 0;
   } catch (err) {
-    if (err instanceof CompteIntrouvableError || err instanceof CompteSuspenduError) {
-      console.error(`❌ ${err.message}`);
-      return 1;
-    }
     console.error("❌ Échec du changement de rôle :", err);
     return 1;
   } finally {

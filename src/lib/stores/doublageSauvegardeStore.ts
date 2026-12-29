@@ -2,7 +2,7 @@
  * Adaptateur et accesseur pour la sauvegarde privée d'un doublage (ST 6.1).
  *
  * - `getDoublageSauvegardeStore` : store Prisma (`prisma.doublage`). Le store
- *   en mémoire (`createInMemoryDoublageSauvegardeStore`, `src/lib/doublageSauvegarde.ts`) est réservé aux tests
+ *   en mémoire (`lib/__tests__/fakes/doublageSauvegarde.fake.ts`) est réservé aux tests
  *   unitaires du module métier.
  * - `prismaDoublageSauvegardeStore` : adaptateur `DoublageSauvegardeStore` →
  *   `prisma.doublage`. Isolé ici pour que le module métier

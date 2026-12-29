@@ -2,7 +2,7 @@
  * Adaptateur et accesseur pour le signalement de contenu (ST 7.1).
  *
  * - `getSignalementStore` : store Prisma (`prisma.signalement`). Le store
- *   en mémoire (`createInMemorySignalementStore`, `src/lib/signalement.ts`) est réservé aux tests
+ *   en mémoire (`lib/__tests__/fakes/signalement.fake.ts`) est réservé aux tests
  *   unitaires du module métier.
  * - `prismaSignalementStore` : adaptateur `SignalementStore` →
  *   `prisma.signalement`. Isolé ici pour que `src/lib/signalement.ts` reste

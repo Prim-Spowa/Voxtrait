@@ -18,6 +18,10 @@ vi.mock("@/lib/moderationAuth", () => {
 
 import { creerCatalogueEnMemoire, extrait } from "@/lib/__tests__/fakes/catalogueStore";
 let catalogue = creerCatalogueEnMemoire();
+// La transaction est rejouée sur les stores simulés.
+vi.mock("@/lib/prisma", () => ({
+  prisma: { $transaction: (fn: (tx: unknown) => unknown) => fn({}) },
+}));
 vi.mock("@/lib/stores/catalogueStore", () => ({ getCatalogueStore: () => catalogue.store }));
 const { supprimerFichier } = vi.hoisted(() => ({ supprimerFichier: vi.fn() }));
 vi.mock("@/lib/media/localObjectStorageAdapters", () => ({

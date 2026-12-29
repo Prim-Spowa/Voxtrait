@@ -1,8 +1,8 @@
 # PROJET — Voxtrait
 
-**Lot en cours :** Epic 13 — espace personnel et administration du catalogue
-**État :** ✅ Livré le 2026-11-30 — PR [#40](https://github.com/Prim-Spowa/Voxtrait/pull/40), CI verte
-**Branche :** `epic-13` (depuis `main` @ `bba29fc`)
+**Lot en cours :** finition — retrait des derniers mocks, puis [plan de finition](docs/plan-finition.md)
+**État (2026-12-28) :** ❌ recette refusée. Retrait des mocks fait (997 tests, 10 parcours E2E verts en local), mais non commité et non publié ; anomalies majeures ouvertes, dont la suspension du mauvais compte
+**Branche :** `doublages-durables` (depuis `main` @ `6b77016`), avec aussi le chantier « doublages durables » non commité
 
 ## Historique des lots
 
@@ -12,6 +12,7 @@
 | Epic 12 | Finition : outil de script réservé aux modérateurs, tests verts, âge minimum 15 ans, CI MinIO (Chainguard) — docs `docs/01` → `06` | ✅ Livré (PR #38) |
 | Retrait des mocks | Postgres, Redis, FFmpeg et le worker sont toujours requis ; export refusé (422) pour les extraits EMBED | ✅ Livré (PR #39) |
 | Epic 13 | Mon espace, compte admin, validation des imports, ajout / retrait / suppression d'extraits — docs `docs/epic-13/` | ✅ Livré (PR #40, CI verte) |
+| Finition | Retrait des derniers mocks, démonstration facultative (`npm run db:seed`) | ⏳ Non commité, recette refusée |
 
 ## Epic 13 — décisions validées (2026-11-30)
 
@@ -39,5 +40,4 @@
 
 ## Prochaines actions
 
-- Fusionner la PR une fois la CI verte, puis `npx prisma migrate deploy` et `npm run admin:promouvoir -- <email>` sur l'environnement cible.
-- Pistes : commande de promotion de modérateur, libellés des nouvelles actions dans le journal de modération, notification de l'importeur.
+Voir [docs/plan-finition.md](docs/plan-finition.md) : décider du commit et de la publication, corriger les anomalies (lot 1), puis faire l'essai avec un vrai micro.

@@ -14,17 +14,9 @@
  * `createS3SignedUploadUrlIssuer`/`createS3SignedDownloadUrlIssuer`
  * testables hors ligne.
  *
- * ⚠️ Périmètre — ST 9.2 ne branche que le **stockage** : les briques encore
- * mockées par ST 5.1/ST 3.1 (`UploadedVideoProbe` = `ffprobe`,
- * `VideoCompressor`/`DoublageProcessor` = FFmpeg, exécution des jobs en file
- * réelle) restent hors périmètre — elles relèvent de ST 9.3. Concrètement :
- * la sonde vidéo (`createMockUploadedVideoProbe`) continue de renvoyer des
- * métadonnées synthétiques indépendamment de ce qui a réellement été
- * uploadé, et le job de doublage (`createMockDoublageProcessor`) ne dépose
- * aucun octet réel sous l'`outputRef` qu'il invente — l'URL de téléchargement
- * signée émise par `createS3SignedDownloadUrlIssuer` sera donc valide mais
- * pointera vers un objet inexistant tant que ST 9.3 n'aura pas branché un
- * vrai `DoublageProcessor`. Signalé en notes de dev.
+ * ⚠️ Périmètre — ces adaptateurs S3 ne sont pas encore branchés (reporté) :
+ * aucun code de l'application ne les appelle. Upload, FFmpeg et lecture
+ * passent par le disque local (`lib/media/localObjectStorageAdapters.ts`).
  */
 
 import {
@@ -165,8 +157,8 @@ export function createS3SignedUploadUrlIssuer(
  * `ObjectStorageCleaner` réel — ST 9.2, découpage en tâches point 2. `DELETE`
  * S3 est idempotent : supprimer une clé déjà absente ne lève pas (utile ici
  * car `finalizeImport`/`runImportJob` appellent `delete` en best-effort sur
- * des références qui, avec la sonde encore mockée de ST 5.1, ne
- * correspondent pas toujours à un objet réellement écrit).
+ * des références qui ne correspondent pas toujours à un objet réellement
+ * écrit).
  */
 export function createS3ObjectStorageCleaner(
   client: S3Client = getS3Client(),
@@ -187,11 +179,7 @@ export function createS3ObjectStorageCleaner(
  * `SignedUrlIssuer` réel — ST 9.2, découpage en tâches point 3. Émet une URL
  * GET pré-signée S3 pour le fichier de doublage produit (`outputRef`).
  *
- * Cf. avertissement en tête de fichier : tant que ST 9.3 n'a pas branché un
- * `DoublageProcessor` réel, l'`outputRef` fourni par le processor mocké ne
- * correspond à aucun objet réellement stocké — l'URL émise est valide (bien
- * formée, signée, expire correctement) mais mène à un `404` du stockage à
- * l'ouverture.
+ * Non branché à ce jour (cf. avertissement en tête de fichier).
  */
 export function createS3SignedUrlIssuer(
   client: S3Client = getS3Client(),

@@ -8,21 +8,10 @@
  *  3. Stockage du fichier généré + URL signée expirante               → ce module (`SignedUrlIssuer`)
  *  4. Notification frontend (polling) + déclenchement du téléchargement → `GET /api/doublages/:id` + `DoublageExport`
  *
- * ⚠️ Périmètre d'implémentation. La story technique cite BullMQ + Redis pour
- * la file de jobs, FFmpeg pour le mixage, un stockage objet S3 pour la sortie
- * et des URLs signées. Aucune de ces dépendances n'est installée dans le
- * projet à ce stade (cf. `package.json` — même situation que Postgres, non
- * validé en environnement réel, cf. notes de dev ST 1.1). Ce module fournit
- * donc :
- *  - le **contrat** (`DoublageJobStore`, `DoublageProcessor`, `SignedUrlIssuer`)
- *    et la **machine à états** du job, entièrement testables ;
- *  - une implémentation **en mémoire** (`createInMemoryDoublageJobStore`) pour
- *    les tests unitaires ; l'application utilise le store Redis
- *    (`src/lib/stores/doublageJobStore.ts`).
- * Le branchement des vraies briques (worker BullMQ, spawn FFmpeg, client S3)
- * se fait en fournissant d'autres implémentations de ces interfaces, sans
- * toucher au reste du code — signalé comme point en suspens dans les notes de
- * dev ST 3.1.
+ * Ce module fournit le contrat (`DoublageJobStore`, `DoublageProcessor`,
+ * `SignedUrlIssuer`) et la machine à états du job. L'application utilise le
+ * store Redis (`src/lib/stores/doublageJobStore.ts`) et le worker FFmpeg ; le
+ * store en mémoire de `__tests__/fakes/doublage.fake.ts` sert aux tests unitaires.
  */
 
 import type { DoublageJobStatus, DoublageJobView } from "@/lib/doublageClient";
@@ -106,7 +95,7 @@ export interface DoublageJobStore {
 /**
  * Brique de mixage réelle — implémentée par un worker qui spawn FFmpeg avec
  * les arguments de `buildDoublageFfmpegArgs`. Injectée pour rester testable
- * (FFmpeg absent de la CI) et mockable sur la page de QA.
+ * (FFmpeg absent de la CI).
  *
  * `onProgress` permet au worker de remonter une progression 0..1.
  */
@@ -135,66 +124,6 @@ export class DoublageJobNotReadyError extends Error {
     super(`Le doublage ${id} n'est pas encore prêt à être partagé.`);
     this.name = "DoublageJobNotReadyError";
   }
-}
-
-// --- Store en mémoire ---------------------------------------------------
-
-function generateJobId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `doublage-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/**
- * Implémentation en mémoire du `DoublageJobStore` — perdue au redémarrage du
- * process (acceptable : les fichiers de sortie sont eux-mêmes temporaires, cf.
- * « nettoyage des fichiers temporaires » dans les points d'attention ST 3.1).
- *
- * ⚠️ En déploiement multi-instances / serverless, chaque instance aurait son
- * propre `Map` : le polling `GET /api/doublages/:id` pourrait tomber sur une
- * instance qui ne connaît pas le job. C'est précisément le rôle de Redis dans
- * la story technique — signalé en notes de dev. Pour le dev local
- * (`next dev`, process unique) et les tests, ce store suffit.
- */
-export function createInMemoryDoublageJobStore(
-  now: () => Date = () => new Date()
-): DoublageJobStore {
-  const jobs = new Map<string, DoublageJob>();
-
-  return {
-    async create(input) {
-      const ts = now().toISOString();
-      const job: DoublageJob = {
-        id: generateJobId(),
-        status: "en_attente",
-        progress: 0,
-        createdAt: ts,
-        updatedAt: ts,
-        visibilite: "privee",
-        input,
-      };
-      jobs.set(job.id, job);
-      return { ...job };
-    },
-    async get(id) {
-      const job = jobs.get(id);
-      return job ? { ...job } : null;
-    },
-    async update(id, patch) {
-      const job = jobs.get(id);
-      if (!job) throw new DoublageJobNotFoundError(id);
-      const updated: DoublageJob = { ...job, ...patch, id: job.id, updatedAt: now().toISOString() };
-      jobs.set(id, updated);
-      return { ...updated };
-    },
-    async list() {
-      return Array.from(jobs.values(), (job) => ({ ...job }));
-    },
-    async delete(id) {
-      jobs.delete(id);
-    },
-  };
 }
 
 // --- Machine à états du job -------------------------------------------

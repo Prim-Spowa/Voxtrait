@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:tout": "node scripts/lancer.mjs start",
+    "dev:tout": "node scripts/lancer.mjs dev",
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -13,13 +15,15 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate": "prisma migrate dev --skip-seed",
     "db:seed": "prisma db seed",
-    "dev:setup": "prisma migrate dev && prisma db seed && node scripts/dev-setup-check.mjs",
-    "dev:reset": "prisma migrate reset --force && docker compose down -v",
+    "dev:setup": "prisma migrate dev --skip-seed && node scripts/dev-setup-check.mjs",
+    "dev:reset": "prisma migrate reset --force --skip-seed && docker compose down -v",
     "worker": "tsx scripts/worker.ts",
     "admin:promouvoir": "tsx scripts/adminRole.ts ADMIN",
-    "admin:retrograder": "tsx scripts/adminRole.ts UTILISATEUR"
+    "admin:retrograder": "tsx scripts/adminRole.ts UTILISATEUR",
+    "user:role": "tsx scripts/adminRole.ts",
+    "admin:moderateur": "tsx scripts/adminRole.ts MODERATEUR"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

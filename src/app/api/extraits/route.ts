@@ -15,9 +15,8 @@ import {
  * Toujours restreint aux extraits au statut VALIDE (endpoint public, non admin).
  *
  * Source de données : Prisma/Postgres (ST 9.1 « Bascule intégrale sur
- * PostgreSQL » — l'ancienne bascule `DATA_SOURCE=mock` vers un jeu de données
- * en mémoire a été retirée ; un jeu de données de démonstration équivalent
- * est désormais injecté par `prisma/seed.ts`, cf. README).
+ * PostgreSQL »). Un jeu de démonstration facultatif se charge avec
+ * `npm run db:seed`, cf. README.
  */
 export async function GET(request: NextRequest) {
   let params;
@@ -34,9 +33,9 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json(page, {
     headers: {
-      // Bibliothèque publique lue fréquemment, peu volatile : cache court
-      // côté CDN/edge acceptable, revalidation côté navigateur désactivée.
-      "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+      // Pas de cache : le navigateur resservait une ancienne recherche, et une
+      // vidéo tout juste publiée restait invisible.
+      "Cache-Control": "no-store",
     },
   });
 }

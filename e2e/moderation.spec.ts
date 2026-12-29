@@ -1,17 +1,32 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { importerVideo, pageModerateur, publierImport, seConnecter } from "./support/ui";
+import { creerCompte } from "./support/donnees";
+import { doublerEtPartager } from "./support/doublage";
 
-// ST 11.3 — parcours cœur n°5 : signalement → dashboard de modération (ST 7.1/7.2).
-//
-// Désactivé (`test.fixme`) : le dashboard exige un compte au rôle MODERATEUR,
-// qu'aucune interface ne promeut (cf. README) ; il faut soit un `UPDATE` SQL
-// dans une fixture E2E, soit une extension du seed pour un compte modérateur
-// de test — à cadrer (cf. dev-note ST 11.3).
-test.fixme("signalement anonyme puis traitement en modération", async ({ page }) => {
-  // 1. Visiteur anonyme : depuis /doublage/:id (doublage public seedé),
-  //    action « Signaler » → POST /api/signalements (201).
-  // 2. Se connecter en tant que modérateur (fixture).
-  // 3. /admin/moderation : le signalement apparaît dans la file EN_ATTENTE.
-  // 4. Action « Retirer le contenu » → contenu en RETRAIT_MODERATION,
-  //    signalement RETENU, décision journalisée dans le journal.
-  void page;
+// Parcours cœur n°5 : doublage partagé → signalement anonyme → retrait par un
+// modérateur → le lien public ne répond plus. Le seul bouton « Signaler » de
+// l'application est sur la page d'un doublage partagé.
+test("signalement anonyme puis retrait en modération", async ({ page, browser }, info) => {
+  test.setTimeout(180_000);
+  await seConnecter(page, await creerCompte());
+  const titre = await importerVideo(page, info);
+  const moderateur = await pageModerateur(browser);
+  await publierImport(moderateur, titre);
+  const lien = await doublerEtPartager(page, titre);
+
+  const anonyme = await (await browser.newContext()).newPage();
+  await anonyme.goto(lien);
+  await anonyme.getByRole("button", { name: "Signaler" }).click();
+  const panneau = anonyme.getByTestId("signaler-panel");
+  await panneau.getByLabel("Motif").selectOption({ label: "Autre" });
+  await panneau.getByRole("button", { name: "Envoyer le signalement" }).click();
+  await expect(anonyme.getByText("votre signalement a été transmis")).toBeVisible();
+
+  const jobId = new URL(lien).pathname.split("/").pop() as string;
+  await moderateur.goto("/admin/moderation");
+  const signalement = moderateur.getByRole("listitem").filter({ hasText: jobId });
+  await signalement.getByRole("button", { name: "Retirer le contenu" }).click();
+  await expect(signalement).toHaveCount(0);
+
+  expect((await anonyme.goto(lien))?.status()).toBe(404);
 });

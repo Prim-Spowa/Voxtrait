@@ -14,3 +14,19 @@ import { vi } from "vitest";
 (globalThis as { jest?: unknown }).jest = {
   advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms),
 };
+
+// Node ≥ 25 définit son propre `localStorage` global (inutilisable sans
+// `--localstorage-file`), que l'environnement jsdom de Vitest n'écrase pas :
+// `window.localStorage` valait alors `undefined`. On rétablit le stockage de
+// jsdom, avec sa classe `Storage` pour que les espions sur
+// `Storage.prototype` portent bien sur lui. Sans effet sous Node 20.
+const { jsdom } = globalThis as { jsdom?: { window: Window & typeof globalThis } };
+if (jsdom) {
+  for (const nom of ["Storage", "localStorage", "sessionStorage"] as const) {
+    Object.defineProperty(globalThis, nom, {
+      configurable: true,
+      writable: true,
+      value: jsdom.window[nom],
+    });
+  }
+}

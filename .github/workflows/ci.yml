@@ -4,7 +4,8 @@
 # « tests non exécutés en CI ») ; ce fichier ne couvre donc que ce que ST 9.1
 # exige — vérification de types + suite de tests (incluant les tests
 # d'intégration Postgres de `src/lib/__tests__/st9.1-postgres.integration.test.ts`)
-# contre une vraie base, migrée et seedée comme en local.
+# contre une vraie base migrée et vide, comme une installation neuve. Seul le
+# job `e2e` charge le jeu de démonstration (`npm run db:seed`).
 #
 # `npm run test:ci` est un alias de `npm test` (`vitest run`) : depuis ST 12.4
 # plus aucun fichier n'est exclu (anciens FANDUB-TEST-1/2/3 corrigés par
@@ -80,9 +81,6 @@ jobs:
 
       - name: Applique les migrations Prisma
         run: npx prisma migrate deploy
-
-      - name: Injecte le jeu de données de démonstration
-        run: npm run db:seed
 
       # MinIO a retiré `minio/minio` de Docker Hub (sept. 2026) et quay.io
       # refuse les téléchargements anonymes : image Chainguard (gratuite, seul

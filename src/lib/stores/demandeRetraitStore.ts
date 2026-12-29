@@ -2,7 +2,7 @@
  * Adaptateur et accesseur pour la procédure notice-and-takedown (ST 7.3).
  *
  * - `getDemandeRetraitStore` : store Prisma (`prisma.demandeRetrait`). Le store
- *   en mémoire (`createInMemoryDemandeRetraitStore`, `src/lib/demandeRetrait.ts`) est réservé aux tests
+ *   en mémoire (`lib/__tests__/fakes/demandeRetrait.fake.ts`) est réservé aux tests
  *   unitaires du module métier.
  * - `prismaDemandeRetraitStore` : adaptateur `DemandeRetraitStore` →
  *   `prisma.demandeRetrait`. Isolé ici pour que `src/lib/demandeRetrait.ts`

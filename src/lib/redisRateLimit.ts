@@ -4,8 +4,7 @@
  * compteurs de rate limiting (ST 4.1 inscription, ST 7.1 signalement, ST 7.3
  * demandes de retrait) vers Redis ».
  *
- * Remplace `createFixedWindowRateLimiter` (`lib/rateLimit.ts`, désormais
- * réservé aux tests) — même interface (`RateLimiter`), fournie aux endpoints
+ * Implémente l'interface `RateLimiter` (`lib/rateLimit.ts`), fournie aux endpoints
  * par `getFixedWindowRateLimiter` (`lib/rateLimiterFactory.ts`). Un
  * compteur partagé par tous les process (API et, le cas échéant, replicas)
  * survit à un redémarrage — condition nécessaire au delà d'un seul process
@@ -13,8 +12,7 @@
  *
  * Implémentation : `INCR` sur une clé `${keyPrefix}${key}`, avec `PEXPIRE`
  * posé uniquement au premier incrément de la fenêtre (`count === 1`) — la
- * fenêtre démarre donc à la première requête de la clé, comme
- * `createFixedWindowRateLimiter`. Deux commandes non atomiques entre elles,
+ * fenêtre démarre donc à la première requête de la clé. Deux commandes non atomiques entre elles,
  * mais sans conséquence pratique ici : dans la pire hypothèse (crash du
  * process entre les deux), la clé resterait sans expiration explicite —
  * risque écarté par un filet de sécurité (`PEXPIRE` inconditionnel avec
@@ -43,8 +41,7 @@ export interface RedisFixedWindowRateLimiterOptions {
 }
 
 /**
- * Crée un limiteur à fenêtre fixe adossé à Redis. Interchangeable avec
- * `createFixedWindowRateLimiter` (`lib/rateLimit.ts`) : même `RateLimiter`.
+ * Crée un limiteur à fenêtre fixe adossé à Redis (`RateLimiter`).
  */
 export function createRedisFixedWindowRateLimiter(
   options: RedisFixedWindowRateLimiterOptions

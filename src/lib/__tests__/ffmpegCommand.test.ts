@@ -31,6 +31,8 @@ describe("buildDoublageFfmpegArgs", () => {
       "copy",
       "-c:a",
       "aac",
+      "-ac",
+      "2",
       "-b:a",
       "192k",
       "-shortest",

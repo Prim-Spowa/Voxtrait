@@ -155,6 +155,10 @@ export function buildDoublageFfmpegArgs(input: FfmpegCommandInput): string[] {
     "copy",
     "-c:a",
     "aac",
+    // Stéréo forcée : avec une voix mono à 192k, l'encodeur AAC de FFmpeg 9.1
+    // peut boucler sans jamais terminer.
+    "-ac",
+    "2",
     "-b:a",
     "192k",
     // Coupe la sortie sur la plus courte des pistes retenues : évite une

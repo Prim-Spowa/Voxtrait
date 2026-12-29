@@ -72,7 +72,9 @@ export interface CatalogueStore {
    * les URL de fichiers des doublages supprimés (nettoyage après commit).
    * Signalements et demandes de retrait ne sont pas touchés (historique).
    */
-  supprimerDefinitivement(id: string): Promise<{ fichiersDoublages: string[] }>;
+  supprimerDefinitivement(
+    id: string
+  ): Promise<{ fichiersDoublages: string[]; fichiersPartages?: string[] }>;
 }
 
 export interface Journal {
@@ -82,6 +84,8 @@ export interface Journal {
 export interface CatalogueDeps {
   extraits: CatalogueStore;
   journal: Journal;
+  /** Exécute `fn` avec des dépendances liées à une même transaction. */
+  transaction?<T>(fn: (deps: CatalogueDeps) => Promise<T>): Promise<T>;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -189,6 +193,11 @@ async function transition(
   return avant;
 }
 
+/** Décision atomique : si le journal échoue, le statut n'est pas modifié. */
+function enTransaction<T>(deps: CatalogueDeps, fn: (deps: CatalogueDeps) => Promise<T>): Promise<T> {
+  return deps.transaction ? deps.transaction(fn) : fn(deps);
+}
+
 /* -------------------------------------------------------------------------- */
 /*  ST 13.2 — validation des imports                                           */
 /* -------------------------------------------------------------------------- */
@@ -207,14 +216,16 @@ export async function publierImport(
   deps: CatalogueDeps,
   input: { extraitId: string; moderateurId: string }
 ): Promise<void> {
-  await transition(deps.extraits, input.extraitId, ["EN_ATTENTE"], "VALIDE", DEJA_TRAITE, {
-    motifRefus: null,
-  });
-  await deps.journal.create({
-    action: "PUBLICATION_IMPORT",
-    moderateurId: input.moderateurId,
-    contenuType: "EXTRAIT",
-    contenuId: input.extraitId,
+  await enTransaction(deps, async (tx) => {
+    await transition(tx.extraits, input.extraitId, ["EN_ATTENTE"], "VALIDE", DEJA_TRAITE, {
+      motifRefus: null,
+    });
+    await tx.journal.create({
+      action: "PUBLICATION_IMPORT",
+      moderateurId: input.moderateurId,
+      contenuType: "EXTRAIT",
+      contenuId: input.extraitId,
+    });
   });
 }
 
@@ -227,15 +238,17 @@ export async function refuserImport(
   if (erreur) throw new MotifRefusInvalideError(erreur);
   const motif = (input.motif as string).trim();
 
-  await transition(deps.extraits, input.extraitId, ["EN_ATTENTE"], "REJETE", DEJA_TRAITE, {
-    motifRefus: motif,
-  });
-  await deps.journal.create({
-    action: "REFUS_IMPORT",
-    moderateurId: input.moderateurId,
-    contenuType: "EXTRAIT",
-    contenuId: input.extraitId,
-    commentaire: motif,
+  await enTransaction(deps, async (tx) => {
+    await transition(tx.extraits, input.extraitId, ["EN_ATTENTE"], "REJETE", DEJA_TRAITE, {
+      motifRefus: motif,
+    });
+    await tx.journal.create({
+      action: "REFUS_IMPORT",
+      moderateurId: input.moderateurId,
+      contenuType: "EXTRAIT",
+      contenuId: input.extraitId,
+      commentaire: motif,
+    });
   });
 }
 
@@ -265,18 +278,20 @@ export async function retirerExtraitAdmin(
   deps: CatalogueDeps,
   input: { extraitId: string; adminId: string }
 ): Promise<void> {
-  await transition(
-    deps.extraits,
-    input.extraitId,
-    ["VALIDE", "EN_ATTENTE"],
-    "RETRAIT_ADMIN",
-    "Seul un extrait publié ou en attente peut être retiré."
-  );
-  await deps.journal.create({
-    action: "RETRAIT_ADMIN",
-    moderateurId: input.adminId,
-    contenuType: "EXTRAIT",
-    contenuId: input.extraitId,
+  await enTransaction(deps, async (tx) => {
+    await transition(
+      tx.extraits,
+      input.extraitId,
+      ["VALIDE", "EN_ATTENTE"],
+      "RETRAIT_ADMIN",
+      "Seul un extrait publié ou en attente peut être retiré."
+    );
+    await tx.journal.create({
+      action: "RETRAIT_ADMIN",
+      moderateurId: input.adminId,
+      contenuType: "EXTRAIT",
+      contenuId: input.extraitId,
+    });
   });
 }
 
@@ -285,18 +300,20 @@ export async function restaurerExtraitAdmin(
   deps: CatalogueDeps,
   input: { extraitId: string; adminId: string }
 ): Promise<void> {
-  await transition(
-    deps.extraits,
-    input.extraitId,
-    ["RETRAIT_ADMIN"],
-    "VALIDE",
-    "Seul un extrait retiré par l'admin peut être restauré."
-  );
-  await deps.journal.create({
-    action: "RESTAURATION_ADMIN",
-    moderateurId: input.adminId,
-    contenuType: "EXTRAIT",
-    contenuId: input.extraitId,
+  await enTransaction(deps, async (tx) => {
+    await transition(
+      tx.extraits,
+      input.extraitId,
+      ["RETRAIT_ADMIN"],
+      "VALIDE",
+      "Seul un extrait retiré par l'admin peut être restauré."
+    );
+    await tx.journal.create({
+      action: "RESTAURATION_ADMIN",
+      moderateurId: input.adminId,
+      contenuType: "EXTRAIT",
+      contenuId: input.extraitId,
+    });
   });
 }
 
@@ -404,7 +421,8 @@ export async function supprimerExtraitDefinitivement(
   const confirmation = typeof input.confirmationTitre === "string" ? input.confirmationTitre.trim() : "";
   if (confirmation !== extrait.titre.trim()) throw new ConfirmationInvalideError();
 
-  const { fichiersDoublages } = await deps.extraits.supprimerDefinitivement(extrait.id);
+  const { fichiersDoublages, fichiersPartages = [] } =
+    await deps.extraits.supprimerDefinitivement(extrait.id);
 
   await deps.journal.create({
     action: "SUPPRESSION_DEFINITIVE",
@@ -417,6 +435,8 @@ export async function supprimerExtraitDefinitivement(
   const refs = [
     extrait.source === "UPLOAD" ? refDepuisUrlMedia(extrait.urlSource) : null,
     ...fichiersDoublages.map(refDepuisUrlMedia),
+    // Même fichier qu'une sauvegarde le cas échéant : dédoublonné plus bas.
+    ...fichiersPartages,
   ].filter((r): r is string => r !== null);
 
   const signaler =

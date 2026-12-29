@@ -13,7 +13,13 @@ import {
   DEFAULT_MIX_MODE,
   DOUBLAGE_OUTPUT_MIME_TYPE,
 } from "@/lib/ffmpegCommand";
-import type { DoublageProcessor, SignedUrlIssuer } from "@/lib/doublage";
+import {
+  type DoublageJob,
+  DoublageJobNotFoundError,
+  type DoublageJobStore,
+  type DoublageProcessor,
+  type SignedUrlIssuer,
+} from "@/lib/doublage";
 
 export interface MockProcessorOptions {
   /** Délai simulé du « mixage », en ms (défaut : 0 — résolution immédiate). */
@@ -70,6 +76,66 @@ export function createMockSignedUrlIssuer(
       // paramètre `sig` imite la signature, `exp` l'expiration.
       const url = `/api/doublages/mock-download/${encodeURIComponent(outputRef)}?sig=mock&exp=${encodeURIComponent(expiresAt)}`;
       return { url, expiresAt };
+    },
+  };
+}
+
+// --- Store en mémoire ---------------------------------------------------
+
+function generateJobId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `doublage-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Implémentation en mémoire du `DoublageJobStore` — perdue au redémarrage du
+ * process (acceptable : les fichiers de sortie sont eux-mêmes temporaires, cf.
+ * « nettoyage des fichiers temporaires » dans les points d'attention ST 3.1).
+ *
+ * ⚠️ En déploiement multi-instances / serverless, chaque instance aurait son
+ * propre `Map` : le polling `GET /api/doublages/:id` pourrait tomber sur une
+ * instance qui ne connaît pas le job. C'est précisément le rôle de Redis dans
+ * la story technique — signalé en notes de dev. Pour le dev local
+ * (`next dev`, process unique) et les tests, ce store suffit.
+ */
+export function createInMemoryDoublageJobStore(
+  now: () => Date = () => new Date()
+): DoublageJobStore {
+  const jobs = new Map<string, DoublageJob>();
+
+  return {
+    async create(input) {
+      const ts = now().toISOString();
+      const job: DoublageJob = {
+        id: generateJobId(),
+        status: "en_attente",
+        progress: 0,
+        createdAt: ts,
+        updatedAt: ts,
+        visibilite: "privee",
+        input,
+      };
+      jobs.set(job.id, job);
+      return { ...job };
+    },
+    async get(id) {
+      const job = jobs.get(id);
+      return job ? { ...job } : null;
+    },
+    async update(id, patch) {
+      const job = jobs.get(id);
+      if (!job) throw new DoublageJobNotFoundError(id);
+      const updated: DoublageJob = { ...job, ...patch, id: job.id, updatedAt: now().toISOString() };
+      jobs.set(id, updated);
+      return { ...updated };
+    },
+    async list() {
+      return Array.from(jobs.values(), (job) => ({ ...job }));
+    },
+    async delete(id) {
+      jobs.delete(id);
     },
   };
 }

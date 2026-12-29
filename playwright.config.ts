@@ -1,34 +1,16 @@
-import fs from "node:fs";
-import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { preparerEnvE2E } from "./e2e/support/env";
 
-// ST 11.3 — `.env.test` (versionné : base `fandub_test`, MinIO local, secrets
-// de test) est la source unique de configuration de test, partagée local / CI.
-// Petit parseur maison pour éviter une dépendance `dotenv` et ne pas dépendre
-// de `NODE_ENV` (que `next dev` réécrit en « development »).
-function chargeEnvTest(): Record<string, string> {
-  const fichier = path.join(process.cwd(), ".env.test");
-  const vars: Record<string, string> = {};
-  if (!fs.existsSync(fichier)) return vars;
-  for (const ligne of fs.readFileSync(fichier, "utf8").split("\n")) {
-    const m = ligne.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/i);
-    if (!m) continue;
-    vars[m[1]] = m[2].replace(/^["']|["']$/g, "");
-  }
-  return vars;
-}
-
-const envTest = chargeEnvTest();
-// Rend les variables disponibles à la config elle-même (baseURL, etc.).
-for (const [cle, valeur] of Object.entries(envTest)) {
-  process.env[cle] = process.env[cle] ?? valeur;
-}
+// ST 11.3 — `.env.test` (versionné) est partagé local / CI ; les variables du
+// shell priment (ex. `DATABASE_URL` sur un autre port).
+const envE2E = preparerEnvE2E();
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const BASE_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/support/nettoyage.ts",
   // Un seul worker : les scénarios partagent la base `fandub_test` seedée et
   // certains créent des comptes / signalements. Paralléliser demanderait une
   // isolation par test encore à cadrer (cf. dev-note ST 11.3).
@@ -46,18 +28,31 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
 
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Micro factice de Chromium : un vrai flux audio, sans matériel.
+        permissions: ["microphone"],
+        launchOptions: {
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
+      },
+    },
+  ],
 
-  // Démarre l'application sur un port dédié. Prérequis (non gérés ici) :
-  // `docker compose up -d` + base `fandub_test` migrée et seedée. La CI s'en
-  // charge dans un job séparé (`.github/workflows/ci.yml`).
+  // Démarre l'application ET le worker sur un port dédié. `E2E_SERVEUR=start`
+  // teste l'application construite (`npm run build` au préalable). Jamais de
+  // réutilisation d'un serveur existant : il pourrait viser la base de dev.
+  // Prérequis : services Docker + base `*_test` migrée et seedée.
   webServer: {
-    command: `npm run dev -- --port ${PORT}`,
+    command: `node scripts/lancer.mjs ${process.env.E2E_SERVEUR === "start" ? "start" : "dev"} --port ${PORT}`,
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
     stdout: "pipe",
     stderr: "pipe",
-    env: envTest,
+    env: envE2E,
   },
 });

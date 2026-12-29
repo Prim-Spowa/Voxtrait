@@ -16,7 +16,7 @@ import { findVisibleExtraitById } from "@/lib/extraits";
  *
  * Source de données : Prisma/Postgres, comme `GET /api/extraits` et
  * `GET /api/extraits/:id/script` (ST 9.1 « Bascule intégrale sur
- * PostgreSQL » — pas de bascule `DATA_SOURCE=mock` sur cet endpoint).
+ * PostgreSQL »).
  */
 export async function GET(
   _request: NextRequest,

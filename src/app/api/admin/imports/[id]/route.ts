@@ -1,7 +1,6 @@
 import { avecRole, json, lireJson } from "@/lib/adminHttp";
 import { publierImport, refuserImport } from "@/lib/catalogueAdmin";
-import { getCatalogueStore } from "@/lib/stores/catalogueStore";
-import { prismaDecisionModerationStore } from "@/lib/stores/moderationStores";
+import { getCatalogueDeps } from "@/lib/stores/catalogueDeps";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +15,7 @@ export async function POST(request: Request, { params: paramsPromise }: { params
   const params = await paramsPromise;
   return avecRole("MODERATEUR", async (moderateur) => {
     const body = await lireJson(request);
-    const deps = { extraits: getCatalogueStore(), journal: prismaDecisionModerationStore() };
+    const deps = getCatalogueDeps();
     const base = { extraitId: params.id, moderateurId: moderateur.utilisateurId };
 
     switch (body?.decision) {

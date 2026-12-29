@@ -4,9 +4,7 @@
  *
  * Redis sert ici à deux choses :
  *  1. la file de jobs BullMQ (`jobQueues.ts`) ;
- *  2. le store des jobs d'import/doublage (`redisJobStore.ts`), qui remplace
- *     `createInMemoryImportJobStore`/`createInMemoryDoublageJobStore` en
- *     production — nécessaire dès qu'un worker tourne dans un **process
+ *  2. le store des jobs d'import/doublage (`redisJobStore.ts`) — nécessaire dès qu'un worker tourne dans un **process
  *     séparé** de l'API (`scripts/worker.ts`) : un store en mémoire du
  *     process API ne serait pas visible du worker, et réciproquement (déjà
  *     signalé comme limite multi-instances dans les commentaires de tête de

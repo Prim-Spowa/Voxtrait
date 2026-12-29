@@ -33,33 +33,6 @@ export interface SessionStore {
   revoke(jti: string): Promise<void>;
 }
 
-/**
- * Implémentation en mémoire, réservée aux tests unitaires (injectée via
- * `setSessionStoreForTests`) — une `Map` `jti → expiration`, même principe que
- * `createFixedWindowRateLimiter` (`lib/rateLimit.ts`).
- */
-export function createInMemorySessionStore(now: () => number = () => Date.now()): SessionStore {
-  const sessions = new Map<string, number>();
-
-  return {
-    async register(jti, _userId, ttlSeconds) {
-      sessions.set(jti, now() + ttlSeconds * 1000);
-    },
-    async isActive(jti) {
-      const expiresAt = sessions.get(jti);
-      if (expiresAt === undefined) return false;
-      if (expiresAt <= now()) {
-        sessions.delete(jti);
-        return false;
-      }
-      return true;
-    },
-    async revoke(jti) {
-      sessions.delete(jti);
-    },
-  };
-}
-
 const SESSION_KEY_PREFIX = "session:";
 
 /**
@@ -101,8 +74,8 @@ export function getSessionStore(): SessionStore {
 }
 
 /**
- * Outillage de test : remplace le singleton (typiquement par
- * `createInMemorySessionStore()`), ou le réinitialise avec `undefined`.
+ * Outillage de test : remplace le singleton (typiquement par la doublure de
+ * `__tests__/fakes/sessionStore.fake.ts`), ou le réinitialise avec `undefined`.
  */
 export function setSessionStoreForTests(store: SessionStore | undefined): void {
   globalForSessionStore.sessionStore = store;

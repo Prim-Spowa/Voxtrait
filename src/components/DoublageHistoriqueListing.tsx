@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -21,9 +21,10 @@ import {
  * Consomme `GET /api/doublages?utilisateur=me` (paginé). Pour chaque doublage :
  *  - **Rejouer** : lecteur vidéo inline réutilisant `VideoPlayer` (ST 1.2) ;
  *  - **Télécharger** : lien `download` direct vers le fichier généré (ST 3.1) —
- *    aucune re-génération, on pointe l'URL déjà stockée dans la sauvegarde ;
+ *    aucune re-génération, `fichierUrl?telecharger=1` ;
  *  - **Partager** : boutons de partage réutilisant `DoublageShareButtons`
- *    (ST 3.2), avec l'URL du fichier comme lien partagé ;
+ *    (ST 3.2), avec le lien public créé par
+ *    `POST /api/doublages/sauvegardes/:id/partage` ;
  *  - **Doubler à nouveau** (ST 11.2) : lien vers `/extraits/:id` pour repartir
  *    de l'extrait vierge — masqué si l'extrait d'origine a disparu.
  *
@@ -80,18 +81,60 @@ function formatDate(iso: string): string {
 
 type OpenAction = "rejouer" | "partager" | null;
 
-function HistoriqueCard({ item }: { item: DoublageHistoriqueItem }) {
+function HistoriqueCard({
+  item,
+  fetchImpl,
+}: {
+  item: DoublageHistoriqueItem;
+  fetchImpl: typeof fetch | undefined;
+}) {
   const [open, setOpen] = useState<OpenAction>(null);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  // Verrou synchrone : deux clics dans le même rendu ne partent qu'une fois.
+  const sharingRef = useRef(false);
   const titre = item.extraitTitre ?? "Extrait retiré";
   // ST 11.2 : l'action « Doubler à nouveau » (retour à `/extraits/:id` pour
   // repartir de l'extrait vierge) n'a de sens que si l'extrait d'origine est
   // encore accessible. L'API renvoie `extraitTitre` `null` aussi bien pour un
   // extrait supprimé que retiré par modération — dans les deux cas, pas de lien.
   const peutRedoubler = item.extraitTitre !== null && Boolean(item.extraitId);
-  const shareUrl =
-    typeof window !== "undefined"
-      ? new URL(item.fichierUrl, window.location.origin).toString()
-      : item.fichierUrl;
+
+  // Le lien diffusé est celui de la page publique, créé à la demande ; jamais
+  // `fichierUrl`, réservé au propriétaire.
+  async function partager() {
+    if (open === "partager") {
+      setOpen(null);
+      return;
+    }
+    if (shareUrl) {
+      setOpen("partager");
+      return;
+    }
+    if (!fetchImpl || sharingRef.current) return;
+    sharingRef.current = true;
+    setIsSharing(true);
+    setShareError(null);
+    try {
+      const res = await fetchImpl(
+        `/api/doublages/sauvegardes/${encodeURIComponent(item.id)}/partage`,
+        { method: "POST" }
+      );
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.partage?.shareUrl) {
+        setShareError(body?.error ?? `Le partage a échoué (${res.status}).`);
+        return;
+      }
+      setShareUrl(body.partage.shareUrl);
+      setOpen("partager");
+    } catch {
+      setShareError("Le partage a échoué. Vérifiez votre connexion puis réessayez.");
+    } finally {
+      sharingRef.current = false;
+      setIsSharing(false);
+    }
+  }
 
   return (
     <Card as="li" variant="raised" style={CARD_BODY_STYLE}>
@@ -123,7 +166,7 @@ function HistoriqueCard({ item }: { item: DoublageHistoriqueItem }) {
         {/* Téléchargement direct du fichier déjà généré (ST 3.1) — pas de
             re-génération. `<a download>` plutôt qu'un Button : c'est une
             navigation vers une ressource. */}
-        <a href={item.fichierUrl} download style={LINK_BUTTON_STYLE}>
+        <a href={`${item.fichierUrl}?telecharger=1`} download style={LINK_BUTTON_STYLE}>
           <Icon name="download" size={16} />
           Télécharger
         </a>
@@ -144,11 +187,18 @@ function HistoriqueCard({ item }: { item: DoublageHistoriqueItem }) {
           icon="share-2"
           variant={open === "partager" ? "primary" : "secondary"}
           aria-pressed={open === "partager"}
-          onClick={() => setOpen((v) => (v === "partager" ? null : "partager"))}
+          disabled={isSharing}
+          onClick={() => void partager()}
         >
-          Partager
+          {isSharing ? "Création du lien…" : "Partager"}
         </Button>
       </div>
+
+      {shareError && (
+        <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+          {shareError}
+        </p>
+      )}
 
       {open === "rejouer" && (
         <VideoPlayer
@@ -159,8 +209,13 @@ function HistoriqueCard({ item }: { item: DoublageHistoriqueItem }) {
         />
       )}
 
-      {open === "partager" && (
-        <DoublageShareButtons shareUrl={shareUrl} extraitTitre={item.extraitTitre} />
+      {open === "partager" && shareUrl && (
+        <>
+          <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+            Lien public : toute personne qui le reçoit peut voir ce doublage, sans compte.
+          </p>
+          <DoublageShareButtons shareUrl={shareUrl} extraitTitre={item.extraitTitre} />
+        </>
       )}
     </Card>
   );
@@ -307,7 +362,7 @@ export default function DoublageHistoriqueListing({
           }}
         >
           {data.items.map((item) => (
-            <HistoriqueCard key={item.id} item={item} />
+            <HistoriqueCard key={item.id} item={item} fetchImpl={doFetch} />
           ))}
         </ul>
       )}

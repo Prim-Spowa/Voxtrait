@@ -16,8 +16,8 @@
  *  - le **contrat** (`SignedUploadUrlIssuer`, `UploadedVideoProbe`,
  *    `VideoCompressor`, `ObjectStorageCleaner`, `ExtraitLibraryWriter`,
  *    `ImportJobStore`) et la **machine à états** du job, entièrement testables ;
- *  - une implémentation **en mémoire** (`createInMemoryImportJobStore`) pour
- *    les tests unitaires ; l'application utilise le store Redis
+ *  - une doublure en mémoire (`__tests__/fakes/import.fake.ts`) pour les
+ *    tests unitaires ; l'application utilise le store Redis
  *    (`src/lib/stores/importJobStore.ts`).
  * Le branchement des vraies briques (client S3, spawn `ffprobe`/`ffmpeg`,
  * worker BullMQ, `prisma.extrait.create`) se fait en fournissant d'autres
@@ -145,7 +145,7 @@ export interface ObjectStorageCleaner {
   delete(objectRef: string): Promise<void>;
 }
 
-/** Écriture de l'entrée bibliothèque — adaptateur vers `prisma.extrait.create` (ou le mock). */
+/** Écriture de l'entrée bibliothèque — adaptateur vers `prisma.extrait.create`. */
 export interface ExtraitLibraryWriter {
   create(input: {
     titre: string;
@@ -223,57 +223,6 @@ function generateId(prefix: string): string {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/**
- * Implémentation en mémoire du `ImportJobStore` — perdue au redémarrage du
- * process. Même réserve « multi-instances » que `createInMemoryDoublageJobStore`
- * (ST 3.1) : en déploiement serverless, chaque instance aurait sa propre `Map`
- * et le polling pourrait tomber sur une instance qui ne connaît pas le job.
- * C'est le rôle de Redis dans la story technique — signalé en notes de dev.
- */
-export function createInMemoryImportJobStore(
-  now: () => Date = () => new Date()
-): ImportJobStore {
-  const jobs = new Map<string, ImportJob>();
-
-  return {
-    async create(input) {
-      const ts = now().toISOString();
-      const job: ImportJob = {
-        id: generateId("import"),
-        status: "en_attente",
-        progress: 0,
-        createdAt: ts,
-        updatedAt: ts,
-        input,
-      };
-      jobs.set(job.id, job);
-      return { ...job };
-    },
-    async get(id) {
-      const job = jobs.get(id);
-      return job ? { ...job } : null;
-    },
-    async update(id, patch) {
-      const job = jobs.get(id);
-      if (!job) throw new ImportJobNotFoundError(id);
-      const updated: ImportJob = {
-        ...job,
-        ...patch,
-        id: job.id,
-        updatedAt: now().toISOString(),
-      };
-      jobs.set(id, updated);
-      return { ...updated };
-    },
-    async list() {
-      return Array.from(jobs.values(), (job) => ({ ...job }));
-    },
-    async delete(id) {
-      jobs.delete(id);
-    },
-  };
 }
 
 /* -------------------------------------------------------------------------- */
