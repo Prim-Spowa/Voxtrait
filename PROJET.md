@@ -1,8 +1,11 @@
 # PROJET — Voxtrait
 
-**Lot en cours :** finition — retrait des derniers mocks, puis [plan de finition](docs/plan-finition.md)
-**État (2026-12-28) :** ❌ recette refusée. Retrait des mocks fait (997 tests, 10 parcours E2E verts en local), mais non commité et non publié ; anomalies majeures ouvertes, dont la suspension du mauvais compte
-**Branche :** `doublages-durables` (depuis `main` @ `6b77016`), avec aussi le chantier « doublages durables » non commité
+**Lot en cours :** finition — [plan de finition](docs/plan-finition.md)
+**État (2026-12-29) :** ⚠️ contre-recette **validée sous réserve** (vrai micro non essayé, CI en ligne à vérifier). Corrections codées mais non commitées ; anomalie majeure N1 ouverte (demande de retrait saisie avec une URL)
+**Branche :** `doublages-durables` (depuis `main` @ `6b77016`, dernier commit `a5e3965`), avec les corrections de finition non commitées
+
+**Tests (dernière exécution, en local, 2026-12-29) :** 1190 sur 1190 (128 fichiers), 22 parcours E2E sur 22 en développement et sur l'application construite, `tsc` 0 erreur, lint 0 erreur et 2 avertissements, build réussi.
+**CI en ligne : à vérifier.** Elle n'a pas tourné sur ce travail.
 
 ## Historique des lots
 
@@ -12,7 +15,7 @@
 | Epic 12 | Finition : outil de script réservé aux modérateurs, tests verts, âge minimum 15 ans, CI MinIO (Chainguard) — docs `docs/01` → `06` | ✅ Livré (PR #38) |
 | Retrait des mocks | Postgres, Redis, FFmpeg et le worker sont toujours requis ; export refusé (422) pour les extraits EMBED | ✅ Livré (PR #39) |
 | Epic 13 | Mon espace, compte admin, validation des imports, ajout / retrait / suppression d'extraits — docs `docs/epic-13/` | ✅ Livré (PR #40, CI verte) |
-| Finition | Retrait des derniers mocks, démonstration facultative (`npm run db:seed`) | ⏳ Non commité, recette refusée |
+| Finition | Retrait des derniers mocks, démonstration facultative (`npm run db:seed`), corrections de recette, sécurité (en-têtes, lint) | ⏳ Non commité, contre-recette validée sous réserve |
 
 ## Epic 13 — décisions validées (2026-11-30)
 
@@ -40,4 +43,8 @@
 
 ## Prochaines actions
 
-Voir [docs/plan-finition.md](docs/plan-finition.md) : décider du commit et de la publication, corriger les anomalies (lot 1), puis faire l'essai avec un vrai micro.
+1. Corriger N1 (recommandé avant publication).
+2. Commiter, pousser, ouvrir la PR vers `main` et vérifier la CI (décision D1 retenue).
+3. Faire l'essai avec un vrai micro : [fiche I6](docs/plan-finition.md#5-fiche-dessai-i6--vrai-micro).
+4. Avant mise en ligne : régler GitHub (`main`, Dependabot, issues), la limite de connexion, `TRUST_PROXY`, et trancher la copie privée d'un doublage retiré.
+5. Décisions attendues : D2, D3, D4, D5, D7 ([détail](docs/plan-finition.md#4-décisions)).
