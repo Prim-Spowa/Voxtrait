@@ -1,27 +1,27 @@
 # Plan de finition — Voxtrait
 
-État au 29/12/2026, d'après la contre-recette du même jour. Verdict : **validé sous réserve** (vrai micro et CI en ligne non vérifiés). **Voxtrait n'est pas fini** : rien n'est commité et une anomalie majeure est ouverte (N1).
+État au 29/12/2026, d'après l'essai final du même jour. Verdict : **validé sous réserve** (vrai micro et vrai téléphone non essayés). Le travail est commité et proposé dans la [pull request 67](https://github.com/Prim-Spowa/Voxtrait/pull/67), non fusionnée. **Voxtrait n'est pas fini** : l'essai au vrai micro reste à faire.
 
-Code évalué : branche `doublages-durables`, commit `a5e3965` plus des changements non commités.
+Code évalué : branche `doublages-durables`, commit `0466fbb`. La CI était verte sur `e7b6b09`, le commit précédant les dernières corrections ; le résultat du dernier commit se lit sur la pull request.
 
 Sommaire : [1. État](#1-où-en-est-le-produit) · [2. Définition de « fini »](#2-définition-de--fini-) · [3. Lots](#3-lots) · [4. Décisions](#4-décisions) · [5. Fiche d'essai I6](#5-fiche-dessai-i6--vrai-micro) · [6. Hors périmètre et suite](#6-hors-périmètre-et-prochaine-action)
 
 ## 1. Où en est le produit
 
-### Vérifié en local (29/12/2026)
+### Vérifié (29/12/2026)
 | Contrôle | Résultat |
 |---|---|
 | Compilation TypeScript | 0 erreur |
 | `npm run lint` | 0 erreur, 2 avertissements |
-| Tests automatiques | 1190 sur 1190 (128 fichiers) |
+| Tests automatiques | 1230 sur 1230 (133 fichiers) |
 | `npm run build` | réussi |
-| Parcours de bout en bout (22) | 22 sur 22 en développement et sur l'application construite |
+| Parcours de bout en bout (24) | 24 sur 24 |
 | Base neuve | bibliothèque vide, application fonctionnelle |
-| Importer, publier, doubler, exporter, partager | réussi avec un micro factice (10 s exportées en 4 s, image et son) |
+| Importer, publier, doubler, exporter, partager | réussi avec un micro factice (image et son) |
+| Intégration continue sur GitHub | verte sur `e7b6b09` |
 
 ### Non vérifié
 - Vrai micro et vraie voix (qualité, calage sur l'image).
-- Intégration continue sur GitHub avec le travail actuel.
 - Vrai téléphone, lecteur d'écran, Firefox et WebKit après les corrections.
 - Lecture réelle YouTube et Vimeo.
 - Contenu de la base personnelle `fandub`.
@@ -30,15 +30,16 @@ Sommaire : [1. État](#1-où-en-est-le-produit) · [2. Définition de « fini »
 ### Anomalies ouvertes
 | N° | Gravité | Anomalie | Quand la traiter |
 |---|---|---|---|
-| N1 | Majeure | Une demande de retrait saisie avec une URL (et non l'identifiant) ne peut pas être exécutée : « Contenu … introuvable », le contenu reste public. Contournement : retirer l'extrait depuis le catalogue ; la demande reste en attente | Avant publication (recommandé) |
-| N2 | Mineure | Sur téléphone (360 px), `/admin/extraits` fait 717 px de large ; `/admin/demandes-retrait` 553 px quand la demande contient une URL | — |
-| N3 | Mineure | Focus clavier perdu après l'inscription et après « Réessayer » avec la base toujours coupée | — |
-| Connexion | À régler avant mise en ligne | La limite de tentatives se contourne : 27 mauvais mots de passe alternés avec 3 connexions réussies, aucun blocage | Avant mise en ligne |
+| A1 (essai final) | Mineure | À 360 px, dans `/admin/demandes-retrait`, le badge « En attente » est coupé au milieu du mot. Les actions restent utilisables | — |
 | Copie privée | À trancher | L'auteur télécharge encore sa copie d'un doublage dont l'extrait est retiré | Avant mise en ligne |
 | T-A1 | Ouverte | GitHub : `main` non protégée, alertes désactivées, issues 45, 47, 55, 61 et 66 ouvertes | Avant mise en ligne (P5) |
 | T-A2 | Mineure | La vidéo de démonstration est bloquée en application construite (choix voulu, à confirmer) | — |
 
-Signalés à la relecture technique, lus dans le code et non reproduits : réponse 500 au lieu de 503 sur deux routes de copie privée et des routes d'administration ; « Réessayer » sans reprise du focus sur la bibliothèque et la page d'extrait ; après un suivi d'export interrompu, une nouvelle prise ne s'exporte qu'après « Réessayer le suivi » ou un rechargement.
+**Corrigé et constaté à l'essai final :** retrait demandé avec une adresse au lieu d'un identifiant (N1) ; limite de tentatives de connexion ; débordements sur téléphone (N2, hors badge ci-dessus) ; focus clavier après l'inscription et « Réessayer » (N3) ; 503 sur les deux routes de copie privée ; export d'une nouvelle prise après un suivi interrompu.
+
+Signalés à la relecture, non bloquants : après une erreur de champ renvoyée par le serveur à l'inscription, le focus ne va pas sur le champ fautif ; l'adresse saisie dans une demande de retrait n'est pas conservée. Des routes d'administration répondraient 500 au lieu de 503 (lu dans le code, non reproduit).
+
+**À la mise en ligne :** activer `TRUST_PROXY` derrière un proxy de confiance, sinon les limites de requêtes sont communes à tous les visiteurs.
 
 ### Retrait des mocks
 **Fait :** les fausses données et les faux stockages ne sont plus dans le code de l'application.
@@ -71,17 +72,17 @@ Attention : `npx prisma migrate dev` ou `reset`, tapés à la main sans `--skip-
 4. Sur l'environnement en ligne, le parcours complet et une restauration de sauvegarde ont été réussis.
 
 ### Où en est « utilisable en local »
-| Critère | Contre-recette du 29/12/2026 |
+| Critère | Essai final du 29/12/2026 |
 |---|---|
-| 1. Commité, CI verte | Non vérifié : rien n'est commité |
+| 1. Commité, CI verte | Commité ; CI verte sur `e7b6b09`, à lire sur la pull request 67 pour le dernier commit |
 | 2. Base neuve | Conforme |
 | 3. Parcours complet | Conforme |
 | 4. Vrai micro, 3 sur 3 | Non vérifié (micro factice) |
-| 5. Aucune bloquante ou majeure (I1–I6) | Conforme **si** ce critère se limite à I1–I6, comme l'indique sa parenthèse. S'il vise toute anomalie majeure, N1 le fait échouer : à confirmer |
+| 5. Aucune bloquante ou majeure (I1–I6) | Conforme : aucune anomalie bloquante ni majeure ouverte |
 
 ## 3. Lots
 
-**Lecture de l'état**, établi sur la seule contre-recette : **Fait** = critère essayé et conforme ; **Partiel** = essayé en partie, couvert par les seuls tests automatiques, ou codé sans essai ; **À faire** = non réalisé.
+**Lecture de l'état**, établi sur les essais : **Fait** = critère essayé et conforme ; **Partiel** = essayé en partie, couvert par les seuls tests automatiques, ou codé sans essai ; **À faire** = non réalisé.
 
 Effort relatif : S petit, M moyen, L grand. Sources : **S** Samir (technique), **H** Hugo (écarts), **T** Théo (recette), **A** Antoine (contre-vérification), **E** Éloïse, **K** Karim. A2 à A12 sont les numéros d'anomalie de la recette.
 
@@ -89,10 +90,10 @@ Effort relatif : S petit, M moyen, L grand. Sources : **S** Samir (technique), *
 
 | N° | État | Résultat attendu | Critère d'acceptation | Dépend de | Effort | Métier | Source |
 |---|---|---|---|---|---|---|---|
-| I1 | **À faire** : rien n'est commité, CI non lancée (D1 : a retenue) | Travail commité et publié, sans `reports/` ni `flakeradar-report.json` | Plus rien d'autre en attente ; CI verte | D1 | S | Outillage | S, K |
+| I1 | **Fait** : commité et publié (pull request 67) ; CI verte sur `e7b6b09` | Travail commité et publié, sans `reports/` ni `flakeradar-report.json` | Plus rien d'autre en attente ; CI verte | D1 | S | Outillage | S, K |
 | I2 | **Fait** : auteur suspendu et signaleur actif, signalement d'un membre comme anonyme | « Suspendre le compte » vise l'auteur du contenu (A2) | A partage, B signale, l'admin suspend : A est suspendu, B reste actif. Vaut aussi pour un signalement anonyme | — | M | Back, front | T, A |
 | I3 | **Fait** : Redis coupé, message en moins d'une seconde sur l'export et la connexion, puis reprise | Message clair quand le traitement ou Redis est coupé (A3) | Service coupé : export et connexion affichent une erreur et permettent de réessayer, sans attente sans fin | — | M | Back, front | T |
-| I4 | **Fait** : pages en français base coupée (focus : N3) | Page d'erreur en français quand la base est coupée (A4) | `/mon-espace` et `/doublage/:id` affichent un message compréhensible | — | S | Front | T |
+| I4 | **Fait** : pages en français base coupée, focus conservé | Page d'erreur en français quand la base est coupée (A4) | `/mon-espace` et `/doublage/:id` affichent un message compréhensible | — | S | Front | T |
 | I5 | **Fait** : liens du pied de page en 200, aucune promesse d'e-mail | Plus de lien mort ni de promesse fausse (A6, A7) | Chaque lien du pied de page répond 200 (les pages pas encore écrites sont masquées) ; « Retrait » mène à `/demande-retrait` ; la page n'annonce plus d'e-mail tant que P6 n'est pas fait | — | S | Front | T, H |
 | I6 | **À faire** : [fiche d'essai](#5-fiche-dessai-i6--vrai-micro) | Essai réel avec une voix, puis contre-recette | Importer, lire, enregistrer 10 s, exporter, écouter, 3 fois ; noter navigateur, micro et décalage. La recette est acceptée | I2 à I5 | S | Une personne, qualité | T, A |
 
@@ -103,7 +104,7 @@ Effort relatif : S petit, M moyen, L grand. Sources : **S** Samir (technique), *
 | P1 | **Partiel** : retrait vérifié (404 pour un visiteur) ; média en attente et suppression du cache non essayés ; copie privée de l'auteur à trancher | Un contenu retiré n'est plus accessible | Après retrait d'un extrait : sa vidéo, ses doublages partagés et leurs fichiers répondent 404 à un visiteur, de même qu'un média en attente. Le cache d'un an est supprimé | — | M | Back | H |
 | P2 | **Fait** : signalement anonyme envoyé depuis un extrait | Un extrait peut être signalé | Signalement envoyé depuis `/extraits/:id`, visible en modération | — | S | Front, back | H |
 | P3 | **Fait** : compte suspendu refusé à la requête suivante et à la reconnexion | La suspension agit tout de suite | La requête suivante d'un compte suspendu déjà connecté est refusée | I2 | S | Back | H |
-| P4 | **Partiel** : blocage à la 11ᵉ tentative de connexion, mais contournable ; taille de fichier, `x-forwarded-for` et génération anonyme non essayés. `TRUST_PROXY` à régler selon D3 | Protection contre les abus | Fichier trop gros refusé avant d'être écrit en entier ; un faux `x-forwarded-for` ne contourne pas la limite ; la génération anonyme répond 429 au-delà d'un seuil | D3 (proxy) | M | Back | S, H |
+| P4 | **Partiel** : limite de connexion corrigée et essayée ; taille de fichier, `x-forwarded-for` falsifié et génération anonyme non essayés. `TRUST_PROXY` à régler selon D3 | Protection contre les abus | Fichier trop gros refusé avant d'être écrit en entier ; un faux `x-forwarded-for` ne contourne pas la limite ; la génération anonyme répond 429 au-delà d'un seuil | D3 (proxy) | M | Back | S, H |
 | P5 | **Partiel** : GitHub non réglé (T-A1) ; en-têtes, alertes de dépendances et version de Node non contre-recettés | Sécurité du site et du dépôt | En-têtes CSP et HSTS présents ; aucune alerte haute en production ; `main` protégée ; Dependabot actif ; issues 45, 47, 55, 61 et 66 closes ou acceptées par écrit ; version de Node maintenue en CI (Node 20 ne l'est plus) | — | M | Outillage, back | S |
 | P6 | **À faire**, bloqué. Décision attendue : D3 (hébergeur et e-mail) | Envoi d'e-mails | Mot de passe oublié par lien à usage unique et expirant ; adresse vérifiée ; accusé et réponse aux demandes de retrait ; équipe prévenue | D3 | M | Back, front | S, H, T |
 | P7 | **À faire**, bloqué. Décision attendue : D3 (puis D4) | Médias conservés de façon durable | Un média survit au redéploiement et est lu par l'application et le traitement | D3, D4 | S (disque) / L (S3) | Back | S |
@@ -123,8 +124,8 @@ Effort relatif : S petit, M moyen, L grand. Sources : **S** Samir (technique), *
 | M2 | **Partiel** : codé, non contre-recetté | Modération éclairée | La file montre un aperçu du contenu signalé | — | M | Front, back | T |
 | M3 | **À faire**, bloqué. Décision attendue : D5, D7, via P12 | Retrait à tort réparable | Rétablissement motivé et inscrit au journal ; contestation possible | P12 | M | Back, front | H |
 | M4 | **Partiel** : codé, non contre-recetté | Polices hébergées par le site | Aucune requête tierce pour les polices | — | S | Front | H |
-| M5 | **Partiel** : écrans 360 et 390 px et clavier essayés ; restent N2, N3 et un vrai téléphone | Écrans vérifiés sur mobile et au clavier | Parcours complet réussi sur un téléphone et au clavier seul ; écarts notés | I6 | M | Qualité | H, T |
-| M6 | **Partiel** : lint sans erreur en local ; CI non lancée | Contrôle du style de code | ESLint configuré et vert en CI | — | M | Outillage | S |
+| M5 | **Partiel** : écrans 360 px et clavier essayés ; restent le badge A1 et un vrai téléphone | Écrans vérifiés sur mobile et au clavier | Parcours complet réussi sur un téléphone et au clavier seul ; écarts notés | I6 | M | Qualité | H, T |
+| M6 | **Fait** : lint sans erreur en local et en CI (`e7b6b09`) | Contrôle du style de code | ESLint configuré et vert en CI | — | M | Outillage | S |
 
 ### Lot 3 — Confort
 
@@ -146,7 +147,7 @@ Note connue sans action : le build affiche un avertissement `bullmq` (module fac
 ### Retenues
 | N° | Question | Décision | Suite |
 |---|---|---|---|
-| D1 | Commiter et publier ? | **a** : commit, push et PR vers `main`, en un seul lot | À exécuter (I1) |
+| D1 | Commiter et publier ? | **a** : commit, push et PR vers `main`, en un seul lot | Fait : pull request 67, fusion à décider |
 | D6 | Export des extraits YouTube/Vimeo | **a** : assumer l'absence et l'annoncer | Codé (M1) |
 | D8 | Démarrage de la vidéo à l'enregistrement | **a** : démarrer la vidéo avec l'enregistrement et garder la coupe | Codé, à confirmer au vrai micro (I6) |
 
@@ -158,6 +159,8 @@ Note connue sans action : le build affiche un avertissement `bullmq` (module fac
 | D4 | Stockage S3/MinIO, que vous aviez reporté | a) rester sur disque persistant et sauvegardé ; b) brancher S3 avant ouverture | **a** si D3 = a. Les adaptateurs S3 existent mais ne sont pas appelés |
 | D5 | Nom du produit : « Doublure » à l'écran, « Voxtrait » pour le projet | a) Doublure ; b) Voxtrait | Choisir avant les textes légaux. Pas de préférence technique |
 | D7 | Questions juridiques : 15-17 ans, données collectées (nom, prénom, âge), délai de retrait de 72 h, durées de conservation | a) consulter un juriste ; b) rester en local | **a** avant toute ouverture ; garder 72 h en attendant |
+| Copie privée | Un auteur garde-t-il sa copie d'un doublage retiré ? | a) oui ; b) non | À trancher avant mise en ligne |
+| Démonstration | La vidéo de démonstration reste-t-elle bloquée en application construite ? | a) oui ; b) autoriser son origine | À confirmer |
 
 Gardés tels quels sauf avis contraire : session de 30 jours avec « rester connecté » (sinon 8 h), badge « Contenu retiré » sur un favori, message « au moins 15 ans ».
 
@@ -214,4 +217,4 @@ npm run dev:tout
 
 **Hors périmètre de ce plan :** nouvelles fonctionnalités absentes du cahier des charges, téléchargement des flux YouTube/Vimeo, réécriture de l'historique dans `docs/`, dates et durées.
 
-**Prochaines actions conseillées :** corriger N1 ; commiter, publier et attendre une CI verte (I1, D1 retenue) ; faire l'essai I6. Ensuite, régler GitHub (T-A1) et la limite de connexion. D3 et D7 conditionnent la mise en ligne et peuvent avancer en parallèle.
+**Prochaines actions conseillées :** relire et fusionner la pull request 67 si la CI du dernier commit est verte ; faire l'essai I6 et un essai sur un vrai téléphone ; régler GitHub (T-A1). D3 et D7 conditionnent la mise en ligne et peuvent avancer en parallèle.

@@ -49,13 +49,13 @@ Le script reste **visible par tous** dans le prompteur de la page de doublage.
 
 ## Comportements changés depuis ce lot (mise à jour du 29/12/2026)
 
-_Code documenté : branche `doublages-durables`, commit `a5e3965` plus des changements non commités. La colonne « Contre-recette » dit ce qui a été essayé le 29/12/2026 ; le reste est lu dans le code._
+_Code documenté : branche `doublages-durables`, commit `a5e3965` plus les corrections commitées ensuite (pull request 67). La colonne « Contre-recette » dit ce qui a été essayé le 29/12/2026 ; le reste est lu dans le code._
 
 | Sujet | Règle actuelle | Contre-recette | Source |
 |---|---|---|---|
 | Suspension | *Suspendre le compte* vise l'**auteur du contenu signalé**, jamais la personne qui signale (membre ou anonyme). Le bouton est désactivé si l'auteur est inconnu. Le compte suspendu est refusé dès la requête suivante | Essayé, conforme | `src/lib/moderation.ts` (`suspendreCompte`), `src/lib/session.ts` |
 | Contenus d'un compte suspendu | Ils **restent publics**. Pour les masquer, utiliser *Retirer le contenu* | Constaté à l'essai | idem |
-| Contenu retiré | Pour un visiteur : fiche, vidéo, partage et fichiers répondent 404. Les modérateurs gardent l'accès au média | Essayé, conforme (modération, ayant droit avec identifiant, catalogue) | `src/lib/visibiliteMedia.ts` |
+| Contenu retiré | Pour un visiteur : vidéo, partage, fichiers et API de la fiche répondent 404 ; la page affiche « Extrait introuvable ». Les modérateurs gardent l'accès au média | Essayé, conforme (modération, ayant droit avec identifiant, catalogue) | `src/lib/visibiliteMedia.ts` |
 | Copie privée d'un doublage retiré | L'auteur peut **encore la télécharger** | Constaté, à trancher | `src/app/api/doublages/sauvegardes/[id]/fichier/route.ts` |
 | Média en attente ou rejeté | Lisible par l'importeur et les modérateurs seulement | Non essayé | `src/lib/visibiliteMedia.ts` |
 | Limite YouTube / Vimeo | Avant d'enregistrer, la page annonce : la voix s'enregistre et s'écoute seule, mais ni l'export du doublage ni la réécoute synchronisée avec la vidéo ne sont possibles | Parcours automatique seulement ; lecture réelle YouTube / Vimeo non essayée | `src/components/VoiceRecorder.tsx` |
