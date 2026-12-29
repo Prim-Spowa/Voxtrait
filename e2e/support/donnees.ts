@@ -20,7 +20,7 @@ export interface Compte {
 }
 
 export async function creerCompte(
-  role: "UTILISATEUR" | "MODERATEUR" = "UTILISATEUR",
+  role: "UTILISATEUR" | "MODERATEUR" | "ADMIN" = "UTILISATEUR",
   prenom = role === "MODERATEUR" ? "Modérateur" : "Membre"
 ): Promise<Compte> {
   const compte = await db.utilisateur.create({
@@ -36,7 +36,7 @@ export async function creerCompte(
     select: { id: true, email: true },
   });
   // La promotion passe par la vraie commande, contre la base de test.
-  if (role === "MODERATEUR") {
+  if (role !== "UTILISATEUR") {
     execFileSync(
       process.execPath,
       ["--import", "tsx", "scripts/adminRole.ts", compte.email, role],

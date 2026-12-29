@@ -34,7 +34,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!session) return json({ error: "Vous devez être connecté·e pour partager un doublage." }, 401);
 
   const { id } = await params;
-  const sauvegarde = await getDoublageSauvegardeStore().get(id);
+  let sauvegarde;
+  try {
+    sauvegarde = await getDoublageSauvegardeStore().get(id);
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!sauvegarde || sauvegarde.utilisateurId !== session.sub) {
     return json({ error: "Doublage introuvable." }, 404);
   }

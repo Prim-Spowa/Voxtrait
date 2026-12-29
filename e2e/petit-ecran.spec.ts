@@ -109,3 +109,26 @@ test("page d'extrait : script sous la scène, commandes lisibles et assez grande
     expect(Math.min(width, height), nom).toBeGreaterThanOrEqual(minimum);
   }
 });
+
+test("administration : ni le catalogue ni une longue adresse ne débordent", async ({ page }) => {
+  await creerExtraitPublie();
+  // Demande d'avant la normalisation : l'adresse est enregistrée telle quelle.
+  const { id } = await db.demandeRetrait.create({
+    data: {
+      contenuType: "EXTRAIT",
+      contenuId: `https://voxtrait.example/extraits/${"a".repeat(120)}?source=${"b".repeat(80)}`,
+      oeuvre: "c".repeat(100),
+      demandeurNom: "Ayant Droit",
+      demandeurEmail: `${"d".repeat(60)}@example.test`,
+      motif: "e".repeat(100),
+      declarationBonneFoi: true,
+    },
+  });
+  await seConnecter(page, await creerCompte("ADMIN"));
+  try {
+    expect(await debordements(page, ["/admin/extraits", "/admin/demandes-retrait"])).toEqual([]);
+  } finally {
+    // Le rapport des délais (retrait.spec) compte les demandes.
+    await db.demandeRetrait.delete({ where: { id } });
+  }
+});

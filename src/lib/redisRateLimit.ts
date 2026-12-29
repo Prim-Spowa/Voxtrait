@@ -83,6 +83,15 @@ export function createRedisFixedWindowRateLimiter(
       return { allowed: true, remaining: Math.max(0, limit - count), retryAfterMs: 0 };
     },
 
+    async annuler(key: string): Promise<void> {
+      // Atomique : jamais sous zéro, et l'expiration de la fenêtre est conservée.
+      await redis.eval(
+        "if tonumber(redis.call('get', KEYS[1]) or '0') > 0 then redis.call('decr', KEYS[1]) end",
+        1,
+        fullKey(key)
+      );
+    },
+
     async reset(key?: string): Promise<void> {
       if (key !== undefined) {
         await redis.del(fullKey(key));

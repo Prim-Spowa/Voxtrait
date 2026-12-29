@@ -215,3 +215,35 @@ describe("DoublageExport — service coupé (I3)", () => {
     expect(screen.getByText(/Votre doublage est prêt/i)).toBeInTheDocument();
   });
 });
+
+describe("DoublageExport — nouvelle prise après un suivi interrompu", () => {
+  it("s'exporte sans recharger la page, l'ancien suivi restant proposé jusque-là", async () => {
+    let envois = 0;
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return panne503();
+      envois += 1;
+      return reponse({ job: envois === 1 ? jobEnCours() : jobPret }, 202);
+    });
+    const rendu = rendre(fetchImpl);
+    await userEvent.click(screen.getByRole("button", { name: "Générer et télécharger le doublage" }));
+    await screen.findByRole("button", { name: /Réessayer le suivi/i });
+    // La même prise ne repart pas : le job existe déjà.
+    expect(screen.queryByRole("button", { name: /l'export|Générer/i })).not.toBeInTheDocument();
+
+    rendu.rerender(
+      <DoublageExport
+        extraitId="extrait-1"
+        extraitTitre="Titre"
+        recording={makeRecording()}
+        fetchImpl={fetchImpl as unknown as typeof fetch}
+        schedulePoll={immediat}
+        triggerDownload={vi.fn()}
+      />
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Générer et télécharger le doublage" }));
+
+    await screen.findByRole("button", { name: "Régénérer et télécharger" });
+    expect(envois).toBe(2);
+    expect(screen.queryByRole("button", { name: /Réessayer le suivi/i })).not.toBeInTheDocument();
+  });
+});

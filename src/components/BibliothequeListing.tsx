@@ -11,6 +11,7 @@ import { FavoriButton } from "@/components/FavoriButton";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ClipCard } from "@/components/ui/ClipCard";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { SideNav, type SideNavGroup } from "@/components/ui/SideNav";
@@ -151,6 +152,8 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
     return () => controller.abort();
   }, []);
 
+  const zoneChargement = useGarderFocus();
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -264,72 +267,80 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
       >
         {hero}
 
+        {/* Zone stable : « Réessayer » disparaît au clic sans perdre le focus. */}
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-4)",
-            flexWrap: "wrap",
-          }}
+          ref={zoneChargement}
+          style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}
         >
-          <h2 style={{ fontSize: "var(--text-display-md)" }}>Bibliothèque</h2>
-          {data ? (
-            // Tout ce qui se compte s'écrit en mono → composant Badge.
-            <Badge>
-              {data.pagination.total} {data.pagination.total > 1 ? "extraits" : "extrait"}
-            </Badge>
-          ) : null}
-
-          {activeFilters.length > 0 ? (
-            <ul
-              role="list"
-              aria-label="Filtres actifs"
-              style={{
-                listStyle: "none",
-                margin: 0,
-                padding: 0,
-                display: "flex",
-                gap: "var(--space-2)",
-                marginLeft: "auto",
-                flexWrap: "wrap",
-              }}
-            >
-              {activeFilters.map((f) => (
-                <li key={f.key} style={{ display: "flex" }}>
-                  <Tag selected onClick={f.clear} onRemove={f.clear}>
-                    {f.label}
-                  </Tag>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-
-        {error && (
-          <p
-            role="alert"
+          <div
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "var(--space-2)",
-              margin: 0,
-              padding: "var(--space-3) var(--space-4)",
-              background: "var(--surface-card)",
-              border: "2px solid var(--state-danger)",
-              borderRadius: "var(--radius-control)",
-              color: "var(--text-primary)",
-              fontSize: "var(--text-body)",
+              gap: "var(--space-4)",
+              flexWrap: "wrap",
             }}
           >
-            <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
-            La bibliothèque n&apos;a pas pu être chargée. ({error})
-          </p>
-        )}
-        {error && (
-          <Button icon="rotate-ccw" style={{ alignSelf: "flex-start" }} onClick={() => setEssai((n) => n + 1)}>
-            Réessayer
-          </Button>
-        )}
+            <h2 style={{ fontSize: "var(--text-display-md)" }}>Bibliothèque</h2>
+            {data ? (
+              // Tout ce qui se compte s'écrit en mono → composant Badge.
+              <Badge>
+                {data.pagination.total} {data.pagination.total > 1 ? "extraits" : "extrait"}
+              </Badge>
+            ) : null}
+
+            {activeFilters.length > 0 ? (
+              <ul
+                role="list"
+                aria-label="Filtres actifs"
+                style={{
+                  listStyle: "none",
+                  margin: 0,
+                  padding: 0,
+                  display: "flex",
+                  gap: "var(--space-2)",
+                  marginLeft: "auto",
+                  flexWrap: "wrap",
+                }}
+              >
+                {activeFilters.map((f) => (
+                  <li key={f.key} style={{ display: "flex" }}>
+                    <Tag selected onClick={f.clear} onRemove={f.clear}>
+                      {f.label}
+                    </Tag>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+
+          {error && (
+            <p
+              role="alert"
+              tabIndex={-1}
+              data-focus-suite
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-2)",
+                margin: 0,
+                padding: "var(--space-3) var(--space-4)",
+                background: "var(--surface-card)",
+                border: "2px solid var(--state-danger)",
+                borderRadius: "var(--radius-control)",
+                color: "var(--text-primary)",
+                fontSize: "var(--text-body)",
+              }}
+            >
+              <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
+              La bibliothèque n&apos;a pas pu être chargée. ({error})
+            </p>
+          )}
+          {error && (
+            <Button icon="rotate-ccw" style={{ alignSelf: "flex-start" }} onClick={() => setEssai((n) => n + 1)}>
+              Réessayer
+            </Button>
+          )}
+        </div>
 
         {isLoading && !data && (
           <p

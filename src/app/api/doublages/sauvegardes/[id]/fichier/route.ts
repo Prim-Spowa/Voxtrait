@@ -24,15 +24,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!session) return erreurFichier("Vous devez être connecté·e pour lire ce doublage.", 401);
 
   const { id } = await params;
-  const sauvegarde = await getDoublageSauvegardeStore().get(id);
-  const ref = sauvegarde ? refDepuisUrlMedia(sauvegarde.fichierUrl) : null;
-  if (
-    !sauvegarde ||
-    !ref ||
-    sauvegarde.utilisateurId !== session.sub ||
-    (await getDoublagePartageStore().estRetire(sauvegarde.jobId))
-  ) {
-    return erreurFichier("Doublage introuvable.", 404);
+  let sauvegarde;
+  let ref;
+  try {
+    sauvegarde = await getDoublageSauvegardeStore().get(id);
+    ref = sauvegarde ? refDepuisUrlMedia(sauvegarde.fichierUrl) : null;
+    if (
+      !sauvegarde ||
+      !ref ||
+      sauvegarde.utilisateurId !== session.sub ||
+      (await getDoublagePartageStore().estRetire(sauvegarde.jobId))
+    ) {
+      return erreurFichier("Doublage introuvable.", 404);
+    }
+  } catch {
+    return reponseServiceIndisponible();
   }
 
   const telecharger = request.nextUrl.searchParams.get("telecharger") === "1";

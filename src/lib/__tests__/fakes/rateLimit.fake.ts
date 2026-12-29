@@ -77,6 +77,11 @@ export function createFixedWindowRateLimiter(
       };
     },
 
+    async annuler(key: string): Promise<void> {
+      const existing = windows.get(key);
+      if (existing && existing.count > 0) existing.count -= 1;
+    },
+
     async reset(key?: string): Promise<void> {
       if (key === undefined) {
         windows.clear();

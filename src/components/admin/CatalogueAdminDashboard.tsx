@@ -292,7 +292,8 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
           <p style={{ margin: 0 }}>Aucun extrait ne correspond à ces critères.</p>
         </Card>
       ) : (
-        <Card padding="0">
+        // Sur téléphone, le tableau défile dans sa carte, pas la page.
+        <Card padding="0" style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>

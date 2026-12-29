@@ -25,5 +25,7 @@ export interface RateLimiter {
   /** Enregistre une tentative pour `key` et indique si elle est autorisée. */
   check(key: string): Promise<RateLimitDecision>;
   /** Réinitialise le compteur d'une clé, ou de toutes si `key` est omis (tests). */
+  /** Rend l'unité prise par un `check` accepté, sans effacer le compteur. */
+  annuler(key: string): Promise<void>;
   reset(key?: string): Promise<void>;
 }

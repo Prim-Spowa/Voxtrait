@@ -134,6 +134,9 @@ export function DoublageExport({
   // I3 : vrai quand le suivi d'un job existant a échoué (service coupé, délai,
   // suivi figé) — « Réessayer » reprend alors le même job, sans renvoyer l'audio.
   const [suiviInterrompu, setSuiviInterrompu] = useState(false);
+  // Prise envoyée par le dernier export : une autre prise peut repartir même si
+  // le suivi de celle-ci est interrompu.
+  const [priseSuivie, setPriseSuivie] = useState<RecordingResult | null>(null);
 
   // L'ordre compte : les zones internes rendent le focus avant le panneau.
   const zonePartage = useGarderFocus();
@@ -276,6 +279,7 @@ export function DoublageExport({
     cancelledRef.current = false;
     attemptRef.current = 0;
     clearPendingPoll();
+    setPriseSuivie(recording);
     jobRef.current = null;
     setJob(null);
     setSuiviInterrompu(false);
@@ -403,7 +407,7 @@ export function DoublageExport({
   const canExport =
     !exportIndisponible &&
     recording !== null &&
-    !(uiState === "error" && suiviInterrompu) &&
+    !(uiState === "error" && suiviInterrompu && recording === priseSuivie) &&
     (uiState === "idle" || uiState === "error" || uiState === "done");
   const busy = uiState === "submitting" || uiState === "processing";
   const progressPct = Math.round((job?.progress ?? 0) * 100);
@@ -435,7 +439,7 @@ export function DoublageExport({
         <Button type="button" icon="download" onClick={() => void startExport()}>
           {uiState === "done"
             ? "Régénérer et télécharger"
-            : uiState === "error"
+            : uiState === "error" && !suiviInterrompu
               ? "Réessayer l'export"
               : "Générer et télécharger le doublage"}
         </Button>

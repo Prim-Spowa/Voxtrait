@@ -14,6 +14,7 @@ import {
   type FileDemandesRetraitResponse,
   type RapportDelaisTraitement,
   type StatutDemandeRetrait,
+  interpreterCibleRetrait,
 } from "@/lib/demandeRetraitClient";
 
 /**
@@ -30,6 +31,8 @@ export interface DemandesRetraitDashboardProps {
 
 /** Disposition interne d'une carte (l'habillage vient de `Card`). */
 const CARD_BODY_STYLE: CSSProperties = {
+  // Une longue adresse ou un long e-mail passe à la ligne.
+  overflowWrap: "anywhere",
   display: "flex",
   flexDirection: "column",
   gap: "var(--space-2)",
@@ -198,7 +201,12 @@ export function DemandesRetraitDashboard({ fetchImpl }: DemandesRetraitDashboard
               >
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center" }}>
                   <strong>
-                    {d.contenuType === "EXTRAIT" ? "Extrait" : "Doublage"} · {d.contenuId}
+                    {/* Le type affiché est celui qui sera réellement retiré (N1). */}
+                    {(interpreterCibleRetrait(d.contenuId, d.contenuType)?.contenuType ??
+                      d.contenuType) === "EXTRAIT"
+                      ? "Extrait"
+                      : "Doublage"}{" "}
+                    · {d.contenuId}
                   </strong>
                   <Badge>{LIBELLES_STATUT[d.statut]}</Badge>
                 </div>

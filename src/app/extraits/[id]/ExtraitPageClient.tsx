@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SignalerButton } from "@/components/SignalerButton";
 import { Icon } from "@/components/ui/Icon";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import { buildExtraitApiUrl } from "@/lib/extraitsClient";
 import {
   buildFavorisApiUrl,
@@ -115,6 +116,9 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
   const [lignes, setLignes] = useState<ScriptLigneDTO[]>([]);
   // A4 : incrémenté par « Réessayer » pour relancer le chargement.
   const [essai, setEssai] = useState(0);
+  // Posée sur le `main` des seuls états d'attente et d'échec : le nœud reste le
+  // même ensuite, et la page chargée garde ses propres reprises de focus.
+  const zoneChargement = useGarderFocus<HTMLElement>();
 
   const [time, setTime] = useState(0);
   const [completed, setCompleted] = useState<RecordingResult | null>(null);
@@ -202,7 +206,7 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
 
   if (status === "loading") {
     return (
-      <main style={PAGE_STYLE}>
+      <main ref={zoneChargement} style={PAGE_STYLE}>
         <p
           role="status"
           style={{
@@ -251,9 +255,11 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
 
   if (status === "error" || !extrait) {
     return (
-      <main style={PAGE_STYLE}>
+      <main ref={zoneChargement} style={PAGE_STYLE}>
         <p
           role="alert"
+          tabIndex={-1}
+          data-focus-suite
           style={{
             display: "flex",
             alignItems: "center",

@@ -42,6 +42,7 @@ import {
 } from "@/lib/moderation";
 import {
   calculerRapportDelais,
+  interpreterCibleRetrait,
   parseDemandeRetraitPayload,
   type ActionDemandeRetrait,
   type DemandeRetraitModereView,
@@ -278,10 +279,13 @@ export async function traiterDemandeRetrait(
   const demande = await chargerDemandeActionnable(stores.demandes, params.demandeId);
   const now = params.now ?? (() => new Date());
 
+  // Les demandes enregistrées avant N1 peuvent contenir une adresse.
+  const cible = interpreterCibleRetrait(demande.contenuId, demande.contenuType) ?? demande;
+
   const retire = await retirerContenuViaGateway(
     gateway,
-    demande.contenuType,
-    demande.contenuId,
+    cible.contenuType,
+    cible.contenuId,
     "RETRAIT_AYANT_DROIT"
   );
   if (!retire) {
@@ -291,8 +295,8 @@ export async function traiterDemandeRetrait(
   const decision = await stores.decisions.create({
     action: "RETRAIT_AYANT_DROIT",
     moderateurId: params.moderateurId,
-    contenuType: demande.contenuType,
-    contenuId: demande.contenuId,
+    contenuType: cible.contenuType,
+    contenuId: cible.contenuId,
     demandeRetraitId: demande.id,
     commentaire: params.commentaire ?? null,
   });
