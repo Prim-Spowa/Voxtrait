@@ -9,6 +9,11 @@ export function creerCatalogueEnMemoire(
   const doublages = new Map(Object.entries(doublagesParExtrait));
   let seq = 0;
 
+  const filtrer = (statut?: string, q?: string) =>
+    [...lignes.values()]
+      .filter((e) => !statut || e.statut === statut)
+      .filter((e) => !q || e.titre.toLowerCase().includes(q.toLowerCase()));
+
   const store: CatalogueStore = {
     async trouver(id) {
       const e = lignes.get(id);
@@ -19,12 +24,19 @@ export function creerCatalogueEnMemoire(
         .filter((e) => e.statut === statut)
         .sort((a, b) => a.dateCreation.getTime() - b.dateCreation.getTime());
     },
-    async rechercher({ statut, q, limite }) {
-      return [...lignes.values()]
-        .filter((e) => !statut || e.statut === statut)
-        .filter((e) => !q || e.titre.toLowerCase().includes(q.toLowerCase()))
-        .sort((a, b) => b.dateCreation.getTime() - a.dateCreation.getTime())
-        .slice(0, limite);
+    async rechercher({ statut, q, limite, decalage }) {
+      return filtrer(statut, q)
+        .sort((a, b) => b.dateCreation.getTime() - a.dateCreation.getTime() || b.id.localeCompare(a.id))
+        .slice(decalage, decalage + limite);
+    },
+    async compter({ statut, q }) {
+      return filtrer(statut, q).length;
+    },
+    async modifierMetadonnees(id, data) {
+      const e = lignes.get(id);
+      if (!e) return false;
+      Object.assign(e, data);
+      return true;
     },
     async changerStatutSi(id, depuis, vers, extra) {
       const e = lignes.get(id);

@@ -94,6 +94,32 @@ export class ImportRejeteError extends Error {
   }
 }
 
+/** Message affiché pour tout fichier qui n'est pas une vidéo lisible (C1). */
+export const MESSAGE_VIDEO_ILLISIBLE =
+  "Le format réel du fichier n'est pas une vidéo prise en charge.";
+
+/** Fichier présent mais qui n'est pas une vidéo lisible — à distinguer d'un fichier absent. */
+export class VideoIllisibleError extends Error {
+  constructor() {
+    super(MESSAGE_VIDEO_ILLISIBLE);
+    this.name = "VideoIllisibleError";
+  }
+}
+
+/**
+ * `true` si `ref` désigne un fichier envoyé par ce compte (`imports/<id>/…`).
+ * `finalizeImport` lit puis **supprime** la référence fournie par le client :
+ * sans ce contrôle, n'importe quel fichier du stockage pourrait être détruit.
+ */
+export function estRefImportDe(ref: string, utilisateurId: string): boolean {
+  const prefixe = `imports/${utilisateurId}/`;
+  return (
+    ref.startsWith(prefixe) &&
+    !ref.includes("\\") &&
+    ref.slice(prefixe.length).split("/").every((s) => s !== "" && s !== "." && s !== "..")
+  );
+}
+
 export class ImportJobNotFoundError extends Error {
   constructor(id: string) {
     super(`Job d'import introuvable : ${id}`);
@@ -128,7 +154,10 @@ export interface SignedUploadUrlIssuer {
 
 /** Sonde les métadonnées réelles d'un objet uploadé (implémentée via `ffprobe`). */
 export interface UploadedVideoProbe {
-  /** `null` si l'objet n'existe pas / n'est pas lisible. */
+  /**
+   * `null` si l'objet n'existe pas.
+   * @throws {VideoIllisibleError} objet présent mais pas une vidéo lisible
+   */
   probe(objectRef: string): Promise<ProbedVideoMetadata | null>;
 }
 
@@ -311,8 +340,8 @@ export interface FinalizeImportInput {
  *  4. création du job en statut `en_attente`. La compression elle-même est
  *     déclenchée séparément par `runImportJob` (worker ou exécution inline).
  *
- * @throws {UploadIntrouvableError} objet absent du stockage
- * @throws {ImportRejeteError} vidéo non conforme (fichier déjà supprimé)
+ * @throws {UploadIntrouvableError} objet absent du stockage, ou référence d'un autre compte
+ * @throws {ImportRejeteError} fichier illisible ou vidéo non conforme (fichier déjà supprimé)
  * @throws {ImportFormValidationError} titre/origine/type invalides
  */
 export async function finalizeImport(
@@ -320,9 +349,16 @@ export async function finalizeImport(
   input: FinalizeImportInput
 ): Promise<ImportJob> {
   const objectRef = (input.objectRef ?? "").trim();
-  if (!objectRef) throw new UploadIntrouvableError();
+  if (!estRefImportDe(objectRef, input.utilisateurId)) throw new UploadIntrouvableError();
 
-  const probed = await deps.probe.probe(objectRef);
+  let probed: ProbedVideoMetadata | null;
+  try {
+    probed = await deps.probe.probe(objectRef);
+  } catch (err) {
+    if (!(err instanceof VideoIllisibleError)) throw err;
+    await deps.cleaner.delete(objectRef).catch(() => {});
+    throw new ImportRejeteError(err.message);
+  }
   if (!probed) throw new UploadIntrouvableError();
 
   const verdict = validateProbedVideo(probed);

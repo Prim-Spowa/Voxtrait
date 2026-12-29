@@ -5,6 +5,9 @@ import { findExtraitById } from "@/lib/extraits";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { ajouterFavori, retirerFavori, toFavoriView } from "@/lib/favori";
 import { getFavoriStore } from "@/lib/stores/favoriStore";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
+
+type Contexte = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/extraits/:id/favori — ST 8.1 « Marquer une scène en favori »,
@@ -21,10 +24,16 @@ import { getFavoriStore } from "@/lib/stores/favoriStore";
  *  - `401` : pas de session valide ;
  *  - `404` : extrait introuvable.
  */
-export async function POST(
-  _request: NextRequest,
-  { params: paramsPromise }: { params: Promise<{ id: string }> }
-) {
+export async function POST(request: NextRequest, contexte: Contexte) {
+  try {
+    return await ajouter(request, contexte);
+  } catch (err) {
+    console.error(err);
+    return reponseServiceIndisponible();
+  }
+}
+
+async function ajouter(_request: NextRequest, { params: paramsPromise }: Contexte) {
   const params = await paramsPromise;
   const noStore = { "Cache-Control": "no-store" };
 
@@ -82,10 +91,16 @@ export async function POST(
  *  - `400` : identifiant d'extrait manquant ;
  *  - `401` : pas de session valide.
  */
-export async function DELETE(
-  _request: NextRequest,
-  { params: paramsPromise }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(request: NextRequest, contexte: Contexte) {
+  try {
+    return await retirer(request, contexte);
+  } catch (err) {
+    console.error(err);
+    return reponseServiceIndisponible();
+  }
+}
+
+async function retirer(_request: NextRequest, { params: paramsPromise }: Contexte) {
   const params = await paramsPromise;
   const noStore = { "Cache-Control": "no-store" };
 

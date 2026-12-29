@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 import {
   DoublageJobPasPretError,
   sauvegarderDoublage,
@@ -47,7 +48,12 @@ export async function POST(
     );
   }
 
-  const payload = await readActiveSessionFromCookieStore(await cookies());
+  let payload;
+  try {
+    payload = await readActiveSessionFromCookieStore(await cookies());
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!payload) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour sauvegarder un doublage." },

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { useTheme } from "@/components/ui/useTheme";
 import { LogoutButton } from "@/components/LogoutButton";
-import type { UtilisateurPublic } from "@/lib/authClient";
+import { EVENEMENT_SESSION, type UtilisateurPublic } from "@/lib/authClient";
 
 /**
  * Port TypeScript de `components/nav/TopBar.jsx` (design system Doublure).
@@ -75,38 +75,41 @@ export function TopBar({ active = "library", fetchImpl }: TopBarProps) {
     if (!doFetch) return;
     let cancelled = false;
 
-    doFetch("/api/auth/session", { headers: { Accept: "application/json" } })
-      .then((res) => (res.ok ? res.json() : { utilisateur: null }))
-      .then((data: { utilisateur?: UtilisateurPublic | null }) => {
-        if (cancelled) return;
-        setSession(
-          data.utilisateur
-            ? { status: "authenticated", utilisateur: data.utilisateur }
-            : { status: "anonymous" }
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setSession({ status: "anonymous" });
-      });
+    const lireSession = () =>
+      void doFetch("/api/auth/session", { headers: { Accept: "application/json" } })
+        .then((res) => (res.ok ? res.json() : { utilisateur: null }))
+        .then((data: { utilisateur?: UtilisateurPublic | null }) => {
+          if (cancelled) return;
+          setSession(
+            data.utilisateur
+              ? { status: "authenticated", utilisateur: data.utilisateur }
+              : { status: "anonymous" }
+          );
+        })
+        .catch(() => {
+          if (!cancelled) setSession({ status: "anonymous" });
+        });
+
+    lireSession();
+    // Session ouverte sans changement de page (inscription).
+    window.addEventListener(EVENEMENT_SESSION, lireSession);
 
     return () => {
       cancelled = true;
+      window.removeEventListener(EVENEMENT_SESSION, lireSession);
     };
   }, [fetchImpl]);
 
   return (
+    <>
+    <a href="#contenu" className="aller-au-contenu">
+      Aller au contenu
+    </a>
     <header
+      className="barre-haute"
       style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "var(--space-6)",
-        height: "var(--topbar-h)",
-        padding: "0 var(--gutter-page)",
         background: "var(--surface-card)",
         borderBottom: "var(--border-hard)",
-        position: "sticky",
-        top: 0,
-        zIndex: 10,
       }}
     >
       <a
@@ -164,14 +167,7 @@ export function TopBar({ active = "library", fetchImpl }: TopBarProps) {
         ))}
       </nav>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "var(--space-2)",
-          marginLeft: "auto",
-        }}
-      >
+      <div className="barre-compte">
         {session.status === "authenticated" && (
           <Button
             variant="ghost"
@@ -222,5 +218,8 @@ export function TopBar({ active = "library", fetchImpl }: TopBarProps) {
         )}
       </div>
     </header>
+    {/* Cible du lien d'évitement : la tabulation reprend après la barre. */}
+    <span id="contenu" tabIndex={-1} />
+    </>
   );
 }

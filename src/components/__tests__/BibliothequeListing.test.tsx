@@ -95,16 +95,32 @@ describe("BibliothequeListing", () => {
     });
   });
 
-  it("affiche un message si aucun résultat", async () => {
+  it("C4 : bibliothèque vide sans filtre — message d'état vide, sans inviter à élargir les filtres", async () => {
     const fetchMock = fetch as ReturnType<typeof vi.fn>;
     fetchMock.mockResolvedValueOnce(anonyme());
     fetchMock.mockResolvedValueOnce(jsonResponse(emptyPage));
 
     render(<BibliothequeListing />);
 
-    await waitFor(() => {
-      expect(screen.getByText(/aucun extrait ne correspond/i)).toBeInTheDocument();
-    });
+    expect(await screen.findByText("La bibliothèque est vide")).toBeInTheDocument();
+    expect(screen.queryByText(/élargissez les filtres/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Effacer les filtres" })).not.toBeInTheDocument();
+  });
+
+  it("C4 : aucun résultat avec un filtre actif — invite à élargir et propose d'effacer", async () => {
+    const fetchMock = fetch as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValueOnce(anonyme());
+    fetchMock.mockResolvedValue(jsonResponse(emptyPage));
+
+    render(<BibliothequeListing />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    const user = userEvent.setup();
+    await user.click(filterColumn().getByRole("button", { name: "Japon" }));
+
+    expect(await screen.findByText(/aucun extrait ne correspond/i)).toBeInTheDocument();
+    expect(screen.getByText(/élargissez les filtres/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Effacer les filtres" })).toBeInTheDocument();
   });
 
   it("affiche un message d'erreur si l'appel API échoue", async () => {
@@ -278,7 +294,7 @@ describe("BibliothequeListing", () => {
   // --- ST 8.1 : bouton favori sur la carte d'extrait ---
 
   describe("bouton favori (ST 8.1)", () => {
-    it("n'affiche aucun bouton favori pour un visiteur non connecté", async () => {
+    it("mène un visiteur non connecté à la connexion (C5), sans bascule de favori", async () => {
       const fetchMock = fetch as ReturnType<typeof vi.fn>;
       fetchMock.mockResolvedValueOnce(anonyme());
       fetchMock.mockResolvedValueOnce(jsonResponse(onePage));
@@ -289,6 +305,11 @@ describe("BibliothequeListing", () => {
       expect(
         screen.queryByRole("button", { name: /ajouter aux favoris/i })
       ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "Se connecter pour ajouter aux favoris" })
+      ).toHaveAttribute("href", expect.stringMatching(/^\/connexion\?next=/));
+      // Un lien dans un lien est invalide (erreur d'hydratation).
+      expect(document.querySelector("a a, a button")).toBeNull();
     });
 
     it("affiche le bouton favori (état vide) pour un compte connecté sans favori", async () => {

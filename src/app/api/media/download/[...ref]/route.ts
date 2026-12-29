@@ -3,6 +3,8 @@ import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import { readMediaObject } from "@/lib/media/localMediaStore";
 import { verifyMediaToken } from "@/lib/media/mediaUrlSigning";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
+import { fichierGenereRetire } from "@/lib/visibiliteMedia";
 
 /**
  * GET /api/media/download/[...ref] — ST 9.3, cible de l'URL signée renvoyée
@@ -14,7 +16,8 @@ import { verifyMediaToken } from "@/lib/media/mediaUrlSigning";
  * Contrairement à `GET /api/media/play/[...ref]` (permanent, non signé), cette
  * route vérifie un jeton HMAC `exp`/`sig` — le fichier de doublage est un
  * artefact **temporaire** par job (`DOUBLAGE_URL_TTL_SECONDS`, 15 min,
- * `lib/doublage.ts`), pas un asset de bibliothèque public.
+ * `lib/doublage.ts`), pas un asset de bibliothèque public. Un lien encore
+ * valide ne survit pas à un retrait (`404`).
  *
  * `filename` (optionnel) : nom de fichier suggéré au téléchargement
  * (`buildDoublageDownloadFilename`, `lib/doublageClient.ts`) — renvoyé tel
@@ -33,9 +36,18 @@ export async function GET(request: NextRequest, { params: paramsPromise }: { par
     );
   }
 
-  const object = await readMediaObject(ref).catch(() => null);
+  let retire: boolean;
+  try {
+    retire = await fichierGenereRetire(ref);
+  } catch {
+    return reponseServiceIndisponible();
+  }
+  const object = retire ? null : await readMediaObject(ref).catch(() => null);
   if (!object) {
-    return NextResponse.json({ error: "Fichier introuvable." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Fichier introuvable." },
+      { status: 404, headers: { "Cache-Control": "private, no-store" } }
+    );
   }
 
   const filename = sanitizeFilename(searchParams.get("filename")) ?? "doublage.mp4";
@@ -47,7 +59,7 @@ export async function GET(request: NextRequest, { params: paramsPromise }: { par
       "Content-Type": "video/mp4",
       "Content-Length": String(object.sizeBytes),
       "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "no-store",
+      "Cache-Control": "private, no-store",
     },
   });
 }

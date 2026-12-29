@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LoginForm } from "../LoginForm";
 
@@ -121,5 +121,76 @@ describe("LoginForm — Rester connecté", () => {
     await waitFor(() => expect(fetchImpl).toHaveBeenCalled());
     const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toMatchObject({ rememberMe: true });
+  });
+});
+
+describe("LoginForm — service coupé (I3)", () => {
+  it("503 : message de panne (pas « identifiants incorrects »), champs conservés, « Réessayer » renvoie la demande", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(503, {
+          error: "Le service est momentanément indisponible. Réessayez dans un instant.",
+          code: "SERVICE_INDISPONIBLE",
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          utilisateur: { id: "u1", email: VALID_EMAIL, statut: "ACTIF", dateCreation: "2026-08-28T00:00:00.000Z" },
+        })
+      );
+    const onLoggedIn = vi.fn();
+    const user = userEvent.setup();
+    render(<LoginForm fetchImpl={fetchImpl as unknown as typeof fetch} onLoggedIn={onLoggedIn} />);
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/momentanément indisponible/i);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/incorrect/i);
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveValue(VALID_EMAIL);
+
+    await user.click(screen.getByRole("button", { name: /Réessayer/i }));
+
+    await waitFor(() => expect(onLoggedIn).toHaveBeenCalledTimes(1));
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("coupure réseau : message clair et bouton « Réessayer »", async () => {
+    const fetchImpl = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    render(<LoginForm fetchImpl={fetchImpl as unknown as typeof fetch} />);
+
+    await fillAndSubmit(user);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Impossible de contacter le serveur/i);
+    expect(screen.getByRole("button", { name: /Réessayer/i })).toBeEnabled();
+  });
+
+  it("aucune réponse : la demande est abandonnée à 15 s, le bouton redevient actif", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fetchImpl = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError"))
+            );
+          })
+      );
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<LoginForm fetchImpl={fetchImpl as unknown as typeof fetch} />);
+
+      await fillAndSubmit(user);
+      expect(screen.getByRole("button", { name: /Connexion…/i })).toBeDisabled();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_100);
+      });
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/trop de temps à répondre/i);
+      expect(screen.getByRole("button", { name: /Réessayer/i })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

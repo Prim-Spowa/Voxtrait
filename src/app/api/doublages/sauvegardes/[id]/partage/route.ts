@@ -8,6 +8,7 @@ import {
 } from "@/lib/doublagePartage";
 import { findExtraitById } from "@/lib/extraits";
 import { prisma } from "@/lib/prisma";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { getDoublagePartageStore } from "@/lib/stores/doublagePartageStore";
 import { getDoublageSauvegardeStore } from "@/lib/stores/doublageSauvegardeStore";
@@ -21,10 +22,15 @@ function json(body: unknown, status = 200) {
 /**
  * `POST /api/doublages/sauvegardes/:id/partage` — crée (ou retrouve) le lien
  * public d'une sauvegarde. `200 { partage: { id, shareUrl } }` · `401` ·
- * `404` (absente ou à autrui) · `409` (retirée).
+ * `404` (absente ou à autrui) · `409` (retirée, ou extrait non publié).
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await readActiveSessionFromCookieStore(await cookies());
+  let session;
+  try {
+    session = await readActiveSessionFromCookieStore(await cookies());
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!session) return json({ error: "Vous devez être connecté·e pour partager un doublage." }, 401);
 
   const { id } = await params;

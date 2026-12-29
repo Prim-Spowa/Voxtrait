@@ -57,7 +57,8 @@
   --state-danger: var(--neon-red);
   --state-info: var(--neon-cyan);
 
-  --focus-ring: var(--neon-cyan);
+  /* Plus sombre que le cyan néon : contraste d'au moins 3:1 sur fond clair. */
+  --focus-ring: oklch(0.52 0.13 235);
 
   /* Codes couleur d'origine du catalogue */
   --origin-fr: var(--neon-cyan);
@@ -67,6 +68,7 @@
 
 /* --- Sémantique : thème sombre (la scène) --- */
 [data-theme="dark"] {
+  --focus-ring: var(--neon-cyan);
   --surface-page: var(--ink-950);
   --surface-card: var(--ink-900);
   --surface-sunken: oklch(0.155 0.030 288);

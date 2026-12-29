@@ -1,7 +1,7 @@
 "use client";
 
 import { EXPORT_INDISPONIBLE_EMBED_MESSAGE } from "@/lib/doublageClient";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ScriptSynchronise } from "@/components/ScriptSynchronise";
 import { VoiceRecorder, type RecordingResult } from "@/components/VoiceRecorder";
@@ -10,6 +10,7 @@ import { FavoriButton } from "@/components/FavoriButton";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { SignalerButton } from "@/components/SignalerButton";
 import { Icon } from "@/components/ui/Icon";
 import { buildExtraitApiUrl } from "@/lib/extraitsClient";
 import {
@@ -112,6 +113,8 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
   const [status, setStatus] = useState<Status>("loading");
   const [extrait, setExtrait] = useState<ExtraitDTO | null>(null);
   const [lignes, setLignes] = useState<ScriptLigneDTO[]>([]);
+  // A4 : incrémenté par « Réessayer » pour relancer le chargement.
+  const [essai, setEssai] = useState(0);
 
   const [time, setTime] = useState(0);
   const [completed, setCompleted] = useState<RecordingResult | null>(null);
@@ -119,12 +122,16 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
   // stratégie de remontage par `key` que `DevEnregistrementClient` — voir ce
   // fichier pour la discussion complète du choix.
   const [resetKey, setResetKey] = useState(0);
+  // D8 : élément `<video>` du lecteur natif, piloté par `VoiceRecorder`.
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // ST 8.1 — même logique que `BibliothequeListing` : un visiteur anonyme
   // reçoit un `401` de `GET /api/favoris` et n'a simplement pas de bouton
   // favori affiché, sans que cela bloque la consultation de la page.
   const [favori, setFavori] = useState(false);
-  const [favoriDisponible, setFavoriDisponible] = useState(false);
+  // C5 : `anonyme` (401) → lien « Se connecter » ; `inconnue` (chargement ou
+  // autre erreur) → bouton masqué ; `connectee` → bouton favori.
+  const [session, setSession] = useState<"inconnue" | "connectee" | "anonyme">("inconnue");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,7 +169,7 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
     })();
 
     return () => controller.abort();
-  }, [extraitId]);
+  }, [extraitId, essai]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -172,10 +179,14 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
         const res = await fetch(buildFavorisApiUrl({ pageSize: FAVORIS_PAGE_SIZE_MAX }), {
           signal: controller.signal,
         });
+        if (res.status === 401) {
+          setSession("anonyme");
+          return;
+        }
         if (!res.ok) return;
         const body: FavorisResponse = await res.json();
         setFavori(body.items.some((item) => item.extraitId === extraitId));
-        setFavoriDisponible(true);
+        setSession("connectee");
       } catch {
         // AbortError au démontage, ou échec réseau : bouton favori masqué.
       }
@@ -259,6 +270,9 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
           <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
           L&apos;extrait n&apos;a pas pu être chargé. Réessayez plus tard.
         </p>
+        <Button icon="rotate-ccw" style={{ alignSelf: "flex-start" }} onClick={() => setEssai((n) => n + 1)}>
+          Réessayer
+        </Button>
       </main>
     );
   }
@@ -269,7 +283,7 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
       <div
         style={{
           display: "flex",
-          alignItems: "center",
+          alignItems: "flex-start",
           gap: "var(--space-3)",
           flexWrap: "wrap",
         }}
@@ -298,25 +312,26 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
             marginLeft: "auto",
             display: "flex",
             gap: "var(--space-2)",
-            alignItems: "center",
+            alignItems: "flex-start",
           }}
         >
+          {/* P2 — signalement d'un extrait : ouvert aux visiteurs, type EXTRAIT. */}
+          <SignalerButton
+            contenuType="EXTRAIT"
+            contenuId={extrait.id}
+            contenuTitre={extrait.titre}
+          />
           {/* ST 8.1 — bouton favori, même contrat que sur la bibliothèque. */}
-          {favoriDisponible ? (
+          {session === "connectee" ? (
             <FavoriButton extraitId={extrait.id} initialFavori={favori} onChange={setFavori} />
+          ) : session === "anonyme" ? (
+            <FavoriButton extraitId={extrait.id} initialFavori={false} connecte={false} />
           ) : null}
         </div>
       </div>
 
       {/* Deux colonnes : scène + prise à gauche, script complet à droite. */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) 300px",
-          gap: "var(--space-5)",
-          alignItems: "start",
-        }}
-      >
+      <div className="page-extrait-grille">
         <div
           style={{
             display: "flex",
@@ -334,6 +349,7 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
             title={extrait.titre}
             poster={extrait.thumbnail}
             onTimeUpdate={setTime}
+            videoRef={videoRef}
           />
 
           <ScriptSynchronise lignes={lignes} time={time} />
@@ -343,6 +359,7 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
             videoSource={extrait.source}
             videoUrl={extrait.urlSource}
             videoTitle={extrait.titre}
+            videoRef={videoRef}
             onRecordingComplete={setCompleted}
             onRequestVideoReset={resetVideo}
           />
@@ -355,7 +372,7 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
             extraitId={extrait.id}
             extraitTitre={extrait.titre}
             recording={completed}
-            connecte={favoriDisponible}
+            connecte={session === "connectee"}
             exportIndisponible={
               extrait.source === "EMBED" ? EXPORT_INDISPONIBLE_EMBED_MESSAGE : undefined
             }

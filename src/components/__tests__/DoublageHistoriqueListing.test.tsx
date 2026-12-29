@@ -25,6 +25,7 @@ const onePage: DoublageHistoriqueResponse = {
       extraitId: "e1",
       fichierUrl: "/api/doublages/sauvegardes/d1/fichier",
       visibilite: "PRIVEE",
+      disponibilite: "DISPONIBLE",
       dateCreation: "2026-09-01T10:00:00.000Z",
       extraitTitre: "Réverbérations",
       extraitThumbnail: null,
@@ -88,6 +89,7 @@ describe("DoublageHistoriqueListing", () => {
       items: [
         {
           ...onePage.items[0]!,
+          disponibilite: "EXTRAIT_RETIRE",
           extraitTitre: null,
           extraitOrigine: null,
           extraitType: null,
@@ -177,6 +179,57 @@ describe("DoublageHistoriqueListing", () => {
     );
   });
 
+  describe("disponibilité", () => {
+    async function carte(disponibilite: string, extraitTitre: string | null = "Réverbérations") {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({ ...onePage, items: [{ ...onePage.items[0]!, extraitTitre, disponibilite }] })
+      );
+      render(<DoublageHistoriqueListing />);
+      return screen.findByRole("listitem");
+    }
+    const noms = (item: HTMLElement) =>
+      [...item.querySelectorAll("a, button")].map((e) => e.textContent?.trim());
+
+    it("DISPONIBLE : les quatre actions", async () => {
+      expect(noms(await carte("DISPONIBLE"))).toEqual([
+        "Rejouer", "Télécharger", "Doubler à nouveau", "Partager",
+      ]);
+    });
+
+    it("EXTRAIT_RETIRE : Rejouer et Télécharger seuls, même si le titre reste connu", async () => {
+      const item = await carte("EXTRAIT_RETIRE");
+      expect(noms(item)).toEqual(["Rejouer", "Télécharger"]);
+      expect(item).toHaveTextContent(/extrait d'origine a été retiré/i);
+    });
+
+    it("DOUBLAGE_RETIRE : aucune action, une mention", async () => {
+      const item = await carte("DOUBLAGE_RETIRE");
+      expect(noms(item)).toEqual([]);
+      expect(item).toHaveTextContent(/ce doublage a été retiré/i);
+    });
+  });
+
+  it("sur panne sans message : ni code HTTP à l'écran, et « Réessayer » recharge", async () => {
+    (fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => { throw new SyntaxError("x"); } })
+      .mockResolvedValueOnce(jsonResponse(onePage));
+    render(<DoublageHistoriqueListing />);
+
+    const alerte = await screen.findByRole("alert");
+    expect(alerte).toHaveTextContent(/réessayez dans un instant/i);
+    expect(alerte).not.toHaveTextContent("500");
+    await userEvent.click(within(alerte).getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("Réverbérations")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("ne montre pas le message technique d'une panne réseau", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<DoublageHistoriqueListing />);
+    const alerte = await screen.findByRole("alert");
+    expect(alerte).not.toHaveTextContent(/failed to fetch/i);
+  });
+
   describe("partage", () => {
     const shareUrl = "https://voxtrait.test/doublage/job-1";
     const partageOk = () => jsonResponse({ partage: { id: "job-1", shareUrl } });
@@ -199,6 +252,7 @@ describe("DoublageHistoriqueListing", () => {
       const boutons = await screen.findByTestId("doublage-share-buttons");
       expect(fetch).toHaveBeenLastCalledWith("/api/doublages/sauvegardes/d1/partage", {
         method: "POST",
+        signal: expect.any(AbortSignal),
       });
       const hrefs = within(boutons)
         .getAllByRole("link")

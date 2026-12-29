@@ -32,6 +32,7 @@
 
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { getSessionStore } from "@/lib/sessionStore";
+import { prisma } from "@/lib/prisma";
 
 export {
   SESSION_COOKIE_NAME,
@@ -246,10 +247,15 @@ export function readSessionFromCookieStore(
  * reste valide jusqu'à son expiration.
  *
  * Un jeton sans `jti` (émis par une version du code antérieure à ST 9.4,
- * cf. `SessionPayload.jti`) est traité comme actif — pas de révocation
- * possible pour cette session, laissée expirer naturellement.
+ * cf. `SessionPayload.jti`) n'est pas révocable et reste accepté jusqu'à son
+ * expiration.
  *
- * Accès Redis (via `getSessionStore()`) : à réserver au runtime Node — ne pas
+ * Le compte est relu en base à chaque appel, avec ou sans `jti` : un compte
+ * suspendu ou supprimé est refusé dès la requête suivante, un compte réactivé
+ * fonctionne de nouveau. Une base ou un Redis coupé lève une erreur (jamais
+ * `null`, qui voudrait dire « déconnecté »).
+ *
+ * Accès Redis et base : à réserver au runtime Node — ne pas
  * appeler depuis `src/middleware.ts` (Edge, cf. tête de ce fichier).
  */
 export async function readActiveSessionFromCookieStore(
@@ -258,10 +264,13 @@ export async function readActiveSessionFromCookieStore(
 ): Promise<SessionPayload | null> {
   const payload = readSessionFromCookieStore(store, options);
   if (!payload) return null;
-  if (!payload.jti) return payload;
+  if (payload.jti && !(await getSessionStore().isActive(payload.jti))) return null;
 
-  const active = await getSessionStore().isActive(payload.jti);
-  return active ? payload : null;
+  const compte = await prisma.utilisateur.findUnique({
+    where: { id: payload.sub },
+    select: { statut: true },
+  });
+  return compte && compte.statut !== "SUSPENDU" ? payload : null;
 }
 
 /**

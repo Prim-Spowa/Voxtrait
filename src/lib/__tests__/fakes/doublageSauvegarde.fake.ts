@@ -71,6 +71,10 @@ export function createInMemoryDoublageSauvegardeStore(
       return row ? { ...row } : null;
     },
 
+    async disponibilites(sauvegardes) {
+      return new Map(sauvegardes.map((s) => [s.id, "DISPONIBLE" as const]));
+    },
+
     async listByUtilisateur(utilisateurId) {
       return sortedRowsFor(utilisateurId).map((row) => ({ ...row }));
     },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import {
   DEFAULT_EMBED_LOAD_TIMEOUT_MS,
   createFallbackClock,
@@ -40,6 +40,11 @@ export interface VideoPlayerProps {
   /** Temps de lecture courant, en secondes (réel en mode natif, estimé en mode embed). */
   onTimeUpdate?: (currentTime: number) => void;
   onError?: (message: string) => void;
+  /**
+   * Accès à l'élément `<video>` du mode natif (jamais renseigné en mode embed) :
+   * permet à `VoiceRecorder` de lancer et d'arrêter la vidéo avec l'enregistrement (D8).
+   */
+  videoRef?: Ref<HTMLVideoElement>;
   style?: CSSProperties;
 }
 
@@ -88,7 +93,11 @@ function NativePlayer({
   onPause,
   onTimeUpdate,
   onError,
-}: Pick<VideoPlayerProps, "url" | "title" | "poster" | "onPlay" | "onPause" | "onTimeUpdate" | "onError">) {
+  videoRef,
+}: Pick<
+  VideoPlayerProps,
+  "url" | "title" | "poster" | "onPlay" | "onPause" | "onTimeUpdate" | "onError" | "videoRef"
+>) {
   const [failed, setFailed] = useState<string | null>(null);
   const reportedRef = useRef(false);
 
@@ -105,6 +114,7 @@ function NativePlayer({
 
   return (
     <video
+      ref={videoRef}
       controls
       poster={poster ?? undefined}
       aria-label={title}
@@ -282,6 +292,7 @@ export function VideoPlayer({
   onPause,
   onTimeUpdate,
   onError,
+  videoRef,
   style,
 }: VideoPlayerProps) {
   // Un fichier servi par l'application (`/api/…`) est désigné par un chemin
@@ -328,6 +339,7 @@ export function VideoPlayer({
           onPause={onPause}
           onTimeUpdate={onTimeUpdate}
           onError={onError}
+          videoRef={videoRef}
         />
       ) : (
         <EmbedPlayer

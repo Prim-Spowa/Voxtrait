@@ -27,11 +27,19 @@ interface ExtraitDelegate {
   findMany(args: unknown): Promise<ExtraitRow[]>;
   updateMany(args: unknown): Promise<{ count: number }>;
   create(args: unknown): Promise<{ id: string }>;
+  count(args: unknown): Promise<number>;
 }
 
 const INCLUDE_IMPORTEUR = {
   importePar: { select: { id: true, prenom: true, nom: true, email: true } },
 } as const;
+
+function filtreRecherche(statut: StatutExtrait | undefined, q: string | undefined) {
+  return {
+    ...(statut ? { statut } : {}),
+    ...(q ? { titre: { contains: q, mode: "insensitive" } } : {}),
+  };
+}
 
 function toEntity(row: ExtraitRow): ExtraitCatalogue {
   return {
@@ -83,17 +91,26 @@ export function getCatalogueStore(client: unknown = prisma): CatalogueStore {
       });
       return rows.map(toEntity);
     },
-    async rechercher({ statut, q, limite }) {
+    async rechercher({ statut, q, limite, decalage }) {
       const rows = await extrait.findMany({
-        where: {
-          ...(statut ? { statut } : {}),
-          ...(q ? { titre: { contains: q, mode: "insensitive" } } : {}),
-        },
-        orderBy: { createdAt: "desc" },
+        where: filtreRecherche(statut, q),
+        // `id` départage les extraits créés à la même milliseconde : pages stables.
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: decalage,
         take: limite,
         include: INCLUDE_IMPORTEUR,
       });
       return rows.map(toEntity);
+    },
+    compter({ statut, q }) {
+      return extrait.count({ where: filtreRecherche(statut, q) });
+    },
+    async modifierMetadonnees(id, data) {
+      const { count } = await extrait.updateMany({
+        where: { id },
+        data: { titre: data.titre, origine: data.origine, type: data.type },
+      });
+      return count > 0;
     },
     async changerStatutSi(id, depuis, vers, extra) {
       const { count } = await extrait.updateMany({

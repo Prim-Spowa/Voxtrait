@@ -136,46 +136,32 @@ export function ClipCard({
     </div>
   );
 
-  const body = (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 4,
-        padding: "var(--space-3)",
-      }}
-    >
-      <div
+  const legende = (
+    <>
+      <h3
         style={{
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          gap: "var(--space-2)",
+          margin: 0,
+          fontSize: "var(--text-body)",
+          letterSpacing: "var(--tracking-tight)",
+          lineHeight: "var(--leading-snug)",
         }}
       >
-        <h3
-          style={{
-            margin: 0,
-            fontSize: "var(--text-body)",
-            letterSpacing: "var(--tracking-tight)",
-            lineHeight: "var(--leading-snug)",
-          }}
-        >
-          {title}
-        </h3>
-        {actions ? (
-          // `stopPropagation` : quand `href` est fourni, `body` est rendu à
-          // l'intérieur du `<a>` de la carte (cf. plus bas) — sans ce garde-fou,
-          // cliquer sur une action (ex. `FavoriButton`, ST 8.1) déclencherait
-          // aussi la navigation de la carte.
-          <span onClick={(e) => e.stopPropagation()}>{actions}</span>
-        ) : null}
-      </div>
+        {title}
+      </h3>
       <p style={{ margin: 0, fontSize: "var(--text-caption)", color: "var(--text-secondary)" }}>
         {kind}
       </p>
-    </div>
+    </>
   );
+  const legendeStyle: CSSProperties = {
+    flex: 1,
+    minWidth: 0,
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+    padding: "var(--space-3)",
+  };
+  const lienStyle: CSSProperties = { color: "inherit", border: "none", textDecoration: "none" };
 
   const frame: CSSProperties = {
     display: "flex",
@@ -192,34 +178,42 @@ export function ClipCard({
     ...style,
   };
 
+  // Les actions sont à côté des liens, jamais dedans : un lien ou un bouton dans
+  // un `<a>` est invalide (erreur d'hydratation React).
+  const zoneActions = actions ? (
+    <div style={{ padding: "var(--space-3) var(--space-3) 0 0" }}>{actions}</div>
+  ) : null;
+
   if (!href) {
     return (
       <article style={frame}>
         {media}
-        {body}
+        <div style={{ display: "flex", alignItems: "flex-start" }}>
+          <div style={legendeStyle}>{legende}</div>
+          {zoneActions}
+        </div>
       </article>
     );
   }
 
   return (
-    <article style={frame}>
-      <a
-        href={href}
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-        onFocus={() => setHover(true)}
-        onBlur={() => setHover(false)}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          color: "inherit",
-          border: "none",
-          textDecoration: "none",
-        }}
-      >
+    <article
+      style={frame}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onFocus={() => setHover(true)}
+      onBlur={() => setHover(false)}
+    >
+      {/* Même cible que le titre : hors du parcours clavier et des lecteurs d'écran. */}
+      <a href={href} tabIndex={-1} aria-hidden="true" style={lienStyle}>
         {media}
-        {body}
       </a>
+      <div style={{ display: "flex", alignItems: "flex-start" }}>
+        <a href={href} className="carte-lien" style={{ ...lienStyle, ...legendeStyle }}>
+          {legende}
+        </a>
+        {zoneActions}
+      </div>
     </article>
   );
 }

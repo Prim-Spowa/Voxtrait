@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import ImportForm from "@/components/ImportForm";
 import { Footer } from "@/components/nav/Footer";
 import { TopBar } from "@/components/nav/TopBar";
-import { readSessionFromCookieStore } from "@/lib/session";
+import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import type { RoleUtilisateur } from "@/lib/authz";
 import { statutInitialImport } from "@/lib/importLibraryWriter";
@@ -20,8 +20,8 @@ import { buildLoginRedirectPath } from "@/lib/authGuard";
  * Route déjà réservée aux comptes par le middleware (`/import/:path*`, cf.
  * `src/middleware.ts` + `src/lib/authGuard.ts`, ST 4.2) et par
  * `resolveImportAccess` côté API (session + CGU acceptées, ST 4.3). Ce
- * garde-fou serveur (vérification cryptographique du jeton via
- * `readSessionFromCookieStore`) évite un rendu inutile si le cookie est
+ * garde-fou serveur (jeton, révocation et statut du compte via
+ * `readActiveSessionFromCookieStore`) évite un rendu inutile si le cookie est
  * présent mais falsifié/expiré — même principe que
  * `mon-espace/historique/page.tsx` (ST 6.2). Il ne contrôle **pas**
  * l'acceptation des CGU : un compte connecté mais n'ayant pas encore accepté
@@ -39,7 +39,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function ImportPage() {
-  const session = readSessionFromCookieStore(await cookies());
+  // Session révoquée ou compte suspendu : retour à la connexion. Un service
+  // coupé lève une erreur (page d'erreur), jamais « déconnecté ».
+  const session = await readActiveSessionFromCookieStore(await cookies());
   if (!session) {
     redirect(buildLoginRedirectPath("/import"));
   }

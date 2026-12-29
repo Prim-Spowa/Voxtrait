@@ -40,23 +40,43 @@ function buildRedisOptions(): RedisOptions {
   return { maxRetriesPerRequest: null };
 }
 
+/** Délai maximal d'une commande du client web avant erreur (I3 : réponse en 5 s au plus). */
+export const REDIS_DELAI_COMMANDE_MS = 3000;
+
 const globalForRedis = globalThis as unknown as {
   redisClient?: Redis;
+  /** Posé par `createDedicatedRedisConnection` : ce process est le worker. */
+  redisProcessusWorker?: boolean;
 };
 
 /**
  * Client Redis singleton (pattern `globalThis`, cf. `src/lib/prisma.ts`) :
  * évite qu'un hot-reload Next.js (`next dev`) n'ouvre une nouvelle connexion à
  * chaque rechargement de module.
+ *
+ * Côté web, une commande échoue au bout de `REDIS_DELAI_COMMANDE_MS` au lieu
+ * d'attendre le retour de Redis ; ioredis se reconnecte seul, sans redémarrage.
+ * Le worker, lui, continue d'attendre (un traitement en cours ne doit pas être
+ * perdu pour une coupure passagère).
  */
 export function getRedisClient(): Redis {
   if (!globalForRedis.redisClient) {
-    globalForRedis.redisClient = new Redis(getRedisUrl(), buildRedisOptions());
+    globalForRedis.redisClient = new Redis(
+      getRedisUrl(),
+      globalForRedis.redisProcessusWorker
+        ? buildRedisOptions()
+        : { maxRetriesPerRequest: 1, commandTimeout: REDIS_DELAI_COMMANDE_MS }
+    );
   }
   return globalForRedis.redisClient;
 }
 
-/** Nouvelle connexion dédiée (BullMQ `Worker`/`QueueEvents` veulent chacun la leur, cf. doc BullMQ). */
+/**
+ * Nouvelle connexion dédiée (BullMQ `Worker`/`QueueEvents` veulent chacun la leur,
+ * cf. doc BullMQ). Réservée au worker : après son premier appel, le client partagé
+ * de ce process est créé sans délai de commande.
+ */
 export function createDedicatedRedisConnection(): Redis {
+  globalForRedis.redisProcessusWorker = true;
   return new Redis(getRedisUrl(), buildRedisOptions());
 }

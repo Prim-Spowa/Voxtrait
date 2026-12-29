@@ -8,8 +8,8 @@ import { NextRequest } from "next/server";
 
 // `jar.requete` isole le jeton de chaque requête, y compris quand deux
 // décisions s'exécutent en même temps.
-const jar = vi.hoisted(() => {
-  const { AsyncLocalStorage } = require("node:async_hooks") as typeof import("node:async_hooks");
+const jar = await vi.hoisted(async () => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
   return { token: undefined as string | undefined, requete: new AsyncLocalStorage<string>() };
 });
 vi.mock("next/headers", () => ({

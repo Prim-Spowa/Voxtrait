@@ -74,6 +74,9 @@ export function createRedisFixedWindowRateLimiter(
 
       if (count > limit) {
         const retryAfterMs = await redis.pttl(redisKey);
+        // -1 : clé sans expiration (`pexpire` perdu pendant une coupure) — sans
+        // cette reprise, le blocage serait définitif.
+        if (retryAfterMs === -1) await redis.pexpire(redisKey, windowMs);
         return { allowed: false, remaining: 0, retryAfterMs: Math.max(0, retryAfterMs) };
       }
 

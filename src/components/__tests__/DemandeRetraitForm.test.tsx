@@ -59,6 +59,8 @@ describe("DemandeRetraitForm", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent(/reçue/i);
     expect(screen.getByText(/demande-retrait-1/)).toBeInTheDocument();
+    // Aucun e-mail n'est envoyé : l'accusé n'en promet pas.
+    expect(screen.getByRole("status")).not.toHaveTextContent(/adresse|e-?mail|répondra/i);
   });
 
   it("affiche le message d'erreur serveur sur 400", async () => {

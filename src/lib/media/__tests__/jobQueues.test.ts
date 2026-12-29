@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { addMock, queueCtorMock } = vi.hoisted(() => ({
+const { addMock, queueCtorMock, workersMock } = vi.hoisted(() => ({
   addMock: vi.fn(),
+  workersMock: vi.fn(),
   queueCtorMock: vi.fn(),
 }));
 
@@ -11,6 +12,7 @@ vi.mock("bullmq", () => ({
       queueCtorMock(...args);
     }
     add = addMock;
+    getWorkersCount = workersMock;
   },
 }));
 
@@ -61,5 +63,43 @@ describe("jobQueues", () => {
     const second = getImportCompressionQueue();
     expect(first).toBe(second);
     expect(queueCtorMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepte la file quand un worker l'écoute, la refuse sans worker (I3)", async () => {
+    const { verifierTraitementDisponible, TraitementIndisponibleError } = await import(
+      "@/lib/media/jobQueues"
+    );
+    workersMock.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    await expect(verifierTraitementDisponible("doublage")).resolves.toBeUndefined();
+    await expect(verifierTraitementDisponible("doublage")).rejects.toBeInstanceOf(
+      TraitementIndisponibleError
+    );
+  });
+
+  it("abandonne au bout de 3 s une file qui ne répond pas, sans la recréer", async () => {
+    const jobQueues = await import("@/lib/media/jobQueues");
+    vi.useFakeTimers();
+    try {
+      addMock.mockReturnValue(new Promise(() => {}));
+      const refus = expect(jobQueues.enqueueDoublageMixJob("d-1")).rejects.toBeInstanceOf(
+        jobQueues.TraitementIndisponibleError
+      );
+      await vi.advanceTimersByTimeAsync(jobQueues.DELAI_FILE_MS);
+      await refus;
+    } finally {
+      vi.useRealTimers();
+    }
+    jobQueues.getDoublageMixQueue();
+    expect(queueCtorMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("recrée la file après un échec, pour repartir sans redémarrage", async () => {
+    const jobQueues = await import("@/lib/media/jobQueues");
+    addMock.mockRejectedValueOnce(new Error("connexion perdue")).mockResolvedValue(undefined);
+    await expect(jobQueues.enqueueImportCompressionJob("i-1")).rejects.toBeInstanceOf(
+      jobQueues.TraitementIndisponibleError
+    );
+    await expect(jobQueues.enqueueImportCompressionJob("i-1")).resolves.toBeUndefined();
+    expect(queueCtorMock).toHaveBeenCalledTimes(2);
   });
 });

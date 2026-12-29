@@ -12,7 +12,10 @@ const jar = vi.hoisted(() => ({ token: undefined as string | undefined }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => (jar.token ? { value: jar.token } : undefined) }),
 }));
-vi.mock("@/lib/media/jobQueues", () => ({ enqueueDoublageMixJob: vi.fn(async () => {}) }));
+vi.mock("@/lib/media/jobQueues", () => ({
+  verifierTraitementDisponible: vi.fn(async () => {}),
+  enqueueDoublageMixJob: vi.fn(async () => {}),
+}));
 
 import { supprimerExtraitDefinitivement } from "@/lib/catalogueAdmin";
 import { pruneExpiredDoublageJobs } from "@/lib/doublage";

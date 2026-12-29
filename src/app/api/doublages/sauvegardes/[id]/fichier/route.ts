@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { refDepuisUrlMedia } from "@/lib/catalogueAdmin";
 import { erreurFichier, reponseFichierDoublage } from "@/lib/doublageFichier";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { getDoublagePartageStore } from "@/lib/stores/doublagePartageStore";
 import { getDoublageSauvegardeStore } from "@/lib/stores/doublageSauvegardeStore";
@@ -14,7 +15,12 @@ export const dynamic = "force-dynamic";
  * `200`/`206` · `401` · `404` (absente, retirée ou à autrui) · `416`.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await readActiveSessionFromCookieStore(await cookies());
+  let session;
+  try {
+    session = await readActiveSessionFromCookieStore(await cookies());
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!session) return erreurFichier("Vous devez être connecté·e pour lire ce doublage.", 401);
 
   const { id } = await params;

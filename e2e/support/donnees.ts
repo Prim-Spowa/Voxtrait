@@ -19,13 +19,16 @@ export interface Compte {
   email: string;
 }
 
-export async function creerCompte(role: "UTILISATEUR" | "MODERATEUR" = "UTILISATEUR"): Promise<Compte> {
+export async function creerCompte(
+  role: "UTILISATEUR" | "MODERATEUR" = "UTILISATEUR",
+  prenom = role === "MODERATEUR" ? "Modérateur" : "Membre"
+): Promise<Compte> {
   const compte = await db.utilisateur.create({
     data: {
       email: `${role.toLowerCase()}-${unique()}${DOMAINE_E2E}`,
       motDePasseHash: await createScryptPasswordHasher().hash(MOT_DE_PASSE),
       nom: "Testeur",
-      prenom: role === "MODERATEUR" ? "Modérateur" : "Membre",
+      prenom,
       age: 30,
       cguAccepteesLe: new Date(),
       cguVersionAcceptee: CGU_VERSION,

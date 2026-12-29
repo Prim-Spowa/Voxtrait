@@ -27,7 +27,7 @@ function routeur(items: ExtraitAdminView[], autres: Record<string, Response> = {
   return vi.fn(async (url: string, init?: RequestInit) => {
     const cle = `${init?.method ?? "GET"} ${url}`;
     if (autres[cle]) return autres[cle];
-    return reponse({ items, tronque: false });
+    return reponse({ items, total: items.length, page: 1, pageSize: 50, totalPages: 1 });
   });
 }
 
@@ -155,5 +155,66 @@ describe("CatalogueAdminDashboard — suppression définitive (ST 13.6)", () => 
     await user.type(within(dialogue).getByLabelText(/pour confirmer/), "Scène du pont");
     await user.click(within(dialogue).getByRole("button", { name: "Supprimer définitivement" }));
     expect(await within(dialogue).findByText(/ne correspond pas/)).toBeInTheDocument();
+  });
+
+  it("C6 : pagine (Suivant demande page=2) et indique le total", async () => {
+    const fetchImpl = vi.fn(async (url: string) =>
+      url.includes("page=2")
+        ? reponse({ items: [retire], total: 51, page: 2, pageSize: 50, totalPages: 2 })
+        : reponse({ items: [publie], total: 51, page: 1, pageSize: 50, totalPages: 2 })
+    );
+    const user = userEvent.setup();
+    render(<CatalogueAdminDashboard fetchImpl={fetchImpl as unknown as typeof fetch} />);
+    await screen.findByRole("row", { name: "Scène du pont" });
+    expect(screen.getByText(/Page 1 \/ 2 · 51 extraits/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Précédent" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Suivant" }));
+    await screen.findByRole("row", { name: "Ancienne scène" });
+    expect(fetchImpl.mock.calls.some(([u]) => String(u).includes("page=2"))).toBe(true);
+    expect(screen.getByRole("button", { name: "Suivant" })).toBeDisabled();
+  });
+
+  it("C6 : modifie titre, origine et type via PATCH puis recharge", async () => {
+    const fetchImpl = routeur([publie], {
+      "PATCH /api/admin/extraits/pub": reponse({ id: "pub" }),
+    });
+    const user = userEvent.setup();
+    render(<CatalogueAdminDashboard fetchImpl={fetchImpl as unknown as typeof fetch} />);
+    const ligne = await screen.findByRole("row", { name: "Scène du pont" });
+    await user.click(within(ligne).getByRole("button", { name: "Modifier" }));
+
+    const dialogue = await screen.findByRole("dialog");
+    const titre = within(dialogue).getByLabelText("Titre");
+    await user.clear(titre);
+    await user.type(titre, "Pont de nuit");
+    await user.selectOptions(within(dialogue).getByLabelText("Origine"), "US");
+    await user.selectOptions(within(dialogue).getByLabelText("Type"), "SERIE");
+    await user.click(within(dialogue).getByRole("button", { name: "Enregistrer" }));
+
+    await waitFor(() => {
+      const patch = fetchImpl.mock.calls.find(([, init]) => (init as RequestInit)?.method === "PATCH");
+      expect(patch).toBeDefined();
+      expect(JSON.parse((patch![1] as RequestInit).body as string)).toEqual({
+        titre: "Pont de nuit",
+        origine: "US",
+        type: "SERIE",
+      });
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent(/Pont de nuit.*mis à jour/);
+  });
+
+  it("C6 : un titre vide est refusé sans appel au serveur", async () => {
+    const fetchImpl = routeur([publie]);
+    const user = userEvent.setup();
+    render(<CatalogueAdminDashboard fetchImpl={fetchImpl as unknown as typeof fetch} />);
+    const ligne = await screen.findByRole("row", { name: "Scène du pont" });
+    await user.click(within(ligne).getByRole("button", { name: "Modifier" }));
+    const dialogue = await screen.findByRole("dialog");
+    await user.clear(within(dialogue).getByLabelText("Titre"));
+    await user.click(within(dialogue).getByRole("button", { name: "Enregistrer" }));
+
+    expect(await within(dialogue).findByText("Le titre est requis.")).toBeInTheDocument();
+    expect(fetchImpl.mock.calls.some(([, init]) => (init as RequestInit)?.method === "PATCH")).toBe(false);
   });
 });

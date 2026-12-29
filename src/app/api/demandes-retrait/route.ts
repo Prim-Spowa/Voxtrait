@@ -7,6 +7,8 @@ import {
 import { getDemandeRetraitStore } from "@/lib/stores/demandeRetraitStore";
 import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
 import { clientIp } from "@/lib/requestIp";
+import { reponseTropDeRequetes } from "@/lib/reponsesAbus";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 
 /**
  * POST /api/demandes-retrait — ST 7.3 « Procédure notice-and-takedown »,
@@ -26,7 +28,7 @@ import { clientIp } from "@/lib/requestIp";
  *  - `400 { error, field? }` : corps illisible ou invalide (dont déclaration de
  *    bonne foi manquante) ;
  *  - `429 { error }` + `Retry-After` : trop de demandes depuis la même IP ;
- *  - `500` : échec inattendu à l'écriture.
+ *  - `503` `SERVICE_INDISPONIBLE` : base ou Redis coupé.
  *
  * ⚠️ Périmètre : rate limiting persisté dans Redis (`getFixedWindowRateLimiter`,
  * ST 9.4). Aucune notification n'est envoyée au
@@ -44,21 +46,16 @@ function getRateLimiter() {
 export async function POST(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
 
-  const decision = await getRateLimiter().check(clientIp(request));
-  if (!decision.allowed) {
-    return NextResponse.json(
-      {
-        error:
-          "Trop de demandes envoyées. Réessayez plus tard ou contactez l'équipe par un autre canal.",
-      },
-      {
-        status: 429,
-        headers: {
-          ...noStore,
-          "Retry-After": String(Math.ceil(decision.retryAfterMs / 1000)),
-        },
-      }
-    );
+  try {
+    const decision = await getRateLimiter().check(clientIp(request));
+    if (!decision.allowed) {
+      return reponseTropDeRequetes(
+        decision.retryAfterMs,
+        "Trop de demandes envoyées. Réessayez plus tard ou contactez l'équipe par un autre canal."
+      );
+    }
+  } catch {
+    return reponseServiceIndisponible();
   }
 
   let body: unknown;
@@ -91,9 +88,6 @@ export async function POST(request: NextRequest) {
       { status: 201, headers: noStore }
     );
   } catch {
-    return NextResponse.json(
-      { error: "L'envoi de la demande a échoué. Réessayez plus tard." },
-      { status: 500, headers: noStore }
-    );
+    return reponseServiceIndisponible();
   }
 }

@@ -72,12 +72,16 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
   const [data, setData] = useState<ExtraitsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A4 : incrémenté par « Réessayer » pour relancer le chargement.
+  const [essai, setEssai] = useState(0);
 
   // ST 8.1 — ids des extraits déjà favorisés par le compte connecté, et
   // disponibilité du bouton favori (`false` tant que le compte n'est pas
   // confirmé connecté, cf. effet ci-dessous).
   const [favoriIds, setFavoriIds] = useState<Set<string>>(new Set());
   const [favorisDisponibles, setFavorisDisponibles] = useState(false);
+  // C5 : visiteur (401) → le bouton mène à la connexion.
+  const [visiteur, setVisiteur] = useState(false);
 
   function handleFavoriChange(extraitId: string, favori: boolean) {
     setFavoriIds((prev) => {
@@ -131,6 +135,10 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
         const res = await fetch(buildFavorisApiUrl({ pageSize: FAVORIS_PAGE_SIZE_MAX }), {
           signal: controller.signal,
         });
+        if (res.status === 401) {
+          setVisiteur(true);
+          return;
+        }
         if (!res.ok) return;
         const body: FavorisResponse = await res.json();
         setFavoriIds(new Set(body.items.map((item) => item.extraitId)));
@@ -168,7 +176,7 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
 
     fetchExtraits();
     return () => controller.abort();
-  }, [origine, type, q, page]);
+  }, [origine, type, q, page, essai]);
 
   const activeFilters = [
     origine ? { key: "origine", label: ORIGINE_LABELS[origine], clear: () => updateOrigine("") } : null,
@@ -214,7 +222,7 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
   }
 
   return (
-    <div style={{ display: "flex", alignItems: "stretch", flex: 1, minHeight: 0 }}>
+    <div className="bibliotheque">
       {/* Colonne de filtres — `SideNav` du design system (232 px, filet 1 px).
           Le champ de recherche est rendu dans l'en-tête de la colonne. */}
       <SideNav
@@ -317,6 +325,11 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
             La bibliothèque n&apos;a pas pu être chargée. ({error})
           </p>
         )}
+        {error && (
+          <Button icon="rotate-ccw" style={{ alignSelf: "flex-start" }} onClick={() => setEssai((n) => n + 1)}>
+            Réessayer
+          </Button>
+        )}
 
         {isLoading && !data && (
           <p
@@ -347,10 +360,13 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
               borderRadius: "var(--radius-card)",
             }}
           >
-            <h3 style={{ fontSize: "var(--text-title)" }}>Aucun résultat</h3>
+            <h3 style={{ fontSize: "var(--text-title)" }}>
+              {activeFilters.length > 0 ? "Aucun résultat" : "La bibliothèque est vide"}
+            </h3>
             <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-              Aucun extrait ne correspond à votre recherche. Élargissez les filtres pour
-              retrouver le catalogue.
+              {activeFilters.length > 0
+                ? "Aucun extrait ne correspond à votre recherche. Élargissez les filtres pour retrouver le catalogue."
+                : "Aucun extrait n'est publié pour le moment. Revenez bientôt."}
             </p>
             {activeFilters.length > 0 ? (
               <Button
@@ -405,6 +421,8 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
                         initialFavori={favoriIds.has(extrait.id)}
                         onChange={(favori) => handleFavoriChange(extrait.id, favori)}
                       />
+                    ) : visiteur ? (
+                      <FavoriButton extraitId={extrait.id} initialFavori={false} connecte={false} />
                     ) : undefined
                   }
                   style={{ flex: 1 }}

@@ -9,13 +9,14 @@ import {
   listerExtraitsAdmin,
   listerImportsEnAttente,
   MotifRefusInvalideError,
+  modifierExtraitAdmin,
   publierImport,
   refuserImport,
   restaurerExtraitAdmin,
   retirerExtraitAdmin,
   TransitionInterditeError,
 } from "../catalogueAdmin";
-import { CATALOGUE_ADMIN_LIMITE, validerMotifRefus } from "../catalogueAdminClient";
+import { CATALOGUE_ADMIN_PAGE_SIZE, validerMotifRefus } from "../catalogueAdminClient";
 import { creerCatalogueEnMemoire, extrait } from "./fakes/catalogueStore";
 
 function deps(initial = [extrait({ id: "e1" })]) {
@@ -97,6 +98,43 @@ describe("ST 13.2 — validation des imports", () => {
   });
 });
 
+describe("C6 — modification titre / origine / type", () => {
+  it("met à jour les trois champs (titre trimé) et laisse statut et source intacts", async () => {
+    const { store, lignes } = creerCatalogueEnMemoire([
+      extrait({ id: "e1", titre: "Ancien", origine: "FR", type: "FILM", statut: "VALIDE" }),
+    ]);
+    const vue = await modifierExtraitAdmin(store, {
+      extraitId: "e1",
+      titre: "  Nouveau titre ",
+      origine: "JP",
+      type: "SERIE",
+    });
+    expect(vue).toMatchObject({ id: "e1", titre: "Nouveau titre", origine: "JP", type: "SERIE", statut: "VALIDE" });
+    expect(lignes.get("e1")).toMatchObject({ titre: "Nouveau titre", origine: "JP", type: "SERIE" });
+  });
+
+  it.each([
+    [{ titre: "", origine: "FR", type: "FILM" }, "titre"],
+    [{ titre: "x".repeat(121), origine: "FR", type: "FILM" }, "titre"],
+    [{ titre: "Ok", origine: "XX", type: "FILM" }, "origine"],
+    [{ titre: "Ok", origine: "FR", type: 12 }, "type"],
+    [{ titre: 42, origine: "FR", type: "FILM" }, "titre"],
+  ])("refuse %j (champ %s) sans rien modifier", async (corps, champ) => {
+    const { store, lignes } = creerCatalogueEnMemoire([extrait({ id: "e1", titre: "Ancien" })]);
+    const err = await modifierExtraitAdmin(store, { extraitId: "e1", ...corps }).catch((e) => e);
+    expect(err).toBeInstanceOf(AjoutEmbedInvalideError);
+    expect((err as AjoutEmbedInvalideError).fieldErrors).toHaveProperty(champ);
+    expect(lignes.get("e1")?.titre).toBe("Ancien");
+  });
+
+  it("extrait inconnu : ExtraitIntrouvableError", async () => {
+    const { store } = creerCatalogueEnMemoire([]);
+    await expect(
+      modifierExtraitAdmin(store, { extraitId: "ghost", titre: "Ok", origine: "FR", type: "FILM" })
+    ).rejects.toBeInstanceOf(ExtraitIntrouvableError);
+  });
+});
+
 describe("ST 13.4 — catalogue : liste, retrait, restauration", () => {
   it("liste tous les statuts, filtre par statut et par titre (insensible à la casse)", async () => {
     const { deps: d } = deps([
@@ -109,13 +147,29 @@ describe("ST 13.4 — catalogue : liste, retrait, restauration", () => {
     expect((await listerExtraitsAdmin(d.extraits, { q: "PONT" })).items.map((e) => e.id).sort()).toEqual(["a", "b"]);
   });
 
-  it("signale une liste tronquée au-delà de la limite", async () => {
-    const nombreux = Array.from({ length: CATALOGUE_ADMIN_LIMITE + 1 }, (_, i) =>
-      extrait({ id: `e${i}`, statut: "VALIDE" })
+  it("C6 : plus de 100 extraits restent consultables, par pages de 50, sans doublon ni oubli", async () => {
+    const total = 2 * CATALOGUE_ADMIN_PAGE_SIZE + 7; // 107
+    const nombreux = Array.from({ length: total }, (_, i) =>
+      extrait({ id: `e${String(i).padStart(3, "0")}`, statut: "VALIDE", dateCreation: new Date(2026, 0, 1, 0, 0, i) })
     );
-    const res = await listerExtraitsAdmin(creerCatalogueEnMemoire(nombreux).store, {});
-    expect(res.items).toHaveLength(CATALOGUE_ADMIN_LIMITE);
-    expect(res.tronque).toBe(true);
+    const { store } = creerCatalogueEnMemoire(nombreux);
+    const p1 = await listerExtraitsAdmin(store, { page: 1 });
+    const p2 = await listerExtraitsAdmin(store, { page: 2 });
+    const p3 = await listerExtraitsAdmin(store, { page: 3 });
+    expect(p1).toMatchObject({ total, page: 1, pageSize: 50, totalPages: 3 });
+    expect([p1.items.length, p2.items.length, p3.items.length]).toEqual([50, 50, 7]);
+    const ids = [...p1.items, ...p2.items, ...p3.items].map((e) => e.id);
+    expect(new Set(ids).size).toBe(total);
+    // Page hors limite : ramenée à la dernière page valide.
+    expect((await listerExtraitsAdmin(store, { page: 99 })).page).toBe(3);
+  });
+
+  it("C6 : le filtre s'applique au total et aux pages", async () => {
+    const { store } = creerCatalogueEnMemoire([
+      extrait({ id: "a", titre: "Pont", statut: "VALIDE" }),
+      extrait({ id: "b", titre: "Autre", statut: "VALIDE" }),
+    ]);
+    expect(await listerExtraitsAdmin(store, { q: "pont" })).toMatchObject({ total: 1, totalPages: 1 });
   });
 
   it("retire puis restaure un extrait publié, en journalisant chaque action", async () => {

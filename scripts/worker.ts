@@ -84,12 +84,10 @@ for (const { name, worker } of namedWorkers) {
     // `runImportJob`/`runDoublageJob` convertissent déjà l'échec en
     // `status: "echec"` côté job métier — ce log ne sert qu'à l'observabilité
     // opérationnelle du worker (pas au client, jamais notifié directement).
-    // eslint-disable-next-line no-console
     console.error(`[worker:${name}] job ${job?.id} échoué :`, err);
   });
 }
 
-// eslint-disable-next-line no-console
 console.log(
   `[worker] démarré — files "${IMPORT_COMPRESSION_QUEUE_NAME}" et "${DOUBLAGE_MIX_QUEUE_NAME}"`
 );

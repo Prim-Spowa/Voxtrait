@@ -111,6 +111,9 @@ export interface MediaRecorderLike {
   readonly state: "inactive" | "recording" | "paused";
   start(timesliceMs?: number): void;
   stop(): void;
+  /** Optionnels : absents des doublures de test ; `MediaRecorder` les fournit (D8 : suivre une pause de la vidéo). */
+  pause?(): void;
+  resume?(): void;
   ondataavailable: ((event: { data: Blob }) => void) | null;
   onstop: (() => void) | null;
   onerror: ((event: { error?: unknown }) => void) | null;

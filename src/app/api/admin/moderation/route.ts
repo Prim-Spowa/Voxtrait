@@ -6,6 +6,7 @@ import {
 } from "@/lib/moderationAuth";
 import { RoleInsuffisantError } from "@/lib/authz";
 import {
+  AuteurInconnuError,
   CompteModereIntrouvableError,
   ContenuModereIntrouvableError,
   listerFileModeration,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/moderation";
 import {
   ActionModerationError,
+  CODE_AUTEUR_INCONNU,
   FileModerationQueryError,
   parseActionModerationPayload,
   parseFileModerationQuery,
@@ -40,11 +42,13 @@ import {
  * `RECENCE`), `page`, `pageSize` (défaut 20, max 100). `200 { items,
  * pagination }` ; `400` sur query invalide.
  *
- * POST — corps JSON `{ action, signalementId?, compteCibleId?, commentaire? }` :
+ * POST — corps JSON `{ action, signalementId, commentaire? }` :
  *  - `REJETER` (signalementId) → signalement `REJETE` ;
  *  - `RETIRER_CONTENU` (signalementId) → contenu `RETRAIT_MODERATION`,
  *    signalement `RETENU` ;
- *  - `SUSPENDRE_COMPTE` (compteCibleId, signalementId?) → compte `SUSPENDU`.
+ *  - `SUSPENDRE_COMPTE` (signalementId) → l'AUTEUR DU CONTENU signalé passe
+ *    `SUSPENDU`. Le serveur déduit la cible ; `compteCibleId` est ignoré. Sans
+ *    auteur connu : `409 { code: "AUTEUR_INCONNU" }`.
  * Chaque action journalise une `DecisionModeration`. `200 { decision,
  * signalement }` ; `400` (corps invalide), `404` (signalement / contenu /
  * compte introuvable), `409` (signalement déjà traité).
@@ -82,8 +86,8 @@ export async function GET(request: NextRequest) {
     throw err;
   }
 
-  const { signalements } = getModerationStores();
-  const file = await listerFileModeration(signalements, query);
+  const { signalements, contenus } = getModerationStores();
+  const file = await listerFileModeration(signalements, query, contenus);
   return NextResponse.json(file, { status: 200, headers: noStore });
 }
 
@@ -144,8 +148,7 @@ export async function POST(request: NextRequest) {
         break;
       case "SUSPENDRE_COMPTE":
         resultat = await suspendreCompte(stores, gateway, {
-          compteCibleId: payload.compteCibleId!,
-          signalementId: payload.signalementId ?? null,
+          signalementId: payload.signalementId!,
           ...contexte,
         });
         break;
@@ -165,6 +168,16 @@ export async function POST(request: NextRequest) {
       err instanceof CompteModereIntrouvableError
     ) {
       return NextResponse.json({ error: err.message }, { status: 404, headers: noStore });
+    }
+    if (err instanceof AuteurInconnuError) {
+      return NextResponse.json(
+        {
+          error:
+            "L'auteur de ce contenu est inconnu : aucun compte à suspendre.",
+          code: CODE_AUTEUR_INCONNU,
+        },
+        { status: 409, headers: noStore }
+      );
     }
     if (err instanceof SignalementDejaTraiteError) {
       return NextResponse.json(

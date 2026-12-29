@@ -7,14 +7,17 @@ import { NextRequest } from "next/server";
 // avec sa vraie lecture de session) et Prisma sont mockés : on vérifie ici le
 // branchement de la garde dans le Route Handler et la traduction 401 / 403.
 
-const { exigerModerateur, findMany, createMany } = vi.hoisted(() => ({
+const { exigerModerateur, findExtraits, findMany, createMany } = vi.hoisted(() => ({
   exigerModerateur: vi.fn(),
+  findExtraits: vi.fn(),
   findMany: vi.fn(),
   createMany: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ cookies: () => ({ get: () => undefined }) }));
-vi.mock("@/lib/prisma", () => ({ prisma: { scriptLigne: { findMany, createMany } } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: { extrait: { findMany: findExtraits }, scriptLigne: { findMany, createMany } },
+}));
 vi.mock("@/lib/moderationAuth", async () => {
   class NonAuthentifieError extends Error {
     constructor() {
@@ -92,9 +95,34 @@ describe("POST /api/extraits/:id/script — accès (ST 12.1)", () => {
 });
 
 describe("GET /api/extraits/:id/script — lecture publique (ST 12.1)", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    exigerModerateur.mockRejectedValue(new NonAuthentifieError());
+  });
+
+  it("laisse un modérateur lire le script d'un extrait non publié, sans cache", async () => {
+    findExtraits.mockResolvedValue([{ id: "mock-001", statut: "EN_ATTENTE" }]);
+    findMany.mockResolvedValue([]);
+    exigerModerateur.mockResolvedValue({ utilisateurId: "u-modo", role: "MODERATEUR" });
+
+    const res = await GET(new NextRequest("http://localhost/api/extraits/mock-001/script"), params);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("répond 503 si la session ne peut pas être vérifiée", async () => {
+    findExtraits.mockResolvedValue([]);
+    exigerModerateur.mockRejectedValue(new Error("Redis indisponible"));
+
+    const res = await GET(new NextRequest("http://localhost/api/extraits/mock-001/script"), params);
+
+    expect(res.status).toBe(503);
+    expect(findMany).not.toHaveBeenCalled();
+  });
 
   it("répond 200 sans contrôle d'accès", async () => {
+    findExtraits.mockResolvedValue([{ id: "mock-001", statut: "VALIDE" }]);
     findMany.mockResolvedValue([]);
 
     const res = await GET(
@@ -105,4 +133,17 @@ describe("GET /api/extraits/:id/script — lecture publique (ST 12.1)", () => {
     expect(res.status).toBe(200);
     expect(exigerModerateur).not.toHaveBeenCalled();
   });
+
+  it.each([[[]], [[{ id: "mock-001", statut: "EN_ATTENTE" }]], [[{ id: "mock-001", statut: "RETRAIT_ADMIN" }]]])(
+    "répond 404 sans lire le script pour un extrait absent ou non publié (%j)",
+    async (extraits) => {
+      findExtraits.mockResolvedValue(extraits);
+
+      const res = await GET(new NextRequest("http://localhost/api/extraits/mock-001/script"), params);
+
+      expect(res.status).toBe(404);
+      expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(findMany).not.toHaveBeenCalled();
+    }
+  );
 });

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import "@/styles/globals.css";
+import "@/styles/app.css";
 
 export const metadata = {
   title: "Doublure — Choisissez une scène, prenez le micro",

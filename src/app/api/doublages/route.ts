@@ -14,6 +14,7 @@ import {
   parseHistoriqueQuery,
 } from "@/lib/doublageSauvegardeClient";
 import {
+  MAX_DOUBLAGE_AUDIO_BYTES,
   normalizeAudioMimeType,
   validateDoublageRequest,
 } from "@/lib/doublageClient";
@@ -24,10 +25,20 @@ import {
 } from "@/lib/doublage";
 import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
 import { getDoublagePartageStore } from "@/lib/stores/doublagePartageStore";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
+import { clientIp } from "@/lib/requestIp";
+import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
+import { reponseFichierTropVolumineux, reponseTropDeRequetes } from "@/lib/reponsesAbus";
+import { CorpsTropGrosError, lireCorpsLimite } from "@/lib/corpsLimite";
 import type { DoublageMixMode } from "@/lib/ffmpegCommand";
 import { createLocalObjectStorageCleaner } from "@/lib/media/localObjectStorageAdapters";
 import { generateMediaRef, writeMediaObjectFromBuffer } from "@/lib/media/localMediaStore";
-import { enqueueDoublageMixJob } from "@/lib/media/jobQueues";
+import { enqueueDoublageMixJob, verifierTraitementDisponible } from "@/lib/media/jobQueues";
+
+/** Champs et délimiteurs autour de l'audio. */
+const MARGE_CORPS_OCTETS = 64 * 1024;
+const FENETRE_GENERATION_MS = 10 * 60 * 1000;
+const MESSAGE_AUDIO_TROP_GROS = "L'enregistrement audio dépasse la taille maximale autorisée (25 Mo).";
 
 /**
  * POST /api/doublages — ST 3.1 « Génération et téléchargement du fichier de
@@ -51,19 +62,49 @@ import { enqueueDoublageMixJob } from "@/lib/media/jobQueues";
  *    `doublage-mix` (`enqueueDoublageMixJob`) plutôt qu'exécuté inline, et le
  *    mixage est effectué par un vrai `ffmpeg` (`createFfmpegDoublageProcessor`,
  *    consommé par `scripts/worker.ts`).
- *  - Aucun contrôle d'accès (US 3.1 = visiteur non authentifié ; ST 4.x non
- *    développé) — un rate limiting par IP serait à ajouter avant production.
+ *  - Ouvert aux visiteurs, avec un débit limité par 10 minutes : par adresse IP
+ *    pour un anonyme (`DOUBLAGE_LIMITE_ANONYME`, 10), par compte sinon
+ *    (`DOUBLAGE_LIMITE_COMPTE`, 30).
+ *
+ * Erreurs : `429` `TROP_DE_REQUETES`, `413` `FICHIER_TROP_VOLUMINEUX` (compté à
+ * la réception), `503` `SERVICE_INDISPONIBLE` (base, Redis ou worker coupé : ni
+ * job ni audio ne sont conservés).
  */
 export async function POST(request: NextRequest) {
+  // Avant de lire le corps : service disponible, puis débit autorisé. Une panne
+  // ne consomme pas le quota.
+  try {
+    const session = await readActiveSessionFromCookieStore(await cookies());
+    await verifierTraitementDisponible("doublage");
+    const decision = await limiteurGeneration(session !== null).check(
+      session ? session.sub : clientIp(request)
+    );
+    if (!decision.allowed) {
+      return reponseTropDeRequetes(
+        decision.retryAfterMs,
+        "Trop de doublages générés. Réessayez dans quelques minutes."
+      );
+    }
+  } catch {
+    return reponseServiceIndisponible();
+  }
+
   let parsed: ParsedDoublageBody;
   try {
     parsed = await parseBody(request);
   } catch (err) {
+    if (err instanceof CorpsTropGrosError) {
+      return reponseFichierTropVolumineux(MESSAGE_AUDIO_TROP_GROS);
+    }
     const message =
       err instanceof BadRequestError
         ? err.message
         : "Corps de requête invalide.";
     return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  if (parsed.audioSizeBytes > MAX_DOUBLAGE_AUDIO_BYTES) {
+    return reponseFichierTropVolumineux(MESSAGE_AUDIO_TROP_GROS);
   }
 
   const validationError = validateDoublageRequest({
@@ -76,7 +117,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: validationError }, { status: 400 });
   }
 
-  const extrait = await findVisibleExtraitById(prisma.extrait, parsed.extraitId);
+  let extrait;
+  try {
+    extrait = await findVisibleExtraitById(prisma.extrait, parsed.extraitId);
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!extrait) {
     return NextResponse.json(
       { error: "L'extrait de référence est introuvable." },
@@ -136,14 +182,19 @@ export async function POST(request: NextRequest) {
     mode: parsed.mode,
   };
 
-  const job = await store.create(input);
-
   // Exécution asynchrone via BullMQ (ST 9.3) : le worker (`scripts/worker.ts`)
-  // appellera `runDoublageJob` avec le vrai `DoublageProcessor` FFmpeg.
-  // Best-effort, même remarque que pour l'import (`POST /api/import`) : si
-  // l'ajout à la file échoue, le job reste visible en `en_attente` jusqu'à sa
-  // purge.
-  await enqueueDoublageMixJob(job.id).catch(() => {});
+  // appellera `runDoublageJob`. Si le job ne peut pas être mis en file, on ne
+  // garde ni job ni audio : le nouvel essai repart de zéro.
+  const cleaner = createLocalObjectStorageCleaner();
+  let job;
+  try {
+    job = await store.create(input);
+    await enqueueDoublageMixJob(job.id);
+  } catch {
+    if (job) await store.delete(job.id).catch(() => {});
+    await cleaner.delete(audioRef).catch(() => {});
+    return reponseServiceIndisponible();
+  }
 
   return NextResponse.json(
     { job: toDoublageJobView(job) },
@@ -177,7 +228,12 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
 
-  const session = await readActiveSessionFromCookieStore(await cookies());
+  let session;
+  try {
+    session = await readActiveSessionFromCookieStore(await cookies());
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!session) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour consulter votre historique." },
@@ -206,14 +262,33 @@ export async function GET(request: NextRequest) {
     };
   };
 
-  const historique = await chargerHistoriqueDoublages(getDoublageSauvegardeStore(), {
-    utilisateurId: session.sub,
-    page: query.page,
-    pageSize: query.pageSize,
-    resolveExtrait,
-  });
+  try {
+    const historique = await chargerHistoriqueDoublages(getDoublageSauvegardeStore(), {
+      utilisateurId: session.sub,
+      page: query.page,
+      pageSize: query.pageSize,
+      resolveExtrait,
+    });
+    return NextResponse.json(historique, { headers: noStore });
+  } catch {
+    return reponseServiceIndisponible();
+  }
+}
 
-  return NextResponse.json(historique, { headers: noStore });
+// --- Débit ------------------------------------------------------------
+
+function seuil(nom: string, defaut: number): number {
+  const valeur = Number(process.env[nom]);
+  return Number.isInteger(valeur) && valeur > 0 ? valeur : defaut;
+}
+
+function limiteurGeneration(connecte: boolean) {
+  return getFixedWindowRateLimiter(connecte ? "doublage-compte" : "doublage-anonyme", {
+    limit: connecte
+      ? seuil("DOUBLAGE_LIMITE_COMPTE", 30)
+      : seuil("DOUBLAGE_LIMITE_ANONYME", 10),
+    windowMs: FENETRE_GENERATION_MS,
+  });
 }
 
 // --- Parsing du corps -------------------------------------------------
@@ -256,7 +331,10 @@ async function parseBody(request: NextRequest): Promise<ParsedDoublageBody> {
   const contentType = request.headers.get("content-type") ?? "";
 
   if (contentType.includes("multipart/form-data")) {
-    const form = await request.formData();
+    const corps = await lireCorpsLimite(request, MAX_DOUBLAGE_AUDIO_BYTES + MARGE_CORPS_OCTETS);
+    const form = await new Response(new Uint8Array(corps), {
+      headers: { "content-type": contentType },
+    }).formData();
     const audio = form.get("audio");
     if (!(audio instanceof Blob)) {
       throw new BadRequestError("Le fichier audio (champ « audio ») est manquant.");
@@ -280,9 +358,14 @@ async function parseBody(request: NextRequest): Promise<ParsedDoublageBody> {
   }
 
   if (contentType.includes("application/json")) {
+    // Base64 : 4 caractères pour 3 octets.
+    const corps = await lireCorpsLimite(
+      request,
+      Math.ceil(MAX_DOUBLAGE_AUDIO_BYTES / 3) * 4 + MARGE_CORPS_OCTETS
+    );
     let body: Record<string, unknown>;
     try {
-      body = (await request.json()) as Record<string, unknown>;
+      body = JSON.parse(corps.toString("utf8")) as Record<string, unknown>;
     } catch {
       throw new BadRequestError("Corps JSON illisible.");
     }

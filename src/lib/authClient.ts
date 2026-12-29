@@ -25,6 +25,9 @@ import type { RoleUtilisateur } from "@/lib/authz";
  */
 export type StatutUtilisateur = "ACTIF" | "SUSPENDU";
 
+/** Émis sur `window` quand la session change sans rechargement de page. */
+export const EVENEMENT_SESSION = "doublure:session";
+
 /** Longueur maximale d'une adresse e-mail (RFC 5321 : 254 caractères). */
 export const EMAIL_MAX_LENGTH = 254;
 

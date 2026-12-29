@@ -32,6 +32,13 @@ export function getDoublagePartageStore(): DoublagePartageStore {
       ]);
       return partage !== null || sauvegarde !== null;
     },
+    async extraitVisible(extraitId) {
+      const extrait = await prisma.extrait.findUnique({
+        where: { id: extraitId },
+        select: { statut: true },
+      });
+      return extrait?.statut === "VALIDE";
+    },
     async fichierConserve(ref) {
       const [partage, sauvegarde] = await Promise.all([
         prisma.doublagePartage.findFirst({ where: { fichierRef: ref }, select: { id: true } }),

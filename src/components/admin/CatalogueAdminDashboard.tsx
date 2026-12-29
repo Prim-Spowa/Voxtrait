@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import {
   collecterErreursAjoutEmbed,
+  collecterErreursMetadonnees,
   EXTRAITS_ADMIN_API_PATH,
   formaterDate,
   LIBELLES_STATUT_EXTRAIT,
@@ -21,6 +22,7 @@ import {
   type AjoutEmbedInput,
   type CatalogueAdminResponse,
   type ExtraitAdminView,
+  type ModificationExtraitInput,
 } from "@/lib/catalogueAdminClient";
 import { ORIGINES_IMPORT, TYPES_IMPORT } from "@/lib/importClient";
 import { ORIGINE_LABELS, TYPE_LABELS } from "@/types/extrait";
@@ -53,6 +55,13 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
   const [message, setMessage] = useState<string | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
 
+  // C6 — pagination (50 par page) et modification titre / origine / type.
+  const [page, setPage] = useState(1);
+  const [aModifier, setAModifier] = useState<ExtraitAdminView | null>(null);
+  const [edition, setEdition] = useState<ModificationExtraitInput>({ titre: "", origine: "", type: "" });
+  const [erreursEdition, setErreursEdition] = useState<AjoutEmbedErrors>({});
+  const [erreurEdition, setErreurEdition] = useState<string | null>(null);
+
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [formulaire, setFormulaire] = useState<AjoutEmbedInput>(FORMULAIRE_VIDE);
   const [erreursAjout, setErreursAjout] = useState<AjoutEmbedErrors>({});
@@ -73,18 +82,23 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
     const params = new URLSearchParams();
     if (statut) params.set("statut", statut);
     if (recherche.trim()) params.set("q", recherche.trim());
+    if (page > 1) params.set("page", String(page));
     const qs = params.toString();
     try {
       const res = await doFetch(`${EXTRAITS_ADMIN_API_PATH}${qs ? `?${qs}` : ""}`, { cache: "no-store" });
       if (!res.ok) throw new Error(res.status === 403 ? "Accès refusé." : `Erreur ${res.status}`);
       const body = (await res.json()) as CatalogueAdminResponse;
-      if (numero === derniereRequete.current) setDonnees(body);
+      if (numero === derniereRequete.current) {
+        setDonnees(body);
+        // Le serveur ramène une page hors limite à la dernière valide.
+        if (body.page !== page) setPage(body.page);
+      }
     } catch (e) {
       if (numero !== derniereRequete.current) return;
       setMessage(e instanceof Error ? e.message : "Chargement impossible.");
-      setDonnees({ items: [], tronque: false });
+      setDonnees({ items: [], total: 0, page: 1, pageSize: 50, totalPages: 1 });
     }
-  }, [doFetch, statut, recherche]);
+  }, [doFetch, statut, recherche, page]);
 
   useEffect(() => {
     void charger();
@@ -149,6 +163,46 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
     }
   }
 
+  function ouvrirModification(extrait: ExtraitAdminView) {
+    setAModifier(extrait);
+    setEdition({ titre: extrait.titre, origine: extrait.origine, type: extrait.type });
+    setErreursEdition({});
+    setErreurEdition(null);
+  }
+
+  async function modifier(e: FormEvent) {
+    e.preventDefault();
+    if (!aModifier) return;
+    const erreurs = collecterErreursMetadonnees(edition);
+    setErreursEdition(erreurs);
+    if (Object.keys(erreurs).length > 0) return;
+    setEnCours(aModifier.id);
+    setErreurEdition(null);
+    try {
+      const res = await doFetch(`${EXTRAITS_ADMIN_API_PATH}/${encodeURIComponent(aModifier.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(edition),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string; fieldErrors?: AjoutEmbedErrors };
+      if (res.status === 400 && body.fieldErrors) {
+        setErreursEdition(body.fieldErrors);
+        return;
+      }
+      if (!res.ok) {
+        setErreurEdition(body.error ?? `Erreur ${res.status}`);
+        return;
+      }
+      setMessage(`« ${edition.titre.trim()} » est mis à jour.`);
+      setAModifier(null);
+      await charger();
+    } catch {
+      setErreurEdition("Modification impossible : vérifiez votre connexion.");
+    } finally {
+      setEnCours(null);
+    }
+  }
+
   function ouvrirSuppression(extrait: ExtraitAdminView) {
     setASupprimer(extrait);
     setConfirmation("");
@@ -200,7 +254,10 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
         <Select
           label="Statut"
           value={statut}
-          onChange={(e) => setStatut(e.target.value)}
+          onChange={(e) => {
+            setStatut(e.target.value);
+            setPage(1);
+          }}
           options={[
             { value: "", label: "Tous les statuts" },
             ...STATUTS_EXTRAIT.map((s) => ({ value: s, label: LIBELLES_STATUT_EXTRAIT[s] })),
@@ -211,7 +268,10 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
           type="search"
           icon="search"
           value={recherche}
-          onChange={(e) => setRecherche(e.target.value)}
+          onChange={(e) => {
+            setRecherche(e.target.value);
+            setPage(1);
+          }}
         />
         <Button icon="link" onClick={() => setAjoutOuvert(true)} style={{ marginLeft: "auto" }}>
           Ajouter un lien YouTube / Vimeo
@@ -270,6 +330,9 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
                           Restaurer
                         </Button>
                       ) : null}
+                      <Button size="sm" variant="secondary" disabled={enCours === e.id} onClick={() => ouvrirModification(e)}>
+                        Modifier
+                      </Button>
                       <Button size="sm" variant="ghost" onClick={() => window.location.assign(`/admin/scripts/${encodeURIComponent(e.id)}`)}>
                         Script
                       </Button>
@@ -284,11 +347,61 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
           </table>
         </Card>
       )}
-      {donnees?.tronque ? (
-        <p style={{ margin: 0, color: "var(--text-muted)" }}>
-          Seuls les 100 extraits les plus récents sont affichés : affinez la recherche.
-        </p>
+      {donnees && donnees.total > 0 ? (
+        <nav
+          aria-label="Pagination du catalogue"
+          style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}
+        >
+          <Button size="sm" variant="secondary" disabled={donnees.page <= 1} onClick={() => setPage(donnees.page - 1)}>
+            Précédent
+          </Button>
+          <span style={{ color: "var(--text-muted)" }}>
+            Page {donnees.page} / {donnees.totalPages} · {donnees.total} extrait{donnees.total > 1 ? "s" : ""}
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={donnees.page >= donnees.totalPages}
+            onClick={() => setPage(donnees.page + 1)}
+          >
+            Suivant
+          </Button>
+        </nav>
       ) : null}
+
+      <Dialog open={aModifier !== null} title="Modifier l'extrait" onClose={() => setAModifier(null)}>
+        <form onSubmit={(e) => void modifier(e)} noValidate style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+          <Input
+            label="Titre"
+            value={edition.titre}
+            onChange={(e) => setEdition((f) => ({ ...f, titre: e.target.value }))}
+            error={erreursEdition.titre}
+          />
+          <Select
+            label="Origine"
+            value={edition.origine}
+            onChange={(e) => setEdition((f) => ({ ...f, origine: e.target.value }))}
+            options={[{ value: "", label: "Choisir…" }, ...ORIGINES_IMPORT.map((o) => ({ value: o, label: ORIGINE_LABELS[o] }))]}
+          />
+          {erreursEdition.origine ? <p role="alert" style={{ margin: 0 }}>{erreursEdition.origine}</p> : null}
+          <Select
+            label="Type"
+            value={edition.type}
+            onChange={(e) => setEdition((f) => ({ ...f, type: e.target.value }))}
+            options={[{ value: "", label: "Choisir…" }, ...TYPES_IMPORT.map((t) => ({ value: t, label: TYPE_LABELS[t] }))]}
+          />
+          {erreursEdition.type ? <p role="alert" style={{ margin: 0 }}>{erreursEdition.type}</p> : null}
+          {erreurEdition ? <p role="alert" style={{ margin: 0 }}>{erreurEdition}</p> : null}
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+            <Button variant="ghost" onClick={() => setAModifier(null)}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={enCours === aModifier?.id}>
+              Enregistrer
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       <Dialog
         open={aSupprimer !== null}

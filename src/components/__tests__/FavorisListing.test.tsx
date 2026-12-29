@@ -191,4 +191,18 @@ describe("FavorisListing", () => {
       expect(fetchImpl).toHaveBeenLastCalledWith("/api/favoris?page=2", expect.anything());
     });
   });
+
+  it("panne réseau : message clair, puis « Réessayer » recharge la liste", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(jsonResponse(onePage));
+    render(<FavorisListing fetchImpl={fetchImpl} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/impossible de contacter le serveur/i);
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+
+    expect(await screen.findByText("Réverbérations")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

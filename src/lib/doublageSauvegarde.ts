@@ -35,6 +35,7 @@
  */
 
 import type {
+  DisponibiliteDoublage,
   DoublageHistoriqueItem,
   DoublageHistoriqueResponse,
   DoublageSauvegardeView,
@@ -135,6 +136,10 @@ export interface DoublageSauvegardeStore {
     utilisateurId: string,
     pagination: { skip: number; take: number }
   ): Promise<{ items: DoublageSauvegarde[]; total: number }>;
+  /** Accessibilité de chaque sauvegarde, indexée par son identifiant. */
+  disponibilites(
+    sauvegardes: DoublageSauvegarde[]
+  ): Promise<Map<string, DisponibiliteDoublage>>;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -308,6 +313,8 @@ export async function chargerHistoriqueDoublages(
     take: pageSize,
   });
 
+  const disponibilites = await store.disponibilites(rows);
+
   // Résolution des extraits : une requête par extrait distinct de la page.
   const cache = new Map<string, ExtraitResumeHistorique | null>();
   const items: DoublageHistoriqueItem[] = [];
@@ -318,6 +325,7 @@ export async function chargerHistoriqueDoublages(
     const extrait = cache.get(row.extraitId) ?? null;
     items.push({
       ...toDoublageSauvegardeView(row),
+      disponibilite: disponibilites.get(row.id) ?? "DOUBLAGE_RETIRE",
       extraitTitre: extrait?.titre ?? null,
       extraitThumbnail: extrait?.thumbnail ?? null,
       extraitOrigine: extrait?.origine ?? null,

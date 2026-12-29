@@ -43,6 +43,8 @@ l'application construite (`npm run build` au préalable).
 | `espace-prive.spec.ts` | Favoris ; doublage sauvegardé, partagé et relu après expiration du job |
 | `moderation.spec.ts` | Signalement anonyme → retrait en modération |
 | `retrait.spec.ts` | Demande de retrait → rapport des délais |
+| `clavier.spec.ts` | Indicateur de focus, focus conservé après chaque action, envoi avant hydratation |
+| `petit-ecran.spec.ts` | 360 et 390 px : aucun débordement, page d'extrait, cibles tactiles |
 
 Tous sont actifs. Les comptes modérateurs sont créés par les parcours
 (`support/donnees.ts`, via la commande de changement de rôle).

@@ -266,4 +266,47 @@ describe("ImportForm", () => {
       /compression a échoué/i
     );
   });
+
+  it.each([
+    [
+      "413",
+      () =>
+        jsonResponse(
+          { error: "Le fichier dépasse la taille maximale autorisée (500 Mo)." },
+          { ok: false, status: 413 }
+        ),
+      /dépasse la taille maximale/i,
+    ],
+    [
+      "réseau coupé",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+      /impossible de contacter le serveur/i,
+    ],
+  ])("envoi refusé (%s) : message clair et nouvel essai possible", async (_cas, envoi, message) => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          upload: {
+            uploadUrl: "/api/media/upload/obj-4?sig=x&exp=1",
+            method: "PUT",
+            headers: {},
+            objectRef: "obj-4",
+            expiresAt: new Date().toISOString(),
+          },
+        })
+      )
+      .mockImplementationOnce(async () => envoi());
+    render(
+      <ImportForm fetchImpl={fetchImpl as unknown as typeof fetch} schedulePoll={immediateSchedule} />
+    );
+
+    await remplirChampsValides();
+    await userEvent.click(screen.getByRole("button", { name: /Importer cette vidéo/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("button", { name: /Importer cette vidéo/i })).toBeEnabled();
+  });
 });

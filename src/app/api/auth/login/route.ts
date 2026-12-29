@@ -12,6 +12,8 @@ import { createScryptPasswordHasher, type PasswordHasher } from "@/lib/password"
 import { buildSessionCookie, issueSession, resolveSessionTtlSeconds } from "@/lib/session";
 import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
 import { clientIp } from "@/lib/requestIp";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
+import { reponseTropDeRequetes } from "@/lib/reponsesAbus";
 
 /**
  * POST /api/auth/login — ST 4.2 « Connexion / déconnexion », découpage en
@@ -34,7 +36,8 @@ import { clientIp } from "@/lib/requestIp";
  *    `LOGIN_GENERIC_ERROR` — anti-énumération de comptes) ;
  *  - `403` `{ error }` : identifiants corrects mais compte suspendu ;
  *  - `429` `{ error }` + `Retry-After` : trop de tentatives **échouées**
- *    depuis la même IP.
+ *    depuis la même IP ;
+ *  - `503` `SERVICE_INDISPONIBLE` : base ou Redis coupé.
  *
  * Gestion des tentatives échouées : le compteur de rate limiting est
  * incrémenté à chaque requête, mais **remis à zéro sur une connexion
@@ -72,15 +75,16 @@ export async function POST(request: NextRequest) {
   const limiter = getRateLimiter();
   const ip = clientIp(request);
 
-  const decision = await limiter.check(ip);
-  if (!decision.allowed) {
-    return NextResponse.json(
-      { error: "Trop de tentatives de connexion. Réessayez dans quelques minutes." },
-      {
-        status: 429,
-        headers: { ...noStore, "Retry-After": String(Math.ceil(decision.retryAfterMs / 1000)) },
-      }
-    );
+  try {
+    const decision = await limiter.check(ip);
+    if (!decision.allowed) {
+      return reponseTropDeRequetes(
+        decision.retryAfterMs,
+        "Trop de tentatives de connexion. Réessayez dans quelques minutes."
+      );
+    }
+  } catch {
+    return reponseServiceIndisponible();
   }
 
   let body: unknown;
@@ -131,10 +135,7 @@ export async function POST(request: NextRequest) {
     if (err instanceof CompteSuspenduError) {
       return NextResponse.json({ error: err.message }, { status: 403, headers: noStore });
     }
-    // Détail technique non propagé au client (cf. `runDoublageJob`, ST 3.1).
-    return NextResponse.json(
-      { error: "La connexion a échoué. Réessayez plus tard." },
-      { status: 500, headers: noStore }
-    );
+    // Base ou Redis coupé ; le détail technique n'est pas propagé au client.
+    return reponseServiceIndisponible();
   }
 }

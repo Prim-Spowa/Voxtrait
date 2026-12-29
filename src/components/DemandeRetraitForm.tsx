@@ -160,7 +160,7 @@ export function DemandeRetraitForm({
       <div role="status" style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
         <p style={{ margin: 0 }}>
           Votre demande a bien été reçue. Notre équipe la traite dans les meilleurs
-          délais et vous répondra à l&apos;adresse indiquée.
+          délais.
         </p>
         {reference ? (
           <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>

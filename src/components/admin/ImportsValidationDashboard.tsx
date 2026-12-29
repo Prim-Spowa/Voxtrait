@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Dialog } from "@/components/ui/Dialog";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import {
   formaterDate,
@@ -46,6 +47,7 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
   const [refus, setRefus] = useState<ImportEnAttenteView | null>(null);
   const [motif, setMotif] = useState("");
   const [motifErreur, setMotifErreur] = useState<string | null>(null);
+  const zone = useGarderFocus<HTMLElement>();
 
   const charger = useCallback(async () => {
     setErreur(null);
@@ -125,9 +127,9 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
   if (items === null) return <p aria-busy="true">Chargement de la file…</p>;
 
   return (
-    <section aria-label="File des imports à valider" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+    <section ref={zone} aria-label="File des imports à valider" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
       {erreur ? <p role="alert">{erreur}</p> : null}
-      {message ? <p role="status">{message}</p> : null}
+      {message ? <p role="status" tabIndex={-1} data-focus-suite>{message}</p> : null}
 
       {items.length === 0 && !erreur ? (
         <Card>
@@ -137,7 +139,7 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
 
       {items.map((item) => (
         <Card key={item.id} as="article" aria-label={item.titre}>
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "var(--space-4)" }}>
+          <div className="deux-colonnes">
             <VideoPlayer source={item.source} url={item.urlSource} title={item.titre} />
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
               <h2 style={{ margin: 0, fontSize: "var(--text-subtitle)" }}>{item.titre}</h2>
@@ -150,7 +152,7 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
                 Importé le {formaterDate(item.dateImport)} par{" "}
                 {item.importeur
                   ? `${item.importeur.prenom} ${item.importeur.nom} (${item.importeur.email})`
-                  : "un compte supprimé"}
+                  : "un compte inconnu"}
               </p>
               <p style={META}>
                 {item.certificationDroitsLe

@@ -9,9 +9,15 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import { DoublageShareButtons } from "@/components/DoublageShareButtons";
 import {
   buildHistoriqueApiUrl,
+  type DisponibiliteDoublage,
   type DoublageHistoriqueItem,
   type DoublageHistoriqueResponse,
 } from "@/lib/doublageSauvegardeClient";
+import {
+  fetchAvecDelai,
+  messagePourReponse,
+  messagePourErreurReseau,
+} from "@/lib/serviceIndisponibleClient";
 
 /**
  * Listing de l'historique des doublages sauvegardés — ST 6.2 « Historique des
@@ -26,7 +32,10 @@ import {
  *    (ST 3.2), avec le lien public créé par
  *    `POST /api/doublages/sauvegardes/:id/partage` ;
  *  - **Doubler à nouveau** (ST 11.2) : lien vers `/extraits/:id` pour repartir
- *    de l'extrait vierge — masqué si l'extrait d'origine a disparu.
+ *    de l'extrait vierge.
+ *
+ * `disponibilite` borne les actions : extrait retiré → Rejouer et Télécharger
+ * seuls ; doublage retiré → aucune action, une mention.
  *
  * Habillage : mêmes conventions que `BibliothequeListing` (design system
  * « Doublure arcade ») — cartes à bordure dure, compteur en `Badge` mono,
@@ -95,11 +104,10 @@ function HistoriqueCard({
   // Verrou synchrone : deux clics dans le même rendu ne partent qu'une fois.
   const sharingRef = useRef(false);
   const titre = item.extraitTitre ?? "Extrait retiré";
-  // ST 11.2 : l'action « Doubler à nouveau » (retour à `/extraits/:id` pour
-  // repartir de l'extrait vierge) n'a de sens que si l'extrait d'origine est
-  // encore accessible. L'API renvoie `extraitTitre` `null` aussi bien pour un
-  // extrait supprimé que retiré par modération — dans les deux cas, pas de lien.
-  const peutRedoubler = item.extraitTitre !== null && Boolean(item.extraitId);
+  const disponibilite: DisponibiliteDoublage = item.disponibilite;
+  const doublageRetire = disponibilite === "DOUBLAGE_RETIRE";
+  // « Doubler à nouveau » (ST 11.2) et « Partager » exigent un extrait publié.
+  const extraitDisponible = disponibilite === "DISPONIBLE";
 
   // Le lien diffusé est celui de la page publique, créé à la demande ; jamais
   // `fichierUrl`, réservé au propriétaire.
@@ -117,19 +125,20 @@ function HistoriqueCard({
     setIsSharing(true);
     setShareError(null);
     try {
-      const res = await fetchImpl(
+      const res = await fetchAvecDelai(
+        fetchImpl,
         `/api/doublages/sauvegardes/${encodeURIComponent(item.id)}/partage`,
         { method: "POST" }
       );
       const body = await res.json().catch(() => null);
       if (!res.ok || !body?.partage?.shareUrl) {
-        setShareError(body?.error ?? `Le partage a échoué (${res.status}).`);
+        setShareError(messagePourReponse(res.status, body, "Le partage a échoué."));
         return;
       }
       setShareUrl(body.partage.shareUrl);
       setOpen("partager");
-    } catch {
-      setShareError("Le partage a échoué. Vérifiez votre connexion puis réessayez.");
+    } catch (err) {
+      setShareError(messagePourErreurReseau(err));
     } finally {
       sharingRef.current = false;
       setIsSharing(false);
@@ -151,6 +160,15 @@ function HistoriqueCard({
         </span>
       </div>
 
+      {disponibilite !== "DISPONIBLE" && (
+        <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+          {doublageRetire
+            ? "Ce doublage a été retiré : il n'est plus disponible."
+            : "L'extrait d'origine a été retiré : ce doublage ne peut plus être partagé."}
+        </p>
+      )}
+
+      {!doublageRetire && (
       <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
         <Button
           type="button"
@@ -174,25 +192,28 @@ function HistoriqueCard({
         {/* ST 11.2 : repartir de l'extrait vierge pour en refaire un doublage.
             Distinct de « Rejouer » (qui relit le doublage sauvegardé) — libellé
             explicite pour lever l'ambiguïté. Navigation vers une page : `<a>`. */}
-        {peutRedoubler && (
+        {extraitDisponible && item.extraitId && (
           <a href={`/extraits/${item.extraitId}`} style={LINK_BUTTON_STYLE}>
             <Icon name="mic" size={16} />
             Doubler à nouveau
           </a>
         )}
 
-        <Button
-          type="button"
-          size="sm"
-          icon="share-2"
-          variant={open === "partager" ? "primary" : "secondary"}
-          aria-pressed={open === "partager"}
-          disabled={isSharing}
-          onClick={() => void partager()}
-        >
-          {isSharing ? "Création du lien…" : "Partager"}
-        </Button>
+        {extraitDisponible && (
+          <Button
+            type="button"
+            size="sm"
+            icon="share-2"
+            variant={open === "partager" ? "primary" : "secondary"}
+            aria-pressed={open === "partager"}
+            disabled={isSharing}
+            onClick={() => void partager()}
+          >
+            {isSharing ? "Création du lien…" : "Partager"}
+          </Button>
+        )}
       </div>
+      )}
 
       {shareError && (
         <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
@@ -200,7 +221,7 @@ function HistoriqueCard({
         </p>
       )}
 
-      {open === "rejouer" && (
+      {!doublageRetire && open === "rejouer" && (
         <VideoPlayer
           source="UPLOAD"
           url={item.fichierUrl}
@@ -209,7 +230,7 @@ function HistoriqueCard({
         />
       )}
 
-      {open === "partager" && shareUrl && (
+      {extraitDisponible && open === "partager" && shareUrl && (
         <>
           <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
             Lien public : toute personne qui le reçoit peut voir ce doublage, sans compte.
@@ -237,15 +258,17 @@ export default function DoublageHistoriqueListing({
       setIsLoading(true);
       setError(null);
       try {
-        const res = await doFetch(buildHistoriqueApiUrl({ page }), { signal });
-        if (!res.ok) {
-          const body = await res.json().catch(() => null);
-          throw new Error(body?.error ?? `Erreur ${res.status}`);
+        const res = await fetchAvecDelai(doFetch, buildHistoriqueApiUrl({ page }));
+        const body = await res.json().catch(() => null);
+        // Page changée entre-temps : réponse périmée.
+        if (signal.aborted) return;
+        if (!res.ok || !body) {
+          setError(messagePourReponse(res.status, body, "Réessayez dans un instant."));
+          return;
         }
-        setData((await res.json()) as DoublageHistoriqueResponse);
+        setData(body as DoublageHistoriqueResponse);
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Erreur inconnue");
+        if (!signal.aborted) setError(messagePourErreurReseau(err));
       } finally {
         setIsLoading(false);
       }
@@ -296,7 +319,14 @@ export default function DoublageHistoriqueListing({
           }}
         >
           <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
-          Votre historique n&apos;a pas pu être chargé. ({error})
+          Votre historique n&apos;a pas pu être chargé. {error}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void load(new AbortController().signal)}
+          >
+            Réessayer
+          </Button>
         </p>
       )}
 

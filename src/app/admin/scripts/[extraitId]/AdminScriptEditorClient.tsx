@@ -250,7 +250,7 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
           Ajouter une ligne
         </h2>
         <Input id="texte-ligne" label="Texte de la réplique" value={texte} onChange={(e) => setTexte(e.target.value)} />
-        <div style={{ display: "flex", gap: "var(--space-3)" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)" }}>
           <Input
             id="debut-ligne"
             label="Début (s)"

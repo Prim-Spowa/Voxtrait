@@ -13,7 +13,9 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import type { ContenuModereView } from "@/lib/moderationClient";
 import type {
+  ContenuModereResolver,
   ContenuModerationGateway,
   CreerDecisionInput,
   DecisionModeration,
@@ -163,12 +165,112 @@ export function prismaContenuModerationGateway(): ContenuModerationGateway {
   };
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Adaptateur Prisma — contenu signalé (aperçu, statut, auteur)               */
+/* -------------------------------------------------------------------------- */
+
+interface CompteRow {
+  id: string;
+  prenom: string;
+  nom: string;
+  statut: string;
+}
+
+function toAuteur(compte: CompteRow | null): ContenuModereView["auteur"] {
+  if (!compte) return null;
+  const nom = `${compte.prenom} ${compte.nom}`.trim();
+  return { id: compte.id, nom: nom || compte.id, suspendu: compte.statut === "SUSPENDU" };
+}
+
+const SELECT_COMPTE = { id: true, prenom: true, nom: true, statut: true } as const;
+
+/**
+ * Résout le contenu d'un signalement. L'auteur est celui du CONTENU :
+ *  - extrait : `importeParId` ;
+ *  - doublage : `partage.utilisateurId`, sinon l'unique sauvegarde du job,
+ *    sinon `null` (jamais deviné). `contenuId` est un id de job (page
+ *    publique) ou, à défaut, un id de sauvegarde.
+ */
+export function prismaContenuModereResolver(): ContenuModereResolver {
+  async function compte(id: string | null | undefined): Promise<ContenuModereView["auteur"]> {
+    if (!id) return null;
+    return toAuteur(await prisma.utilisateur.findUnique({ where: { id }, select: SELECT_COMPTE }));
+  }
+
+  return {
+    async resoudre(type, id) {
+      if (type === "EXTRAIT") {
+        const extrait = await prisma.extrait.findUnique({
+          where: { id },
+          select: {
+            titre: true,
+            statut: true,
+            source: true,
+            urlSource: true,
+            importeParId: true,
+          },
+        });
+        if (!extrait) return null;
+        return {
+          titre: extrait.titre,
+          statut: extrait.statut,
+          auteur: await compte(extrait.importeParId),
+          apercu: extrait.urlSource
+            ? { source: extrait.source, url: extrait.urlSource }
+            : null,
+        };
+      }
+
+      let partage = await prisma.doublagePartage.findUnique({ where: { id } });
+      let sauvegardes = await prisma.doublage.findMany({
+        where: partage ? { jobId: id } : { OR: [{ id }, { jobId: id }] },
+        select: { utilisateurId: true, jobId: true, extraitId: true, statutModeration: true },
+        take: 2,
+      });
+      if (!partage && sauvegardes.length > 0) {
+        // `id` désignait une sauvegarde : on remonte au job pour trouver le partage
+        // et toutes ses sauvegardes.
+        const jobId = sauvegardes[0].jobId;
+        partage = await prisma.doublagePartage.findUnique({ where: { id: jobId } });
+        sauvegardes = await prisma.doublage.findMany({
+          where: { jobId },
+          select: { utilisateurId: true, jobId: true, extraitId: true, statutModeration: true },
+          take: 2,
+        });
+      }
+      if (!partage && sauvegardes.length === 0) return null;
+
+      const auteurId = partage?.utilisateurId ?? (sauvegardes.length === 1 ? sauvegardes[0].utilisateurId : null);
+      let titre = partage?.extraitTitre ?? null;
+      const extraitId = partage?.extraitId ?? sauvegardes[0]?.extraitId;
+      if (!titre && extraitId) {
+        titre =
+          (await prisma.extrait.findUnique({ where: { id: extraitId }, select: { titre: true } }))
+            ?.titre ?? null;
+      }
+      return {
+        titre,
+        statut: partage?.statutModeration ?? sauvegardes[0]?.statutModeration ?? null,
+        auteur: await compte(auteurId),
+        apercu: partage
+          ? { source: "UPLOAD", url: `/api/doublages/partages/${partage.id}/fichier` }
+          : null,
+      };
+    },
+  };
+}
+
 /** Stores nécessaires aux cas d'usage de `src/lib/moderation.ts`. */
 export function getModerationStores(): {
   signalements: SignalementStore;
   decisions: DecisionModerationStore;
+  contenus: ContenuModereResolver;
 } {
-  return { signalements: getSignalementStore(), decisions: prismaDecisionModerationStore() };
+  return {
+    signalements: getSignalementStore(),
+    decisions: prismaDecisionModerationStore(),
+    contenus: prismaContenuModereResolver(),
+  };
 }
 
 export function getContenuModerationGateway(): ContenuModerationGateway {

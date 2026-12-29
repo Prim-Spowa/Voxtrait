@@ -138,8 +138,9 @@ export function parseFileModerationQuery(
  *    sur le contenu ni le compte ;
  *  - `RETIRER_CONTENU` : le signalement est fondé → le contenu visé passe au
  *    statut `RETRAIT_MODERATION`, le signalement passe `RETENU` ;
- *  - `SUSPENDRE_COMPTE` : sanctionne le compte visé (`compteCibleId`) →
- *    `statut = SUSPENDU` ; si un `signalementId` est fourni, il passe `RETENU`.
+ *  - `SUSPENDRE_COMPTE` : sanctionne l'AUTEUR DU CONTENU signalé (déduit par
+ *    le serveur, jamais fourni par le navigateur) → `statut = SUSPENDU` ;
+ *    le signalement passe `RETENU`.
  */
 export type ActionModeration = "REJETER" | "RETIRER_CONTENU" | "SUSPENDRE_COMPTE";
 
@@ -154,17 +155,15 @@ export const COMMENTAIRE_MODERATION_MAX_LENGTH = 2000;
 
 export interface ActionModerationPayload {
   action: ActionModeration;
-  /** Signalement traité — requis pour `REJETER` et `RETIRER_CONTENU`. */
+  /** Signalement traité — requis pour les trois actions. */
   signalementId?: string;
-  /** Compte sanctionné — requis pour `SUSPENDRE_COMPTE`. */
-  compteCibleId?: string;
   /** Motivation de la décision (journalisée). Optionnel. */
   commentaire?: string;
 }
 
 /** Levée par `parseActionModerationPayload` — traduite en `400` par l'endpoint. */
 export class ActionModerationError extends Error {
-  readonly field?: "action" | "signalementId" | "compteCibleId" | "commentaire";
+  readonly field?: "action" | "signalementId" | "commentaire";
   constructor(message: string, field?: ActionModerationError["field"]) {
     super(message);
     this.name = "ActionModerationError";
@@ -176,15 +175,15 @@ export class ActionModerationError extends Error {
  * Parse et valide le corps de `POST /api/admin/moderation`.
  *
  *  - `action` obligatoire, dans `ACTIONS_MODERATION` ;
- *  - `signalementId` obligatoire pour `REJETER` / `RETIRER_CONTENU` ;
- *  - `compteCibleId` obligatoire pour `SUSPENDRE_COMPTE` ;
+ *  - `signalementId` obligatoire pour les trois actions ; un `compteCibleId`
+ *    éventuel est ignoré (le serveur déduit le compte du contenu signalé) ;
  *  - `commentaire` optionnel, ≤ `COMMENTAIRE_MODERATION_MAX_LENGTH` (trimé).
  */
 export function parseActionModerationPayload(body: unknown): ActionModerationPayload {
   if (typeof body !== "object" || body === null) {
     throw new ActionModerationError("Corps de requête invalide.");
   }
-  const { action, signalementId, compteCibleId, commentaire } = body as Record<
+  const { action, signalementId, commentaire } = body as Record<
     string,
     unknown
   >;
@@ -200,31 +199,16 @@ export function parseActionModerationPayload(body: unknown): ActionModerationPay
   }
   const actionValide = action as ActionModeration;
 
-  const besoinSignalement =
-    actionValide === "REJETER" || actionValide === "RETIRER_CONTENU";
-  let signalementIdValide: string | undefined;
-  if (besoinSignalement) {
-    if (typeof signalementId !== "string" || signalementId.trim() === "") {
-      throw new ActionModerationError(
-        "Le champ « signalementId » est requis pour cette action.",
-        "signalementId"
-      );
-    }
-    signalementIdValide = signalementId.trim();
-  } else if (typeof signalementId === "string" && signalementId.trim() !== "") {
-    signalementIdValide = signalementId.trim();
+  // Les trois actions portent sur un signalement. Le compte à suspendre n'est
+  // jamais lu dans le corps : le serveur le déduit de l'auteur du contenu
+  // signalé (un éventuel `compteCibleId` envoyé par le navigateur est ignoré).
+  if (typeof signalementId !== "string" || signalementId.trim() === "") {
+    throw new ActionModerationError(
+      "Le champ « signalementId » est requis pour cette action.",
+      "signalementId"
+    );
   }
-
-  let compteCibleIdValide: string | undefined;
-  if (actionValide === "SUSPENDRE_COMPTE") {
-    if (typeof compteCibleId !== "string" || compteCibleId.trim() === "") {
-      throw new ActionModerationError(
-        "Le champ « compteCibleId » est requis pour suspendre un compte.",
-        "compteCibleId"
-      );
-    }
-    compteCibleIdValide = compteCibleId.trim();
-  }
+  const signalementIdValide = signalementId.trim();
 
   let commentaireValide: string | undefined;
   if (commentaire !== undefined && commentaire !== null) {
@@ -247,7 +231,6 @@ export function parseActionModerationPayload(body: unknown): ActionModerationPay
   return {
     action: actionValide,
     signalementId: signalementIdValide,
-    compteCibleId: compteCibleIdValide,
     commentaire: commentaireValide,
   };
 }
@@ -272,6 +255,29 @@ export interface SignalementModereView {
   dateCreation: string;
   /** Nb total de signalements visant ce contenu (regroupement, ST 7.2). */
   nombreSignalementsContenu: number;
+  /**
+   * Contenu signalé, résolu par le serveur. `null` = contenu supprimé ou
+   * introuvable. L'`auteur` est l'auteur du CONTENU (jamais le signaleur,
+   * qui reste dans `auteurId`) : c'est lui que vise « Suspendre le compte ».
+   */
+  contenu: ContenuModereView | null;
+}
+
+export interface ContenuModereView {
+  titre: string | null;
+  /** Statut de modération du contenu (`VALIDE`, `RETRAIT_MODERATION`…). */
+  statut: string | null;
+  auteur: { id: string; nom: string; suspendu: boolean } | null;
+  apercu: { source: "UPLOAD" | "EMBED"; url: string } | null;
+}
+
+/** Code d'erreur renvoyé (409) quand le compte à suspendre est inconnu. */
+export const CODE_AUTEUR_INCONNU = "AUTEUR_INCONNU";
+
+/** Un contenu retiré (modération, ayant droit, admin) ou refusé n'est plus en ligne. */
+export function contenuEstRetire(contenu: ContenuModereView | null): boolean {
+  if (!contenu?.statut) return false;
+  return contenu.statut.startsWith("RETRAIT_") || contenu.statut === "REJETE";
 }
 
 export interface PaginationModeration {

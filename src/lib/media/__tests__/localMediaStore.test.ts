@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -12,6 +12,7 @@ import {
   resolveMediaStoreRoot,
   writeMediaObjectFromBuffer,
   writeMediaObjectFromStream,
+  MediaTropVolumineuxError,
 } from "@/lib/media/localMediaStore";
 
 let root: string;
@@ -82,6 +83,22 @@ describe("writeMediaObjectFromStream", () => {
 
     const object = await readMediaObject(ref);
     await expect(readFile(object!.path, "utf8")).resolves.toBe("partie1-partie2");
+  });
+});
+
+describe("writeMediaObjectFromStream — taille maximale (P4)", () => {
+  it("accepte un flux pile à la limite", async () => {
+    const flux = Readable.from([Buffer.alloc(4), Buffer.alloc(4)]);
+    await writeMediaObjectFromStream("imports/a/pile", flux, { maxBytes: 8 });
+    expect((await readMediaObject("imports/a/pile"))?.sizeBytes).toBe(8);
+  });
+
+  it("refuse un octet de trop sans rien laisser sur le disque", async () => {
+    const flux = Readable.from([Buffer.alloc(8), Buffer.alloc(1)]);
+    await expect(
+      writeMediaObjectFromStream("imports/a/trop", flux, { maxBytes: 8 })
+    ).rejects.toBeInstanceOf(MediaTropVolumineuxError);
+    expect(await readdir(path.join(resolveMediaStoreRoot(), "imports/a"))).toEqual([]);
   });
 });
 

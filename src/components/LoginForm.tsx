@@ -1,6 +1,12 @@
 "use client";
 
 import {
+  estServiceIndisponible,
+  fetchAvecDelai,
+  MESSAGE_SERVICE_INDISPONIBLE,
+  messagePourErreurReseau,
+} from "@/lib/serviceIndisponibleClient";
+import {
   useCallback,
   useMemo,
   useState,
@@ -9,6 +15,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { useHydrate } from "@/components/ui/useHydrate";
 import { PasswordField } from "@/components/ui/PasswordField";
 import {
   collectLoginErrors,
@@ -62,6 +69,7 @@ const CARD_STYLE: CSSProperties = {
 
 interface ApiErrorBody {
   error?: string;
+  code?: string;
 }
 
 export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
@@ -73,8 +81,11 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
   const [rememberMe, setRememberMe] = useState(false);
 
   const [status, setStatus] = useState<Status>("idle");
+  const pret = useHydrate();
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
+  // I3 : service coupé ou injoignable → le bouton propose « Réessayer ».
+  const [serviceKo, setServiceKo] = useState(false);
 
   const doFetch = useMemo(
     () => fetchImpl ?? (typeof fetch !== "undefined" ? fetch.bind(globalThis) : undefined),
@@ -96,7 +107,7 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
 
       setStatus("submitting");
       try {
-        const res = await doFetch("/api/auth/login", {
+        const res = await fetchAvecDelai(doFetch, "/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ email: email.trim(), password, rememberMe }),
@@ -110,6 +121,16 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
           return;
         }
 
+        if (estServiceIndisponible(res.status, data.code)) {
+          // I3 : panne de service ≠ identifiants refusés. Les champs sont
+          // conservés, le bouton devient « Réessayer ».
+          setGlobalError(MESSAGE_SERVICE_INDISPONIBLE);
+          setServiceKo(true);
+          setStatus("error");
+          return;
+        }
+
+        setServiceKo(false);
         if (res.status === 401) {
           setGlobalError(LOGIN_GENERIC_ERROR);
         } else if (res.status === 403) {
@@ -122,9 +143,10 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
           setGlobalError(data.error ?? `La connexion a échoué (${res.status}).`);
         }
         setStatus("error");
-      } catch {
+      } catch (err) {
         setStatus("error");
-        setGlobalError("Impossible de contacter le serveur. Vérifiez votre connexion.");
+        setServiceKo(true);
+        setGlobalError(messagePourErreurReseau(err));
       }
     },
     [validate, doFetch, email, password, rememberMe, onLoggedIn]
@@ -193,8 +215,8 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
         </p>
       )}
 
-      <Button type="submit" disabled={status === "submitting"}>
-        {status === "submitting" ? "Connexion…" : "Me connecter"}
+      <Button type="submit" disabled={!pret || status === "submitting"}>
+        {status === "submitting" ? "Connexion…" : serviceKo ? "Réessayer" : "Me connecter"}
       </Button>
 
       <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>

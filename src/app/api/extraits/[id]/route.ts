@@ -30,14 +30,17 @@ export async function GET(
 
   const extrait = await findVisibleExtraitById(prisma.extrait, extraitId);
   if (!extrait) {
-    return NextResponse.json({ error: "Extrait introuvable." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Extrait introuvable." },
+      { status: 404, headers: { "Cache-Control": "private, no-store" } }
+    );
   }
 
   return NextResponse.json(extrait, {
     headers: {
       // Même politique de cache que `GET /api/extraits` (ST 1.1) : extrait
       // public déjà validé, peu volatile.
-      "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+      "Cache-Control": "private, no-store",
     },
   });
 }

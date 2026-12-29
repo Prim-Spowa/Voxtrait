@@ -5,24 +5,32 @@
 import net from "node:net";
 import { execFileSync } from "node:child_process";
 import nextEnv from "@next/env";
+import { adresseService } from "./adresseService.mjs";
 
 // Mêmes fichiers `.env*` que l'application (cf. `scripts/loadEnv.ts`).
 nextEnv.loadEnvConfig(process.cwd(), true, { info: () => {}, error: console.error });
 
-/** Hôte et port PostgreSQL lus dans `DATABASE_URL`. */
+/** Adresse PostgreSQL de `DATABASE_URL`. */
 function adressePostgres() {
-  try {
-    const url = new URL(process.env.DATABASE_URL);
-    return { hote: url.hostname, port: Number(url.port || 5432) };
-  } catch {
-    console.log("\n⚠️  DATABASE_URL absente ou illisible (.env) : localhost:5432 testé par défaut.");
-    return { hote: "127.0.0.1", port: 5432 };
-  }
+  const adresse = adresseService(process.env.DATABASE_URL, 5432);
+  if (adresse) return adresse;
+  console.log("\n⚠️  DATABASE_URL absente ou illisible (.env) : localhost:5432 testé par défaut.");
+  return { hote: "127.0.0.1", port: 5432 };
+}
+
+/** Adresse Redis de `REDIS_URL` ; même repli que l'application si absente. */
+function adresseRedis() {
+  const repli = { hote: "127.0.0.1", port: 6379 };
+  if (!process.env.REDIS_URL) return repli;
+  const adresse = adresseService(process.env.REDIS_URL, 6379);
+  if (adresse) return adresse;
+  console.log("\n⚠️  REDIS_URL illisible (.env) : localhost:6379 testé par défaut.");
+  return repli;
 }
 
 const SERVICES = [
   { nom: "PostgreSQL", ...adressePostgres() },
-  { nom: "Redis", hote: "127.0.0.1", port: 6379 },
+  { nom: "Redis", ...adresseRedis() },
   { nom: "MinIO (S3)", hote: "127.0.0.1", port: 9000 },
 ];
 

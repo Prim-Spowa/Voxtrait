@@ -31,6 +31,8 @@ export interface DoublagePartageStore {
   enregistrer(partage: NouveauPartage): Promise<DoublagePartage>;
   /** Le partage ou une sauvegarde de ce job a été retiré. */
   estRetire(jobId: string): Promise<boolean>;
+  /** L'extrait existe et il est publié (`VALIDE`). */
+  extraitVisible(extraitId: string): Promise<boolean>;
   /** Le fichier appartient à un partage ou à une sauvegarde. */
   fichierConserve(ref: string): Promise<boolean>;
   vignetteExtrait(extraitId: string): Promise<string | null>;
@@ -67,7 +69,7 @@ export function urlFichierPartage(id: string): string {
   return `/api/doublages/partages/${encodeURIComponent(id)}/fichier`;
 }
 
-/** Partage lisible (ni absent, ni retiré), avec la ligne interne. */
+/** Partage lisible par tous (lui et son extrait publiés), avec la ligne interne. */
 export async function lirePartageActif(
   id: string,
   store: DoublagePartageStore = getDoublagePartageStore()
@@ -76,10 +78,10 @@ export async function lirePartageActif(
   if (!trimmed) return null;
   const partage = await store.get(trimmed);
   if (!partage || (await store.estRetire(partage.id))) return null;
-  return partage;
+  return (await store.extraitVisible(partage.extraitId)) ? partage : null;
 }
 
-/** `null` si le partage est absent ou retiré. */
+/** `null` si le partage est absent ou retiré, ou son extrait non publié. */
 export async function trouverPartagePublic(
   id: string,
   store: DoublagePartageStore = getDoublagePartageStore()
@@ -102,7 +104,9 @@ export async function partagerDepuisJob(
   job: DoublageJob,
   utilisateurId: string | null
 ): Promise<DoublagePartage> {
-  if (await store.estRetire(job.id)) throw new PartageRetireError(job.id);
+  if ((await store.estRetire(job.id)) || !(await store.extraitVisible(job.input.extraitId))) {
+    throw new PartageRetireError(job.id);
+  }
   if (!job.outputRef || !job.shareUrl) throw new PartageSansFichierError(job.id);
   return store.enregistrer({
     id: job.id,
@@ -120,7 +124,12 @@ export async function partagerDepuisSauvegarde(
   sauvegarde: DoublageSauvegarde,
   options: { baseUrl?: string | null; extraitTitre?: string | null }
 ): Promise<DoublagePartage> {
-  if (await store.estRetire(sauvegarde.jobId)) throw new PartageRetireError(sauvegarde.jobId);
+  if (
+    (await store.estRetire(sauvegarde.jobId)) ||
+    !(await store.extraitVisible(sauvegarde.extraitId))
+  ) {
+    throw new PartageRetireError(sauvegarde.jobId);
+  }
   const fichierRef = refDepuisUrlMedia(sauvegarde.fichierUrl);
   if (!fichierRef) throw new PartageSansFichierError(sauvegarde.jobId);
   return store.enregistrer({

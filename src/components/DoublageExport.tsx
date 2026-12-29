@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import { DoublageShareButtons } from "@/components/DoublageShareButtons";
 import type { RecordingResult } from "@/components/VoiceRecorder";
 import {
@@ -13,6 +14,13 @@ import {
   validateDoublageRequest,
   type DoublageJobView,
 } from "@/lib/doublageClient";
+import {
+  DELAI_SUIVI_FIGE_MS,
+  MESSAGE_SUIVI_FIGE,
+  fetchAvecDelai,
+  messagePourErreurReseau,
+  messagePourReponse,
+} from "@/lib/serviceIndisponibleClient";
 import { MON_ESPACE_HISTORIQUE_PATH } from "@/lib/doublageSauvegardeClient";
 import type { DoublageMixMode } from "@/lib/ffmpegCommand";
 
@@ -70,6 +78,8 @@ export interface DoublageExportProps {
   /** Déclenche le téléchargement du fichier — défaut : `<a download>` synthétique. */
   triggerDownload?: (url: string, filename: string) => void;
   onStatusChange?: (job: DoublageJobView) => void;
+  /** Horloge injectable (détection d'un suivi figé, I3) — défaut `Date.now`. */
+  now?: () => number;
 }
 
 type UiState = "idle" | "submitting" | "processing" | "done" | "error";
@@ -105,6 +115,7 @@ export function DoublageExport({
   cancelPoll,
   triggerDownload,
   onStatusChange,
+  now,
 }: DoublageExportProps) {
   const [uiState, setUiState] = useState<UiState>("idle");
   const [job, setJob] = useState<DoublageJobView | null>(null);
@@ -120,15 +131,31 @@ export function DoublageExport({
   const [sauvegardePending, setSauvegardePending] = useState(false);
   const [sauvegardeError, setSauvegardeError] = useState<string | null>(null);
 
+  // I3 : vrai quand le suivi d'un job existant a échoué (service coupé, délai,
+  // suivi figé) — « Réessayer » reprend alors le même job, sans renvoyer l'audio.
+  const [suiviInterrompu, setSuiviInterrompu] = useState(false);
+
+  // L'ordre compte : les zones internes rendent le focus avant le panneau.
+  const zonePartage = useGarderFocus();
+  const zoneSauvegarde = useGarderFocus();
+  const zone = useGarderFocus();
+
   const jobRef = useRef<DoublageJobView | null>(null);
+  const signatureRef = useRef<string>("");
+  const dernierChangementRef = useRef(0);
+  const nowRef = useRef(now ?? Date.now);
+  nowRef.current = now ?? Date.now;
   const pollHandleRef = useRef<number | null>(null);
   const attemptRef = useRef(0);
   const cancelledRef = useRef(false);
 
   const doFetch = fetchImpl ?? (typeof fetch !== "undefined" ? fetch : undefined);
-  const schedule =
-    schedulePoll ??
-    ((cb: () => void, ms: number) => setTimeout(cb, ms) as unknown as number);
+  const schedule = useMemo(
+    () =>
+      schedulePoll ??
+      ((cb: () => void, ms: number) => setTimeout(cb, ms) as unknown as number),
+    [schedulePoll]
+  );
   const cancel = cancelPoll ?? ((h: number) => clearTimeout(h));
   const download = triggerDownload ?? defaultTriggerDownload;
 
@@ -181,28 +208,51 @@ export function DoublageExport({
     async (id: string) => {
       if (cancelledRef.current || !doFetch) return;
       try {
-        const res = await doFetch(`/api/doublages/${encodeURIComponent(id)}`, {
+        const res = await fetchAvecDelai(doFetch, `/api/doublages/${encodeURIComponent(id)}`, {
           headers: { Accept: "application/json" },
         });
         if (!res.ok) {
-          throw new Error(
-            res.status === 404
-              ? "Le job de doublage a expiré ou n'existe plus."
-              : `Erreur serveur (${res.status}).`
-          );
+          const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+          if (res.status === 404) {
+            if (cancelledRef.current) return;
+            // Job disparu : rien à reprendre, on propose de régénérer.
+            setSuiviInterrompu(false);
+            setUiState("error");
+            setMessage("Le job de doublage a expiré ou n'existe plus.");
+            return;
+          }
+          throw new Error(messagePourReponse(res.status, body, `Erreur serveur (${res.status}).`));
         }
         const data = (await res.json()) as { job: DoublageJobView };
+        if (cancelledRef.current) return;
         applyJob(data.job);
 
         if (!isTerminalDoublageStatus(data.job.status) && !cancelledRef.current) {
+          // Suivi figé : ni statut ni progression ne bougent depuis trop longtemps.
+          const signature = `${data.job.status}:${data.job.progress}`;
+          const maintenant = nowRef.current();
+          if (signature !== signatureRef.current) {
+            signatureRef.current = signature;
+            dernierChangementRef.current = maintenant;
+          } else if (maintenant - dernierChangementRef.current >= DELAI_SUIVI_FIGE_MS) {
+            setSuiviInterrompu(true);
+            setUiState("error");
+            setMessage(MESSAGE_SUIVI_FIGE);
+            return;
+          }
           const delay = computeNextPollDelayMs(attemptRef.current);
           attemptRef.current += 1;
           pollHandleRef.current = schedule(() => void poll(id), delay);
         }
       } catch (err) {
         if (cancelledRef.current) return;
+        setSuiviInterrompu(true);
         setUiState("error");
-        setMessage(err instanceof Error ? err.message : "Erreur inattendue pendant le suivi du doublage.");
+        setMessage(
+          err instanceof Error && err.message && !(err instanceof TypeError)
+            ? err.message
+            : messagePourErreurReseau(err)
+        );
       }
     },
     [applyJob, doFetch, schedule]
@@ -226,6 +276,11 @@ export function DoublageExport({
     cancelledRef.current = false;
     attemptRef.current = 0;
     clearPendingPoll();
+    jobRef.current = null;
+    setJob(null);
+    setSuiviInterrompu(false);
+    signatureRef.current = "";
+    dernierChangementRef.current = nowRef.current();
     setMessage(null);
     setShareUrl(null);
     setShareError(null);
@@ -242,9 +297,15 @@ export function DoublageExport({
 
     try {
       const res = await doFetch("/api/doublages", { method: "POST", body: form });
-      const data = (await res.json().catch(() => ({}))) as { job?: DoublageJobView; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        job?: DoublageJobView;
+        error?: string;
+        code?: string;
+      };
       if (!res.ok || !data.job) {
-        throw new Error(data.error ?? `La demande d'export a échoué (${res.status}).`);
+        throw new Error(
+          messagePourReponse(res.status, data, `La demande d'export a échoué (${res.status}).`)
+        );
       }
       setUiState("processing");
       applyJob(data.job);
@@ -252,10 +313,29 @@ export function DoublageExport({
         void poll(data.job.id);
       }
     } catch (err) {
+      // L'enregistrement reste dans le parent : « Réessayer » le renvoie tel quel.
       setUiState("error");
-      setMessage(err instanceof Error ? err.message : "La demande d'export a échoué.");
+      setMessage(
+        err instanceof Error && err.message && !(err instanceof TypeError)
+          ? err.message
+          : messagePourErreurReseau(err)
+      );
     }
   }, [applyJob, clearPendingPoll, doFetch, extraitId, mode, poll, recording]);
+
+  const reprendreSuivi = useCallback(() => {
+    const id = jobRef.current?.id;
+    if (!id) return;
+    cancelledRef.current = false;
+    attemptRef.current = 0;
+    signatureRef.current = "";
+    dernierChangementRef.current = nowRef.current();
+    clearPendingPoll();
+    setSuiviInterrompu(false);
+    setMessage(null);
+    setUiState("processing");
+    void poll(id);
+  }, [clearPendingPoll, poll]);
 
   const publishShare = useCallback(async () => {
     const jobId = jobRef.current?.id;
@@ -263,18 +343,24 @@ export function DoublageExport({
     setSharePending(true);
     setShareError(null);
     try {
-      const res = await doFetch(`/api/doublages/${encodeURIComponent(jobId)}/partage`, {
+      const res = await fetchAvecDelai(doFetch, `/api/doublages/${encodeURIComponent(jobId)}/partage`, {
         method: "POST",
         headers: { Accept: "application/json" },
       });
-      const data = (await res.json().catch(() => ({}))) as { job?: DoublageJobView; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        job?: DoublageJobView;
+        error?: string;
+        code?: string;
+      };
       if (!res.ok || !data.job?.shareUrl) {
-        throw new Error(data.error ?? `Le partage a échoué (${res.status}).`);
+        throw new Error(messagePourReponse(res.status, data, `Le partage a échoué (${res.status}).`));
       }
       setShareUrl(data.job.shareUrl);
     } catch (err) {
       setShareError(
-        err instanceof Error ? err.message : "Le lien de partage n'a pas pu être généré."
+        err instanceof Error && !(err instanceof TypeError) && err.message
+          ? err.message
+          : messagePourErreurReseau(err)
       );
     } finally {
       setSharePending(false);
@@ -287,24 +373,27 @@ export function DoublageExport({
     setSauvegardePending(true);
     setSauvegardeError(null);
     try {
-      const res = await doFetch(`/api/doublages/${encodeURIComponent(jobId)}/sauvegarder`, {
+      const res = await fetchAvecDelai(doFetch, `/api/doublages/${encodeURIComponent(jobId)}/sauvegarder`, {
         method: "POST",
         headers: { Accept: "application/json" },
       });
       const data = (await res.json().catch(() => ({}))) as {
         sauvegarde?: { id: string };
         error?: string;
+        code?: string;
       };
       // `200` (déjà sauvegardé) et `201` (créée) sont tous deux un succès —
       // seule l'idempotence côté serveur (`sauvegarderDoublage`) distingue
       // les deux, sans conséquence pour l'affichage.
       if (!res.ok || !data.sauvegarde?.id) {
-        throw new Error(data.error ?? `La sauvegarde a échoué (${res.status}).`);
+        throw new Error(messagePourReponse(res.status, data, `La sauvegarde a échoué (${res.status}).`));
       }
       setSauvegardeId(data.sauvegarde.id);
     } catch (err) {
       setSauvegardeError(
-        err instanceof Error ? err.message : "Le doublage n'a pas pu être sauvegardé."
+        err instanceof Error && !(err instanceof TypeError) && err.message
+          ? err.message
+          : messagePourErreurReseau(err)
       );
     } finally {
       setSauvegardePending(false);
@@ -314,11 +403,13 @@ export function DoublageExport({
   const canExport =
     !exportIndisponible &&
     recording !== null &&
+    !(uiState === "error" && suiviInterrompu) &&
     (uiState === "idle" || uiState === "error" || uiState === "done");
   const busy = uiState === "submitting" || uiState === "processing";
   const progressPct = Math.round((job?.progress ?? 0) * 100);
 
   return (
+    <div ref={zone}>
     <Card
       variant="raised"
       padding="var(--space-5)"
@@ -342,7 +433,11 @@ export function DoublageExport({
 
       {canExport && recording && (
         <Button type="button" icon="download" onClick={() => void startExport()}>
-          {uiState === "done" ? "Régénérer et télécharger" : "Générer et télécharger le doublage"}
+          {uiState === "done"
+            ? "Régénérer et télécharger"
+            : uiState === "error"
+              ? "Réessayer l'export"
+              : "Générer et télécharger le doublage"}
         </Button>
       )}
 
@@ -366,7 +461,7 @@ export function DoublageExport({
       )}
 
       {uiState === "done" && job?.downloadUrl && (
-        <p role="status" style={{ margin: 0, color: "var(--text-secondary)" }}>
+        <p role="status" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--text-secondary)" }}>
           Votre doublage est prêt. Le téléchargement a démarré ; sinon,{" "}
           <a href={job.downloadUrl} download={job.downloadFilename}>
             cliquez ici
@@ -376,7 +471,7 @@ export function DoublageExport({
       )}
 
       {uiState === "done" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <div ref={zonePartage} style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
           {!shareUrl ? (
             <Button
               type="button"
@@ -389,7 +484,7 @@ export function DoublageExport({
             </Button>
           ) : (
             <>
-              <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+              <p tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
                 Lien public de partage — accessible sans compte. Indépendant de toute sauvegarde
                 privée.
               </p>
@@ -400,7 +495,7 @@ export function DoublageExport({
             </>
           )}
           {shareError && (
-            <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+            <p role="alert" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
               {shareError}
             </p>
           )}
@@ -410,7 +505,7 @@ export function DoublageExport({
       {/* Sauvegarde privée (ST 6.1) : uniquement pour un compte connecté —
           cf. note de dev DoublageExportProps.connecte. */}
       {uiState === "done" && connecte && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+        <div ref={zoneSauvegarde} style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
           {!sauvegardeId ? (
             <Button
               type="button"
@@ -422,13 +517,13 @@ export function DoublageExport({
               {sauvegardePending ? "Sauvegarde…" : "Sauvegarder dans mon espace"}
             </Button>
           ) : (
-            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+            <p tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
               Doublage sauvegardé en privé.{" "}
               <a href={MON_ESPACE_HISTORIQUE_PATH}>Voir mon espace</a>.
             </p>
           )}
           {sauvegardeError && (
-            <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+            <p role="alert" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
               {sauvegardeError}
             </p>
           )}
@@ -436,11 +531,18 @@ export function DoublageExport({
       )}
 
       {uiState === "error" && (
-        <p role="alert" style={{ margin: 0, color: "var(--state-danger)" }}>
+        <p role="alert" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--state-danger)" }}>
           {message}
         </p>
       )}
+
+      {uiState === "error" && suiviInterrompu && (
+        <Button type="button" icon="rotate-ccw" onClick={reprendreSuivi}>
+          Réessayer le suivi
+        </Button>
+      )}
     </Card>
+    </div>
   );
 }
 

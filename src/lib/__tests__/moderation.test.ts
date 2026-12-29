@@ -9,9 +9,12 @@ import {
   SignalementDejaTraiteError,
   SignalementIntrouvableError,
   suspendreCompte,
+  AuteurInconnuError,
+  type ContenuModereResolver,
   type ContenuModerationGateway,
   type DecisionModerationStore,
 } from "../moderation";
+import type { ContenuModereView } from "../moderationClient";
 import { type SignalementStore } from "../signalement";
 import { createInMemoryDecisionModerationStore } from "./fakes/moderation.fake";
 import { createInMemorySignalementStore } from "./fakes/signalement.fake";
@@ -30,6 +33,16 @@ let gateway: ContenuModerationGateway & {
   compteExiste: boolean;
 };
 
+/** Résolveur en mémoire : `contenuId` → contenu (absent = supprimé). */
+let contenusConnus: Map<string, ContenuModereView>;
+let contenus: ContenuModereResolver;
+
+const AUTEUR_A = { id: "user-A", nom: "Alice Auteur", suspendu: false };
+
+function contenuDe(auteur: ContenuModereView["auteur"], extra: Partial<ContenuModereView> = {}): ContenuModereView {
+  return { titre: "Titre", statut: "VALIDE", auteur, apercu: null, ...extra };
+}
+
 let horloge = 0;
 function now() {
   return new Date(2026, 8, 4, 10, 0, horloge++);
@@ -37,6 +50,8 @@ function now() {
 
 beforeEach(() => {
   horloge = 0;
+  contenusConnus = new Map();
+  contenus = { resoudre: async (_type, id) => contenusConnus.get(id) ?? null };
   signalements = createInMemorySignalementStore(now);
   decisions = createInMemoryDecisionModerationStore(now);
   gateway = {
@@ -84,7 +99,7 @@ describe("listerFileModeration", () => {
       tri: "ANCIENNETE",
       page: 1,
       pageSize: 20,
-    });
+    }, contenus);
 
     expect(file.items.map((i) => i.id)).toEqual([s1.id]);
     expect(file.pagination.total).toBe(1);
@@ -97,7 +112,7 @@ describe("listerFileModeration", () => {
       tri: "ANCIENNETE",
       page: 1,
       pageSize: 20,
-    });
+    }, contenus);
     expect(file.items[0]).toMatchObject({ motif: "Propos haineux", auteurId: "user-3" });
   });
 
@@ -111,7 +126,7 @@ describe("listerFileModeration", () => {
       tri: "ANCIENNETE",
       page: 1,
       pageSize: 20,
-    });
+    }, contenus);
     const viral = file.items.filter((i) => i.contenuId === "viral");
     expect(viral).toHaveLength(2);
     expect(viral.every((i) => i.nombreSignalementsContenu === 2)).toBe(true);
@@ -125,7 +140,7 @@ describe("listerFileModeration", () => {
       tri: "RECENCE",
       page: 1,
       pageSize: 20,
-    });
+    }, contenus);
     expect(file.items.map((i) => i.id)).toEqual([s2.id, s1.id]);
   });
 
@@ -138,7 +153,7 @@ describe("listerFileModeration", () => {
       tri: "ANCIENNETE",
       page: 9,
       pageSize: 2,
-    });
+    }, contenus);
     // 3 signalements, pageSize 2 → 2 pages ; page 9 est ramenée à la page 2.
     expect(file.pagination).toMatchObject({ page: 2, totalPages: 2, total: 3 });
     expect(file.items).toHaveLength(1);
@@ -217,35 +232,132 @@ describe("retirerContenuSignale", () => {
   });
 });
 
-describe("suspendreCompte", () => {
-  it("suspend le compte et journalise, sans signalement rattaché", async () => {
-    const res = await suspendreCompte({ signalements, decisions }, gateway, {
-      compteCibleId: "user-9",
+describe("suspendreCompte — I2 : la cible est l'auteur du contenu, jamais le signaleur", () => {
+  it("A partage, B signale : A est suspendu, B reste actif", async () => {
+    contenusConnus.set("doublage-1", contenuDe(AUTEUR_A));
+    const s = await seed({ contenuType: "DOUBLAGE", contenuId: "doublage-1", auteurId: "user-B" });
+
+    const res = await suspendreCompte({ signalements, decisions, contenus }, gateway, {
+      signalementId: s.id,
       moderateurId: "mod-1",
     });
-    expect(gateway.comptesSuspendus).toEqual(["user-9"]);
-    expect(res.decision).toMatchObject({ action: "SUSPENSION_COMPTE", compteCibleId: "user-9" });
-    expect(res.signalement).toBeNull();
-  });
 
-  it("passe aussi le signalement rattaché à RETENU s'il est EN_ATTENTE", async () => {
-    const s = await seed({ auteurId: "user-9" });
-    const res = await suspendreCompte({ signalements, decisions }, gateway, {
-      compteCibleId: "user-9",
-      signalementId: s.id,
-      moderateurId: "m",
-    });
+    expect(gateway.comptesSuspendus).toEqual(["user-A"]);
+    expect(gateway.comptesSuspendus).not.toContain("user-B");
+    expect(res.decision).toMatchObject({ action: "SUSPENSION_COMPTE", compteCibleId: "user-A" });
     expect(res.signalement?.statut).toBe("RETENU");
   });
 
-  it("lève CompteModereIntrouvableError si le compte n'existe pas", async () => {
+  it("vaut aussi pour un signalement anonyme (auteurId null)", async () => {
+    contenusConnus.set("extrait-1", contenuDe(AUTEUR_A));
+    const s = await seed({ contenuType: "EXTRAIT", contenuId: "extrait-1", auteurId: null });
+
+    await suspendreCompte({ signalements, decisions, contenus }, gateway, {
+      signalementId: s.id,
+      moderateurId: "mod-1",
+    });
+    expect(gateway.comptesSuspendus).toEqual(["user-A"]);
+  });
+
+  it("contenu sans auteur connu : AuteurInconnuError, personne n'est suspendu ni journalisé", async () => {
+    contenusConnus.set("orphelin", contenuDe(null));
+    const s = await seed({ contenuId: "orphelin", auteurId: "user-B" });
+
+    await expect(
+      suspendreCompte({ signalements, decisions, contenus }, gateway, {
+        signalementId: s.id,
+        moderateurId: "m",
+      })
+    ).rejects.toBeInstanceOf(AuteurInconnuError);
+    expect(gateway.comptesSuspendus).toEqual([]);
+    expect(await decisions.page({ skip: 0, take: 10 })).toMatchObject({ total: 0 });
+    expect((await signalements.get(s.id))?.statut).toBe("EN_ATTENTE");
+  });
+
+  it("contenu supprimé : AuteurInconnuError (on ne se rabat jamais sur le signaleur)", async () => {
+    const s = await seed({ contenuId: "disparu", auteurId: "user-B" });
+    await expect(
+      suspendreCompte({ signalements, decisions, contenus }, gateway, {
+        signalementId: s.id,
+        moderateurId: "m",
+      })
+    ).rejects.toBeInstanceOf(AuteurInconnuError);
+    expect(gateway.comptesSuspendus).toEqual([]);
+  });
+
+  it("signalement inexistant : SignalementIntrouvableError", async () => {
+    await expect(
+      suspendreCompte({ signalements, decisions, contenus }, gateway, {
+        signalementId: "fantome",
+        moderateurId: "m",
+      })
+    ).rejects.toBeInstanceOf(SignalementIntrouvableError);
+  });
+
+  it("signalement déjà traité : le compte est tout de même suspendu, le statut est conservé", async () => {
+    contenusConnus.set("c", contenuDe(AUTEUR_A));
+    const s = await seed({ contenuId: "c", auteurId: "user-B" });
+    await signalements.setStatut(s.id, "REJETE");
+    const res = await suspendreCompte({ signalements, decisions, contenus }, gateway, {
+      signalementId: s.id,
+      moderateurId: "m",
+    });
+    expect(res.signalement?.statut).toBe("REJETE");
+    expect(gateway.comptesSuspendus).toEqual(["user-A"]);
+  });
+
+  it("lève CompteModereIntrouvableError si le compte de l'auteur n'existe plus", async () => {
+    contenusConnus.set("c", contenuDe(AUTEUR_A));
+    const s = await seed({ contenuId: "c" });
     gateway.compteExiste = false;
     await expect(
-      suspendreCompte({ signalements, decisions }, gateway, {
-        compteCibleId: "ghost",
+      suspendreCompte({ signalements, decisions, contenus }, gateway, {
+        signalementId: s.id,
         moderateurId: "m",
       })
     ).rejects.toBeInstanceOf(CompteModereIntrouvableError);
+  });
+});
+
+describe("listerFileModeration — contenu signalé (M2)", () => {
+  it("joint titre, auteur et aperçu ; contenu supprimé = null", async () => {
+    contenusConnus.set("vivant", {
+      titre: "Scène culte",
+      statut: "VALIDE",
+      auteur: AUTEUR_A,
+      apercu: { source: "EMBED", url: "https://www.youtube.com/embed/abcdefghijk" },
+    });
+    await seed({ contenuId: "vivant", auteurId: "user-B" });
+    await seed({ contenuId: "supprime" });
+
+    const file = await listerFileModeration(
+      signalements,
+      { statut: "EN_ATTENTE", tri: "ANCIENNETE", page: 1, pageSize: 20 },
+      contenus
+    );
+    const vivant = file.items.find((i) => i.contenuId === "vivant")!;
+    expect(vivant.contenu).toMatchObject({ titre: "Scène culte", auteur: AUTEUR_A });
+    expect(vivant.auteurId).toBe("user-B");
+    expect(file.items.find((i) => i.contenuId === "supprime")!.contenu).toBeNull();
+  });
+
+  it("résout une seule fois un contenu signalé plusieurs fois", async () => {
+    contenusConnus.set("viral", contenuDe(AUTEUR_A));
+    await seed({ contenuId: "viral" });
+    await seed({ contenuId: "viral" });
+    let appels = 0;
+    const compteur: ContenuModereResolver = {
+      resoudre: async (t, i) => {
+        appels++;
+        return contenus.resoudre(t, i);
+      },
+    };
+    await listerFileModeration(
+      signalements,
+      { statut: "EN_ATTENTE", tri: "ANCIENNETE", page: 1, pageSize: 20 },
+      compteur
+    );
+    expect(appels).toBe(1);
   });
 });
 

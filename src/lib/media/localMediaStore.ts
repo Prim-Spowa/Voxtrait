@@ -33,7 +33,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, open, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import type { Readable } from "node:stream";
+import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 /** Racine du stockage local — `MEDIA_STORAGE_DIR`, défaut `.data/media` (relatif à la racine du projet). */
@@ -48,6 +48,26 @@ export class InvalidMediaRefError extends Error {
     super(`Référence de fichier média invalide : "${ref}".`);
     this.name = "InvalidMediaRefError";
   }
+}
+
+/** Le flux dépasse la taille autorisée ; rien n'est conservé sur le disque. */
+export class MediaTropVolumineuxError extends Error {
+  constructor(readonly maxBytes: number) {
+    super(`Fichier supérieur à ${maxBytes} octets.`);
+    this.name = "MediaTropVolumineuxError";
+  }
+}
+
+/** Laisse passer au plus `maxBytes` octets : le bloc qui dépasse n'est pas écrit. */
+function limiteur(maxBytes: number): Transform {
+  let total = 0;
+  return new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      total += chunk.length;
+      if (total > maxBytes) callback(new MediaTropVolumineuxError(maxBytes));
+      else callback(null, chunk);
+    },
+  });
 }
 
 /**
@@ -104,13 +124,17 @@ export async function readMediaObject(ref: string): Promise<LocalMediaObject | n
  * un lecteur concurrent (ex. `ffprobe` déclenché juste après un upload encore
  * en cours) ne peut jamais voir un fichier à moitié écrit.
  */
-export async function writeMediaObjectFromStream(ref: string, source: Readable): Promise<void> {
+export async function writeMediaObjectFromStream(
+  ref: string,
+  source: Readable,
+  { maxBytes = Infinity }: { maxBytes?: number } = {}
+): Promise<void> {
   const filePath = resolveObjectPath(ref);
   await mkdir(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.${randomUUID()}.tmp`;
   const dest = createWriteStream(tmpPath);
   try {
-    await pipeline(source, dest);
+    await pipeline(source, limiteur(maxBytes), dest);
     await rename(tmpPath, filePath);
   } catch (err) {
     await rm(tmpPath, { force: true }).catch(() => {});
@@ -123,13 +147,18 @@ export async function writeMediaObjectFromBuffer(ref: string, data: Buffer): Pro
   const filePath = resolveObjectPath(ref);
   await mkdir(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.${randomUUID()}.tmp`;
-  const handle = await open(tmpPath, "w");
   try {
-    await handle.writeFile(data);
-  } finally {
-    await handle.close();
+    const handle = await open(tmpPath, "w");
+    try {
+      await handle.writeFile(data);
+    } finally {
+      await handle.close();
+    }
+    await rename(tmpPath, filePath);
+  } catch (err) {
+    await rm(tmpPath, { force: true }).catch(() => {});
+    throw err;
   }
-  await rename(tmpPath, filePath);
 }
 
 /**

@@ -24,6 +24,7 @@ import {
 // propre suite de tests déjà couverte par `lib/__tests__/videoPlayer.test.ts`.
 import { createFallbackClock, type FallbackClockHandle, type PlayerSource } from "@/lib/videoPlayer";
 import { Button } from "@/components/ui/Button";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 
 /**
  * Module d'enregistrement vocal synchronisé (ST 2.1).
@@ -73,6 +74,13 @@ export interface VoiceRecorderProps {
    * responsabilité de l'appelant.
    */
   onRequestVideoReset?: () => void;
+  /**
+   * Élément `<video>` du lecteur natif (D8, source `UPLOAD` seulement). Si
+   * fourni, lancer l'enregistrement lance aussi la vidéo, la position de départ
+   * est lue sur l'élément APRÈS `play()`, une pause de la vidéo met la voix en
+   * pause, et la fin de la voix met la vidéo en pause.
+   */
+  videoRef?: { current: HTMLVideoElement | null };
   style?: CSSProperties;
 
   // --- Points d'injection pour les tests (mêmes conventions que `VideoPlayer`
@@ -111,6 +119,7 @@ export function VoiceRecorder({
   onRecordingComplete,
   onError,
   onRequestVideoReset,
+  videoRef,
   style,
   getUserMedia,
   createMediaRecorder,
@@ -123,12 +132,24 @@ export function VoiceRecorder({
   const [result, setResult] = useState<RecordingResult | null>(null);
   const [audioObjectUrl, setAudioObjectUrl] = useState<string | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
+  // D8 : démarrage en cours (attente de `play()`), vidéo en pause ou terminée
+  // pendant la prise, lecture automatique refusée.
+  const [starting, setStarting] = useState(false);
+  const [videoPaused, setVideoPaused] = useState(false);
+  const [videoEnded, setVideoEnded] = useState(false);
+  const [playBlocked, setPlayBlocked] = useState(false);
+  const zone = useGarderFocus();
 
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorderLike | null>(null);
   const clockRef = useRef<FallbackClockHandle | null>(null);
   const startedAtVideoTimeRef = useRef(0);
   const elapsedRef = useRef(0);
+  // Incrémenté à chaque démarrage, arrêt ou remise à zéro : un `play()` encore
+  // en attente voit alors que sa prise a été abandonnée.
+  const takeRef = useRef(0);
+  const startingRef = useRef(false);
+  const detachVideoListenersRef = useRef<(() => void) | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -188,10 +209,11 @@ export function VoiceRecorder({
 
   useEffect(() => {
     return () => {
+      takeRef.current += 1;
+      detachVideoListenersRef.current?.();
       releaseStream();
       if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function releaseStream() {
@@ -231,22 +253,107 @@ export function VoiceRecorder({
     }
   }
 
-  function startRecording() {
-    const stream = streamRef.current;
-    if (!stream) return;
+  /** Retire les écouteurs posés sur la vidéo pendant la prise. */
+  function detachVideoListeners() {
+    detachVideoListenersRef.current?.();
+    detachVideoListenersRef.current = null;
+  }
 
-    const mimeType = pickSupportedMimeType(resolvedIsTypeSupported) ?? "";
-    const recorder = resolvedCreateRecorder(stream, mimeType ? { mimeType } : undefined);
-    recorderRef.current = recorder;
+  /** Met la vidéo en pause sans que ses écouteurs ne réagissent. */
+  function pauseVideo() {
+    detachVideoListeners();
+    videoRef?.current?.pause();
+  }
+
+  /**
+   * Pendant la prise, une pause de la vidéo met la voix en pause et sa reprise
+   * la relance : la voix reste calée sur le défilement de l'image. Une vidéo
+   * qui arrive à sa fin ne coupe pas la voix (la prise continue jusqu'à
+   * l'arrêt, le fichier s'arrête à la fin de la voix).
+   */
+  function attachVideoListeners(video: HTMLVideoElement) {
+    const onPause = () => {
+      if (video.ended) {
+        setVideoEnded(true);
+        return;
+      }
+      const recorder = recorderRef.current;
+      if (recorder?.state !== "recording") return;
+      recorder.pause?.();
+      clockRef.current?.pause();
+      setVideoPaused(true);
+    };
+    const onPlay = () => {
+      const recorder = recorderRef.current;
+      setVideoEnded(false);
+      if (recorder?.state !== "paused") return;
+      recorder.resume?.();
+      clockRef.current?.start();
+      setVideoPaused(false);
+    };
+    video.addEventListener("pause", onPause);
+    video.addEventListener("play", onPlay);
+    detachVideoListenersRef.current = () => {
+      video.removeEventListener("pause", onPause);
+      video.removeEventListener("play", onPlay);
+    };
+  }
+
+  async function startRecording() {
+    const stream = streamRef.current;
+    if (!stream || startingRef.current) return;
+
+    const take = ++takeRef.current;
+    const video = videoSource === "UPLOAD" ? (videoRef?.current ?? null) : null;
 
     // `currentVideoTime` est lu directement depuis les props (fermeture de ce
-    // rendu) : `startRecording` est recréée à chaque rendu et attachée telle
-    // quelle au bouton, donc toujours à jour au moment du clic — pas besoin
-    // d'indirection par ref ici (contrairement à l'horloge ci-dessus, câblée
-    // une seule fois dans un effet à portée plus large).
-    startedAtVideoTimeRef.current = currentVideoTime;
+    // rendu) : sans élément vidéo pilotable (source EMBED, ou aucun `videoRef`),
+    // c'est l'horodatage de l'horloge du parent au moment du clic.
+    let startAt = currentVideoTime;
+    let blocked = false;
 
-    startRecordingSession(recorder, currentVideoTime, mimeType, {
+    if (video) {
+      startingRef.current = true;
+      setStarting(true);
+      setPlayBlocked(false);
+      setVideoPaused(false);
+      setVideoEnded(false);
+      try {
+        await video.play();
+      } catch {
+        blocked = true;
+      }
+      startingRef.current = false;
+      setStarting(false);
+      if (take !== takeRef.current || streamRef.current !== stream) {
+        // Recommencer ou démontage pendant l'attente : prise abandonnée.
+        if (!blocked) video.pause();
+        return;
+      }
+      // Position lue sur la vidéo elle-même, après `play()` : l'état React du
+      // parent a un temps de retard (`timeupdate` ~250 ms) et `play()` sur une
+      // vidéo terminée repart de zéro.
+      startAt = video.currentTime;
+      setPlayBlocked(blocked);
+    }
+
+    const mimeType = pickSupportedMimeType(resolvedIsTypeSupported) ?? "";
+    let recorder: MediaRecorderLike;
+    try {
+      recorder = resolvedCreateRecorder(stream, mimeType ? { mimeType } : undefined);
+    } catch (err) {
+      if (video && !blocked) video.pause();
+      const description = describeMicrophoneError(err);
+      setMessage(description);
+      setStatus("error");
+      onError?.(description);
+      releaseStream();
+      return;
+    }
+    recorderRef.current = recorder;
+    startedAtVideoTimeRef.current = startAt;
+
+    startRecordingSession(recorder, startAt, mimeType, {
       onStop: (blob) => {
         const finalResult: RecordingResult = {
           blob,
@@ -260,12 +367,16 @@ export function VoiceRecorder({
         onRecordingComplete?.(finalResult);
       },
       onError: (description) => {
+        // Erreur d'enregistrement : la vidéo ne doit pas continuer seule.
+        pauseVideo();
         setMessage(description);
         setStatus("error");
         onError?.(description);
         releaseStream();
       },
     });
+
+    if (video && !blocked) attachVideoListeners(video);
 
     setElapsedSeconds(0);
     elapsedRef.current = 0;
@@ -275,9 +386,14 @@ export function VoiceRecorder({
   }
 
   function stopRecording() {
-    if (recorderRef.current?.state !== "recording") return;
+    const recorder = recorderRef.current;
+    if (!recorder || recorder.state === "inactive") return;
+    takeRef.current += 1;
     clockRef.current?.pause();
-    recorderRef.current.stop();
+    detachVideoListeners();
+    recorder.stop();
+    // Fin de la voix = pause de la vidéo, quelle que soit la cause de l'arrêt.
+    videoRef?.current?.pause();
     releaseStream();
   }
   stopRecordingRef.current = stopRecording;
@@ -322,6 +438,11 @@ export function VoiceRecorder({
    * `stopped`, où le recorder de la capture précédente est déjà `inactive`).
    */
   function resetRecording() {
+    takeRef.current += 1;
+    pauseVideo();
+    setPlayBlocked(false);
+    setVideoPaused(false);
+    setVideoEnded(false);
     stopRecordingSilently(recorderRef.current);
     recorderRef.current = null;
     releaseStream();
@@ -350,7 +471,28 @@ export function VoiceRecorder({
   }
 
   return (
-    <div style={{ ...PANEL_STYLE, ...style }} data-testid="voice-recorder">
+    <div ref={zone} style={{ ...PANEL_STYLE, ...style }} data-testid="voice-recorder">
+      {/* Toujours présente, sinon l'annonce est ignorée. Sans le chronomètre,
+          qui serait relu à chaque seconde. */}
+      <span className="sr-only" aria-live="polite" data-testid="annonce-enregistrement">
+        {status === "recording" ? "Enregistrement en cours." : ""}
+      </span>
+      {videoSource === "EMBED" &&
+        (status === "idle" ||
+          status === "requesting-permission" ||
+          status === "permission-denied" ||
+          status === "ready") && (
+          <p
+            role="note"
+            data-testid="voice-recorder-embed-avertissement"
+            style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-body-sm)" }}
+          >
+            Cet extrait vient de YouTube ou Vimeo : vous pouvez enregistrer votre voix et l&apos;écouter
+            seule, mais ni l&apos;export du doublage ni la réécoute synchronisée avec la vidéo ne sont
+            possibles.
+          </p>
+        )}
+
       {status === "idle" && (
         <Button type="button" icon="mic" onClick={() => void requestMicrophoneAccess()}>
           Activer le micro
@@ -366,20 +508,26 @@ export function VoiceRecorder({
       {status === "permission-denied" && (
         <div role="alert" style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
           <p style={{ margin: 0, color: "var(--state-danger)" }}>{message}</p>
-          <Button type="button" variant="secondary" icon="mic" onClick={() => void requestMicrophoneAccess()}>
+          <Button data-focus-suite type="button" variant="secondary" icon="mic" onClick={() => void requestMicrophoneAccess()}>
             Réessayer
           </Button>
         </div>
       )}
 
       {status === "ready" && (
-        <Button type="button" icon="mic" onClick={startRecording}>
-          Démarrer l&apos;enregistrement
+        <Button
+          data-focus-suite
+          type="button"
+          icon="mic"
+          disabled={starting}
+          onClick={() => void startRecording()}
+        >
+          {starting ? "Démarrage…" : "Démarrer l'enregistrement"}
         </Button>
       )}
 
       {status === "recording" && (
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
           <span
             data-testid="recording-indicator"
             style={{
@@ -394,21 +542,31 @@ export function VoiceRecorder({
             ● Enregistrement en cours — {formatElapsedLabel(elapsedSeconds)} /{" "}
             {formatElapsedLabel(maxDurationSeconds)}
           </span>
-          <Button type="button" variant="danger" icon="square" onClick={stopRecording}>
+          <Button data-focus-suite type="button" variant="danger" icon="square" onClick={stopRecording}>
             Arrêter l&apos;enregistrement
           </Button>
         </div>
       )}
 
+      {status === "recording" && (videoPaused || videoEnded || playBlocked) && (
+        <p role="status" data-testid="voice-recorder-video-etat" style={{ margin: 0, color: "var(--text-secondary)" }}>
+          {playBlocked
+            ? "Le navigateur a bloqué le démarrage automatique de la vidéo : lancez-la avec son bouton de lecture. Votre voix est enregistrée depuis la position affichée au départ."
+            : videoEnded
+              ? "La vidéo est terminée ; votre voix continue d'être enregistrée jusqu'à l'arrêt."
+              : "Vidéo en pause : l'enregistrement est en pause. Il reprendra avec la vidéo."}
+        </p>
+      )}
+
       {status === "error" && (
-        <p role="alert" style={{ margin: 0, color: "var(--state-danger)" }}>
+        <p role="alert" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--state-danger)" }}>
           {message}
         </p>
       )}
 
       {status === "stopped" && result && (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-          <p role="status" style={{ margin: 0, color: "var(--text-secondary)" }}>
+          <p role="status" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--text-secondary)" }}>
             Enregistrement terminé ({formatElapsedLabel(result.durationSeconds)}).
           </p>
 
@@ -421,7 +579,6 @@ export function VoiceRecorder({
 
           {videoSource === "UPLOAD" ? (
             <>
-              {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
               <video
                 ref={previewVideoRef}
                 src={videoUrl}

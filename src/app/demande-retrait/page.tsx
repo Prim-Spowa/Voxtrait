@@ -64,8 +64,7 @@ export default async function DemandeRetraitPage({
           </p>
           <p style={{ color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
             Votre demande est enregistrée puis examinée par notre équipe. En cas
-            de demande fondée, le contenu est retiré et vous êtes informé par
-            email. Les demandes manifestement abusives peuvent être écartées.
+            de demande fondée, le contenu est retiré. Les demandes manifestement abusives peuvent être écartées.
           </p>
         </header>
         <DemandeRetraitForm

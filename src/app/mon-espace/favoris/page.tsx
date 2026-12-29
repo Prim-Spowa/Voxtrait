@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import FavorisListing from "@/components/FavorisListing";
 import { Footer } from "@/components/nav/Footer";
 import { TopBar } from "@/components/nav/TopBar";
-import { readSessionFromCookieStore } from "@/lib/session";
+import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { buildLoginRedirectPath } from "@/lib/authGuard";
 import { MON_ESPACE_FAVORIS_PATH } from "@/lib/favoriClient";
 
@@ -16,7 +16,7 @@ import { MON_ESPACE_FAVORIS_PATH } from "@/lib/favoriClient";
  * Route réservée aux comptes (`/mon-espace/*`, cf. `src/lib/authGuard.ts` +
  * `src/middleware.ts`). Le middleware Edge fait déjà barrage en amont ; ce
  * garde-fou serveur (vérification cryptographique du jeton via
- * `readSessionFromCookieStore`) évite un rendu inutile si le cookie est
+ * `readActiveSessionFromCookieStore`) évite un rendu inutile si le cookie est
  * présent mais falsifié/expiré, et renvoie vers la connexion avec `?next=`
  * renseigné — même structure que `/mon-espace/historique` (ST 6.2).
  *
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function MesFavorisPage() {
-  const session = readSessionFromCookieStore(await cookies());
+  const session = await readActiveSessionFromCookieStore(await cookies());
   if (!session) {
     redirect(buildLoginRedirectPath(MON_ESPACE_FAVORIS_PATH));
   }

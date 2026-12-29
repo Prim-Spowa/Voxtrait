@@ -44,7 +44,6 @@ describe("parseActionModerationPayload", () => {
     expect(parseActionModerationPayload({ action: "REJETER", signalementId: " s1 " })).toEqual({
       action: "REJETER",
       signalementId: "s1",
-      compteCibleId: undefined,
       commentaire: undefined,
     });
     expect(() => parseActionModerationPayload({ action: "REJETER" })).toThrow(
@@ -62,12 +61,16 @@ describe("parseActionModerationPayload", () => {
     ).toMatchObject({ action: "RETIRER_CONTENU", signalementId: "s2", commentaire: "droits d'auteur manifestes" });
   });
 
-  it("SUSPENDRE_COMPTE exige compteCibleId, signalementId optionnel", () => {
-    expect(
-      parseActionModerationPayload({ action: "SUSPENDRE_COMPTE", compteCibleId: "u9" })
-    ).toMatchObject({ action: "SUSPENDRE_COMPTE", compteCibleId: "u9", signalementId: undefined });
+  it("SUSPENDRE_COMPTE exige signalementId et ignore un compteCibleId venu du navigateur", () => {
+    const payload = parseActionModerationPayload({
+      action: "SUSPENDRE_COMPTE",
+      signalementId: "s9",
+      compteCibleId: "signaleur-B",
+    });
+    expect(payload).toMatchObject({ action: "SUSPENDRE_COMPTE", signalementId: "s9" });
+    expect(payload).not.toHaveProperty("compteCibleId");
     expect(() =>
-      parseActionModerationPayload({ action: "SUSPENDRE_COMPTE" })
+      parseActionModerationPayload({ action: "SUSPENDRE_COMPTE", compteCibleId: "u9" })
     ).toThrow(ActionModerationError);
   });
 

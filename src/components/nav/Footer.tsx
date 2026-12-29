@@ -2,18 +2,15 @@
  * Port TypeScript de `components/nav/Footer.jsx` (design system Doublure).
  *
  * Les liens juridiques vivent ici et nulle part ailleurs : « pas de bandeau
- * permanent », mention discrète et factuelle (règle « Juridique »). Les cibles
- * pointent vers des pages non encore créées — elles seront branchées avec les
- * stories correspondantes (CGU, charte, signalement, retrait ayant droit).
+ * permanent », mention discrète et factuelle (règle « Juridique »).
+ *
+ * On ne liste que des pages qui existent. Confidentialité, mentions légales et
+ * contact seront ajoutés avec leurs pages (plan de finition, P10).
  */
 
 const LINKS = [
-  { label: "À propos", href: "/a-propos" },
   { label: "CGU", href: "/cgu" },
-  { label: "Charte fandub", href: "/charte-fandub" },
-  { label: "Signaler un contenu", href: "/signaler" },
-  { label: "Retrait ayant droit", href: "/retrait" },
-  { label: "Confidentialité", href: "/confidentialite" },
+  { label: "Retrait ayant droit", href: "/demande-retrait" },
 ];
 
 export function Footer() {

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { toImportJobView } from "@/lib/import";
 import { getImportJobStore } from "@/lib/stores/importJobStore";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 
 /**
  * GET /api/import/:id — ST 5.1, découpage en tâches point 3-4 (suivi
@@ -34,7 +35,14 @@ export async function GET(
     );
   }
 
-  const payload = await readActiveSessionFromCookieStore(await cookies());
+  let payload;
+  let job;
+  try {
+    payload = await readActiveSessionFromCookieStore(await cookies());
+    job = payload ? await getImportJobStore().get(id) : null;
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!payload) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour suivre un import." },
@@ -42,7 +50,6 @@ export async function GET(
     );
   }
 
-  const job = await getImportJobStore().get(id);
   if (!job || job.input.utilisateurId !== payload.sub) {
     return NextResponse.json(
       { error: "Job d'import introuvable ou expiré." },

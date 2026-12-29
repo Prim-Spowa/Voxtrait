@@ -8,6 +8,7 @@ import {
 } from "@/lib/doublage";
 import { origineSite, partagerDepuisJob, PartageRetireError } from "@/lib/doublagePartage";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
 import { getDoublagePartageStore } from "@/lib/stores/doublagePartageStore";
 
@@ -23,7 +24,8 @@ import { getDoublagePartageStore } from "@/lib/stores/doublagePartageStore";
  *
  * Idempotent : ré-appelée, elle renvoie la même URL sans rien modifier. Le
  * partage est aussi enregistré en base (`doublages_partages`) pour survivre à
- * l'expiration du job. `404` (job inconnu) · `409` (pas prêt, ou retiré).
+ * l'expiration du job. `404` (job inconnu) · `409` (pas prêt, ou retiré, ou
+ * extrait non publié) · `503` (session illisible).
  */
 export async function POST(request: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
@@ -32,16 +34,25 @@ export async function POST(request: NextRequest, { params: paramsPromise }: { pa
     return NextResponse.json({ error: "Identifiant de doublage manquant." }, { status: 400 });
   }
 
+  // Partage anonyme accepté : le compte n'est noté que s'il est connu. Une
+  // session illisible (service coupé) n'est pas un visiteur anonyme : le
+  // partage perdrait son auteur.
+  let session;
+  try {
+    session = await readActiveSessionFromCookieStore(await cookies());
+  } catch {
+    return reponseServiceIndisponible();
+  }
+
   try {
     const partages = getDoublagePartageStore();
     if (await partages.estRetire(id)) throw new PartageRetireError(id);
-    const job = await publishDoublageJob(getDoublageJobStore(), id, {
-      baseUrl: origineSite(request),
-    });
-    // Partage anonyme accepté : le compte n'est noté que s'il est connu.
-    const session = await cookies()
-      .then(readActiveSessionFromCookieStore)
-      .catch(() => null);
+    const jobs = getDoublageJobStore();
+    const existant = await jobs.get(id);
+    if (existant && !(await partages.extraitVisible(existant.input.extraitId))) {
+      throw new PartageRetireError(id);
+    }
+    const job = await publishDoublageJob(jobs, id, { baseUrl: origineSite(request) });
     await partagerDepuisJob(partages, job, session?.sub ?? null);
     return NextResponse.json(
       { job: toDoublageJobView(job) },

@@ -1,0 +1,96 @@
+/* Adaptations propres à l'application (M5 : clavier, petit écran). Hors de la
+   copie du design system. Ces propriétés ne doivent pas être redéclarées en
+   style en ligne, qui primerait sur les points de rupture. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.aller-au-contenu {
+  position: absolute;
+  top: -100px;
+  left: var(--space-3);
+  z-index: 20;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-card);
+  border: var(--border-hard);
+}
+.aller-au-contenu:focus { top: var(--space-2); }
+
+.barre-haute {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  min-height: var(--topbar-h);
+  padding: var(--space-2) var(--gutter-page);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.barre-compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-left: auto;
+  min-width: 0;
+}
+
+.bibliotheque { display: flex; align-items: stretch; flex: 1; min-width: 0; min-height: 0; }
+
+.page-extrait-grille {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.deux-colonnes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+audio { max-width: 100%; }
+
+/* La carte rogne ce qui dépasse : contour tracé à l'intérieur du lien. */
+.carte-lien:focus-visible { outline-offset: -3px; }
+
+@media (max-width: 860px) {
+  .page-extrait-grille { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gutter-page: var(--space-4);
+    --sidebar-w: 100%;
+  }
+  h1, h2, h3, code { overflow-wrap: anywhere; }
+  /* Sur plusieurs lignes, une barre collante mangerait l'écran. */
+  .barre-haute { position: static; }
+  .bibliotheque { flex-direction: column; }
+  .deux-colonnes { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Cibles tactiles. */
+@media (pointer: coarse) {
+  button:not([role="switch"]) { min-width: 44px; min-height: 44px; }
+  [role="switch"] { min-height: 24px; }
+  label:has([role="switch"]) { min-height: 44px; }
+  footer a,
+  a.cible-tactile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -18,6 +18,8 @@ import {
   type UtilisateurPublic,
 } from "@/lib/authClient";
 import { CGU_CASE_LABEL } from "@/lib/cgu";
+import { EVENEMENT_SESSION } from "@/lib/authClient";
+import { useHydrate } from "@/components/ui/useHydrate";
 
 /**
  * Formulaire d'inscription — ST 4.1 « Inscription », découpage en tâches
@@ -79,6 +81,7 @@ export function RegisterForm({ style, fetchImpl, onRegistered }: RegisterFormPro
   const [accepteCgu, setAccepteCgu] = useState(false);
 
   const [status, setStatus] = useState<Status>("idle");
+  const pret = useHydrate();
   const [fieldErrors, setFieldErrors] = useState<RegistrationFieldErrors & { confirmation?: string }>(
     {}
   );
@@ -136,6 +139,7 @@ export function RegisterForm({ style, fetchImpl, onRegistered }: RegisterFormPro
         if (res.status === 201 && data.utilisateur) {
           setStatus("success");
           setCreatedEmail(data.utilisateur.email);
+          window.dispatchEvent(new Event(EVENEMENT_SESSION));
           onRegistered?.(data.utilisateur);
           return;
         }
@@ -267,7 +271,7 @@ export function RegisterForm({ style, fetchImpl, onRegistered }: RegisterFormPro
         </p>
       )}
 
-      <Button type="submit" disabled={status === "submitting"}>
+      <Button type="submit" disabled={!pret || status === "submitting"}>
         {status === "submitting" ? "Création…" : "Créer mon compte"}
       </Button>
 

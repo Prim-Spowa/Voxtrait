@@ -8,6 +8,10 @@ import {
   IMPORT_UPLOAD_URL_TTL_SECONDS,
 } from "@/lib/import";
 import { createLocalSignedUploadUrlIssuer } from "@/lib/media/localObjectStorageAdapters";
+import { MAX_IMPORT_FILE_BYTES } from "@/lib/importClient";
+import { verifierTraitementDisponible } from "@/lib/media/jobQueues";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
+import { reponseFichierTropVolumineux, reponseTropDeRequetes } from "@/lib/reponsesAbus";
 
 /**
  * POST /api/import/upload-url — ST 5.1 « Import et compression vidéo »,
@@ -25,7 +29,9 @@ import { createLocalSignedUploadUrlIssuer } from "@/lib/media/localObjectStorage
  *    le client PUT ensuite le fichier directement vers `url`, puis appelle
  *    `POST /api/import` avec `objectRef` ;
  *  - `400` `{ error }` : corps illisible ou métadonnées invalides
- *    (format/taille — la durée est contrôlée après upload) ;
+ *    (format — la durée est contrôlée après upload) ;
+ *  - `413` `FICHIER_TROP_VOLUMINEUX` : taille annoncée au-delà de la limite ;
+ *  - `503` `SERVICE_INDISPONIBLE` : base, Redis ou worker coupé (évite un envoi inutile) ;
  *  - `401` / `403` `{ error }` : session absente / CGU non acceptées ;
  *  - `429` `{ error }` + `Retry-After` : trop de demandes depuis la même IP.
  *
@@ -46,20 +52,22 @@ function getRateLimiter() {
 export async function POST(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
 
-  const access = await resolveImportAccess();
-  if (!access.ok) {
-    return NextResponse.json({ error: access.error }, { status: access.status, headers: noStore });
-  }
-
-  const decision = await getRateLimiter().check(clientIp(request));
-  if (!decision.allowed) {
-    return NextResponse.json(
-      { error: "Trop de demandes d'import. Réessayez dans quelques minutes." },
-      {
-        status: 429,
-        headers: { ...noStore, "Retry-After": String(Math.ceil(decision.retryAfterMs / 1000)) },
-      }
-    );
+  let access;
+  try {
+    access = await resolveImportAccess();
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status, headers: noStore });
+    }
+    await verifierTraitementDisponible("import");
+    const decision = await getRateLimiter().check(clientIp(request));
+    if (!decision.allowed) {
+      return reponseTropDeRequetes(
+        decision.retryAfterMs,
+        "Trop de demandes d'import. Réessayez dans quelques minutes."
+      );
+    }
+  } catch {
+    return reponseServiceIndisponible();
   }
 
   let body: Record<string, unknown>;
@@ -75,6 +83,10 @@ export async function POST(request: NextRequest) {
   const filename = typeof body.filename === "string" ? body.filename : "";
   const contentType = typeof body.contentType === "string" ? body.contentType : "";
   const sizeBytes = Number(body.sizeBytes);
+
+  if (sizeBytes > MAX_IMPORT_FILE_BYTES) {
+    return reponseFichierTropVolumineux("Le fichier dépasse la taille maximale autorisée (500 Mo).");
+  }
 
   const issuer = createLocalSignedUploadUrlIssuer();
 

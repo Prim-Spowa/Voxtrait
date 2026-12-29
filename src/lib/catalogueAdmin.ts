@@ -10,10 +10,12 @@
 import type { CreerDecisionInput } from "@/lib/moderation";
 import { analyserUrlEmbed } from "@/lib/embedUrl";
 import {
-  CATALOGUE_ADMIN_LIMITE,
+  CATALOGUE_ADMIN_PAGE_SIZE,
   collecterErreursAjoutEmbed,
+  collecterErreursMetadonnees,
   validerMotifRefus,
   type AjoutEmbedErrors,
+  type CatalogueAdminResponse,
   type ExtraitAdminView,
   type ImportEnAttenteView,
   type StatutExtrait,
@@ -52,8 +54,23 @@ export interface CatalogueStore {
   trouver(id: string): Promise<ExtraitCatalogue | null>;
   /** Extraits d'un statut donné, les plus anciens d'abord. */
   listerParStatut(statut: StatutExtrait): Promise<ExtraitCatalogue[]>;
-  /** Tous statuts (ou un seul), titre contenant `q` (insensible à la casse), plus récents d'abord. */
-  rechercher(filtre: { statut?: StatutExtrait; q?: string; limite: number }): Promise<ExtraitCatalogue[]>;
+  /**
+   * Tous statuts (ou un seul), titre contenant `q` (insensible à la casse),
+   * plus récents d'abord (ordre stable), `limite` lignes après `decalage`.
+   */
+  rechercher(filtre: {
+    statut?: StatutExtrait;
+    q?: string;
+    limite: number;
+    decalage: number;
+  }): Promise<ExtraitCatalogue[]>;
+  /** Nombre d'extraits correspondant au même filtre (toutes pages). */
+  compter(filtre: { statut?: StatutExtrait; q?: string }): Promise<number>;
+  /** Met à jour titre, origine et type ; `false` si l'extrait n'existe pas. */
+  modifierMetadonnees(
+    id: string,
+    data: { titre: string; origine: Origine; type: TypeContenu }
+  ): Promise<boolean>;
   /**
    * Passe l'extrait à `vers` **seulement** si son statut actuel est dans
    * `depuis` (mise à jour conditionnelle : pas de double traitement
@@ -258,19 +275,49 @@ export async function refuserImport(
 
 export async function listerExtraitsAdmin(
   store: CatalogueStore,
-  filtre: { statut?: StatutExtrait; q?: string }
-): Promise<{ items: ExtraitAdminView[]; tronque: boolean }> {
+  filtre: { statut?: StatutExtrait; q?: string; page?: number }
+): Promise<CatalogueAdminResponse> {
   const q = filtre.q?.trim() || undefined;
-  // Une ligne de plus que la limite pour savoir si la liste est tronquée.
+  const pageSize = CATALOGUE_ADMIN_PAGE_SIZE;
+  const total = await store.compter({ statut: filtre.statut, q });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  // Une page hors limite renvoie la dernière page valide (suppression entre deux clics).
+  const page = Math.min(Math.max(1, Math.floor(filtre.page ?? 1)), totalPages);
   const items = await store.rechercher({
     statut: filtre.statut,
     q,
-    limite: CATALOGUE_ADMIN_LIMITE + 1,
+    limite: pageSize,
+    decalage: (page - 1) * pageSize,
   });
-  return {
-    items: items.slice(0, CATALOGUE_ADMIN_LIMITE).map(toExtraitAdminView),
-    tronque: items.length > CATALOGUE_ADMIN_LIMITE,
+  return { items: items.map(toExtraitAdminView), total, page, pageSize, totalPages };
+}
+
+/**
+ * C6 — titre, origine et type modifiables par un admin, avec la même
+ * validation que l'ajout. L'URL, le statut et l'importeur ne changent pas.
+ * @throws {AjoutEmbedInvalideError} champs invalides (→ 400 `fieldErrors`).
+ * @throws {ExtraitIntrouvableError} extrait inconnu (→ 404).
+ */
+export async function modifierExtraitAdmin(
+  store: CatalogueStore,
+  input: { extraitId: string; titre?: unknown; origine?: unknown; type?: unknown }
+): Promise<ExtraitAdminView> {
+  const brut = {
+    titre: typeof input.titre === "string" ? input.titre : "",
+    origine: typeof input.origine === "string" ? input.origine : "",
+    type: typeof input.type === "string" ? input.type : "",
   };
+  const erreurs = collecterErreursMetadonnees(brut);
+  if (Object.keys(erreurs).length > 0) throw new AjoutEmbedInvalideError(erreurs);
+
+  const ok = await store.modifierMetadonnees(input.extraitId, {
+    titre: brut.titre.trim(),
+    origine: brut.origine as Origine,
+    type: brut.type as TypeContenu,
+  });
+  const apres = ok ? await store.trouver(input.extraitId) : null;
+  if (!apres) throw new ExtraitIntrouvableError(input.extraitId);
+  return toExtraitAdminView(apres);
 }
 
 /** US 13.11 — publié ou en attente → `RETRAIT_ADMIN`, journalisé. */

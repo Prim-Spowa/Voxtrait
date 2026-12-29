@@ -3,6 +3,9 @@ import { cookies } from "next/headers";
 import { RoleInsuffisantError } from "@/lib/authz";
 import { exigerModerateur, NonAuthentifieError } from "@/lib/moderationAuth";
 import { prisma } from "@/lib/prisma";
+import { findVisibleExtraitById } from "@/lib/extraits";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
+import { estModerateur } from "@/lib/visibiliteMedia";
 import {
   InvalidScriptLigneError,
   createScriptLignes,
@@ -24,6 +27,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * message est géré côté composant de consultation (`ScriptSynchronise`), pas
  * côté API : le endpoint reste un simple contrat de données.
  *
+ * Extrait absent ou non `VALIDE` : `404`, sauf pour un modérateur (éditeur
+ * `/admin/scripts/:id`, ouvert aussi sur un extrait en attente ou retiré).
+ * Jamais mis en cache : un retrait doit agir tout de suite. `503` si la
+ * visibilité ne peut pas être vérifiée.
+ *
  * Source de données : Prisma/Postgres (ST 9.1 « Bascule intégrale sur
  * PostgreSQL » — même retrait de bascule que `GET /api/extraits`, ST 1.1 ;
  * jeu de données de démonstration injecté par `prisma/seed.ts`).
@@ -35,17 +43,26 @@ export async function GET(request: NextRequest, { params: paramsPromise }: { par
     return NextResponse.json({ error: "Identifiant d'extrait manquant." }, { status: 400 });
   }
 
+  let lisible: boolean;
+  try {
+    lisible =
+      (await findVisibleExtraitById(prisma.extrait, extraitId)) !== null ||
+      (await estModerateur(await cookies()));
+  } catch {
+    return reponseServiceIndisponible();
+  }
+  if (!lisible) {
+    return NextResponse.json(
+      { error: "Extrait introuvable." },
+      { status: 404, headers: { "Cache-Control": "private, no-store" } }
+    );
+  }
+
   const lignes = await listScriptLignes(prisma.scriptLigne, extraitId);
 
   return NextResponse.json(
     { extraitId, lignes },
-    {
-      headers: {
-        // Script d'un extrait déjà publié : lu fréquemment, peu volatile une
-        // fois importé — même politique de cache que `GET /api/extraits`.
-        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
-      },
-    }
+    { headers: { "Cache-Control": "private, no-store" } }
   );
 }
 

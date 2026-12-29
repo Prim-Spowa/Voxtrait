@@ -135,4 +135,15 @@ describe("FavoriButton", () => {
     rerender(<FavoriButton extraitId="mock-1" initialFavori fetchImpl={okFetch()} />);
     expect(screen.getByRole("button", { name: /retirer des favoris/i })).toBeInTheDocument();
   });
+
+  it("visiteur : lien vers la connexion qui ramène à la page, sans appel réseau", async () => {
+    const fetchImpl = okFetch();
+    render(<FavoriButton extraitId="e 1" initialFavori={false} connecte={false} fetchImpl={fetchImpl} />);
+
+    const lien = screen.getByRole("link", { name: /se connecter pour ajouter aux favoris/i });
+    // Hors routeur Next, repli sur la page de l'extrait.
+    expect(lien).toHaveAttribute("href", `/connexion?next=${encodeURIComponent("/extraits/e%201")}`);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
 });

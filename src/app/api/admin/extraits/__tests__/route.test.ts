@@ -63,8 +63,47 @@ describe("/api/admin/extraits (ST 13.4)", () => {
 
   it("liste avec filtres et rejette un statut inconnu", async () => {
     const res = await GET(req("/api/admin/extraits?q=pont"));
-    expect(await res.json()).toMatchObject({ items: [{ id: "pub" }], tronque: false });
+    expect(await res.json()).toMatchObject({ items: [{ id: "pub" }], total: 1, page: 1, pageSize: 50, totalPages: 1 });
     expect((await GET(req("/api/admin/extraits?statut=INCONNU"))).status).toBe(400);
+  });
+
+  it("C6 : pagine par 50 (page, total) et rejette une page invalide", async () => {
+    catalogue = creerCatalogueEnMemoire(
+      Array.from({ length: 120 }, (_, i) =>
+        extrait({ id: `n${String(i).padStart(3, "0")}`, statut: "VALIDE", dateCreation: new Date(2026, 0, 1, 0, 0, i) })
+      )
+    );
+    const p3 = await (await GET(req("/api/admin/extraits?page=3"))).json();
+    expect(p3).toMatchObject({ total: 120, page: 3, totalPages: 3 });
+    expect(p3.items).toHaveLength(20);
+    for (const mauvaise of ["0", "-1", "abc", "1.5"]) {
+      expect((await GET(req(`/api/admin/extraits?page=${mauvaise}`))).status).toBe(400);
+    }
+  });
+
+  it("C6 : PATCH { titre, origine, type } modifie l'extrait (200), refuse les valeurs invalides (400) et l'inconnu (404)", async () => {
+    const p = { params: Promise.resolve({ id: "pub" }) };
+    const ok = await PATCH(req("/x", "PATCH", { titre: " Pont de nuit ", origine: "US", type: "SERIE" }), p);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ id: "pub", titre: "Pont de nuit", origine: "US", type: "SERIE", statut: "VALIDE" });
+    expect(catalogue.lignes.get("pub")).toMatchObject({ titre: "Pont de nuit", origine: "US", type: "SERIE" });
+
+    const ko = await PATCH(req("/x", "PATCH", { titre: "", origine: "ZZ", type: "FILM" }), p);
+    expect(ko.status).toBe(400);
+    expect(Object.keys((await ko.json()).fieldErrors).sort()).toEqual(["origine", "titre"]);
+    expect(catalogue.lignes.get("pub")?.titre).toBe("Pont de nuit");
+
+    const inconnu = { params: Promise.resolve({ id: "ghost" }) };
+    expect((await PATCH(req("/x", "PATCH", { titre: "Ok", origine: "FR", type: "FILM" }), inconnu)).status).toBe(404);
+  });
+
+  it("C6 : la modification est réservée à un ADMIN (403) et ne change rien", async () => {
+    exigerRole.mockRejectedValue(new RoleInsuffisantError("ADMIN"));
+    const res = await PATCH(req("/x", "PATCH", { titre: "Piraté", origine: "FR", type: "FILM" }), {
+      params: Promise.resolve({ id: "pub" }),
+    });
+    expect(res.status).toBe(403);
+    expect(catalogue.lignes.get("pub")?.titre).toBe("Scène du pont");
   });
 
   it("ajoute un lien YouTube (201) et renvoie les erreurs par champ (400)", async () => {

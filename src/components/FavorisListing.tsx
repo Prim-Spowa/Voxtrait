@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ClipCard } from "@/components/ui/ClipCard";
@@ -12,6 +13,7 @@ import {
   type FavoriItem,
   type FavorisResponse,
 } from "@/lib/favoriClient";
+import { messagePourErreurReseau, messagePourReponse } from "@/lib/serviceIndisponibleClient";
 import { TYPE_LABELS, type Origine, type TypeContenu } from "@/types/extrait";
 
 /**
@@ -126,6 +128,7 @@ export default function FavorisListing({ fetchImpl }: FavorisListingProps = {}) 
   const [data, setData] = useState<FavorisResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const zone = useGarderFocus<HTMLElement>();
 
   const doFetch = fetchImpl ?? (typeof fetch !== "undefined" ? fetch : undefined);
 
@@ -138,12 +141,13 @@ export default function FavorisListing({ fetchImpl }: FavorisListingProps = {}) 
         const res = await doFetch(buildFavorisApiUrl({ page }), { signal });
         if (!res.ok) {
           const body = await res.json().catch(() => null);
-          throw new Error(body?.error ?? `Erreur ${res.status}`);
+          setError(messagePourReponse(res.status, body, "Réessayez dans un instant."));
+          return;
         }
         setData((await res.json()) as FavorisResponse);
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Erreur inconnue");
+        setError(messagePourErreurReseau(err));
       } finally {
         setIsLoading(false);
       }
@@ -177,6 +181,7 @@ export default function FavorisListing({ fetchImpl }: FavorisListingProps = {}) 
 
   return (
     <main
+      ref={zone}
       style={{
         flex: 1,
         width: "100%",
@@ -189,7 +194,8 @@ export default function FavorisListing({ fetchImpl }: FavorisListingProps = {}) 
       }}
     >
       <header style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0, fontSize: "var(--text-display-md)" }}>Mes favoris</h1>
+        {/* Reçoit le focus quand la carte retirée disparaît. */}
+        <h1 tabIndex={-1} data-focus-suite style={{ margin: 0, fontSize: "var(--text-display-md)" }}>Mes favoris</h1>
         {data ? <Badge>{total} {total > 1 ? "favoris" : "favori"}</Badge> : null}
       </header>
 
@@ -209,7 +215,10 @@ export default function FavorisListing({ fetchImpl }: FavorisListingProps = {}) 
           }}
         >
           <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
-          Vos favoris n&apos;ont pas pu être chargés. ({error})
+          Vos favoris n&apos;ont pas pu être chargés. {error}
+          <Button variant="secondary" size="sm" onClick={() => void load(new AbortController().signal)}>
+            Réessayer
+          </Button>
         </p>
       )}
 
