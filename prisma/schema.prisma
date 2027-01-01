@@ -60,6 +60,7 @@ enum ActionModeration {
   RESTAURATION_ADMIN
   SUPPRESSION_DEFINITIVE
   CHANGEMENT_ROLE
+  REACTIVATION_COMPTE
 }
 
 // Cycle de vie d'une demande de retrait émise par un ayant droit — cf. ST 7.3
@@ -516,4 +517,22 @@ model ScriptLigne {
   // (cf. `listScriptLignes` dans `src/lib/script.ts`).
   @@index([extraitId, timestampDebut])
   @@map("script_lignes")
+}
+
+/// Partage public d'un doublage. `id` est l'identifiant du job de génération :
+/// c'est lui que portent les liens `/doublage/:id` et les signalements. La
+/// ligne survit à l'expiration du job dans Redis.
+model DoublagePartage {
+  id               String           @id
+  extraitId        String           @map("extrait_id")
+  extraitTitre     String?          @map("extrait_titre")
+  /// Référence du fichier dans le stockage (`doublages/…/x.mp4`), pas une URL signée.
+  fichierRef       String           @map("fichier_ref")
+  shareUrl         String           @map("share_url")
+  utilisateurId    String?          @map("utilisateur_id")
+  statutModeration StatutModeration @default(VALIDE) @map("statut_moderation")
+  dateCreation     DateTime         @default(now()) @map("date_creation")
+
+  @@index([extraitId])
+  @@map("doublages_partages")
 }

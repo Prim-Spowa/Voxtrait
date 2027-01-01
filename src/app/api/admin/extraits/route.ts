@@ -1,15 +1,20 @@
 import type { NextRequest } from "next/server";
 import { avecRole, json, lireJson } from "@/lib/adminHttp";
 import { ajouterExtraitEmbed, listerExtraitsAdmin } from "@/lib/catalogueAdmin";
-import { estStatutExtrait, type CatalogueAdminResponse } from "@/lib/catalogueAdminClient";
+import {
+  estStatutExtrait,
+  lirePageCatalogue,
+  type CatalogueAdminResponse,
+} from "@/lib/catalogueAdminClient";
 import { getCatalogueStore } from "@/lib/stores/catalogueStore";
 import { prismaDecisionModerationStore } from "@/lib/stores/moderationStores";
 
 export const dynamic = "force-dynamic";
 
 /**
- * `GET /api/admin/extraits?statut=&q=` — tous les extraits, quel que soit
- * leur statut (ST 13.4, US 13.8). Réservé `ADMIN`.
+ * `GET /api/admin/extraits?statut=&q=&page=` — tous les extraits, quel que
+ * soit leur statut (ST 13.4, US 13.8), par pages de 50 :
+ * `200 { items, total, page, pageSize, totalPages }`. Réservé `ADMIN`.
  */
 export async function GET(request: NextRequest) {
   return avecRole("ADMIN", async () => {
@@ -18,9 +23,12 @@ export async function GET(request: NextRequest) {
     if (statut && !estStatutExtrait(statut)) {
       return json({ error: `Statut inconnu : ${statut}.` }, 400);
     }
+    const page = lirePageCatalogue(params.get("page"));
+    if (page === null) return json({ error: "Paramètre « page » invalide : entier ≥ 1 attendu." }, 400);
     const body: CatalogueAdminResponse = await listerExtraitsAdmin(getCatalogueStore(), {
       statut: statut && estStatutExtrait(statut) ? statut : undefined,
       q: params.get("q") ?? undefined,
+      page,
     });
     return json(body);
   });

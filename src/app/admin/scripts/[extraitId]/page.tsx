@@ -3,10 +3,12 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Footer } from "@/components/nav/Footer";
 import { TopBar } from "@/components/nav/TopBar";
+import { AdminNav } from "@/components/admin/AdminNav";
 import { buildLoginRedirectPath } from "@/lib/authGuard";
 import { RoleInsuffisantError } from "@/lib/authz";
 import { exigerModerateur, NonAuthentifieError } from "@/lib/moderationAuth";
 import { AdminScriptEditorClient } from "./AdminScriptEditorClient";
+import "@/styles/ecrans/admin.css";
 
 export const metadata: Metadata = {
   title: "Admin — Script synchronisé (ST 1.3)",
@@ -32,17 +34,18 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminScriptPage({ params: paramsPromise }: { params: Promise<{ extraitId: string }> }) {
   const params = await paramsPromise;
+  let role;
   try {
-    await exigerModerateur(await cookies());
+    ({ role } = await exigerModerateur(await cookies()));
   } catch (err) {
     if (err instanceof NonAuthentifieError) {
       redirect(buildLoginRedirectPath(`/admin/scripts/${encodeURIComponent(params.extraitId)}`));
     }
     if (err instanceof RoleInsuffisantError) {
       return (
-        <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+        <div className="frm-page">
           <TopBar />
-          <main style={{ flex: 1, padding: "var(--space-6)", maxWidth: 640, margin: "0 auto" }}>
+          <main className="frm-colonne frm-colonne--640">
             <h1>Accès refusé</h1>
             <p>
               L&apos;édition des scripts est réservée à l&apos;équipe de modération. Si vous
@@ -56,5 +59,14 @@ export default async function AdminScriptPage({ params: paramsPromise }: { param
     throw err;
   }
 
-  return <AdminScriptEditorClient extraitId={params.extraitId} />;
+  return (
+    <div className="frm-page">
+      <TopBar />
+      <div className="adm-nav-colonne">
+        <AdminNav role={role} />
+      </div>
+      <AdminScriptEditorClient extraitId={params.extraitId} />
+      <Footer />
+    </div>
+  );
 }

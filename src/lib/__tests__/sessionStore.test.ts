@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  createInMemorySessionStore,
-  createRedisSessionStore,
-  type SessionStore,
-} from "../sessionStore";
+import { createRedisSessionStore, type SessionStore } from "../sessionStore";
+import { createInMemorySessionStore } from "./fakes/sessionStore.fake";
 
 /**
  * ST 9.4 « Persistance des sessions et du rate limiting ».

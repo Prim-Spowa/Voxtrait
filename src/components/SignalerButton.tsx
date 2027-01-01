@@ -2,12 +2,15 @@
 
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
 } from "react";
 import { Button } from "@/components/ui/Button";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import {
   composeMotif,
   MOTIFS_SIGNALEMENT,
@@ -55,7 +58,6 @@ const PANEL_STYLE: CSSProperties = {
   border: "var(--border-hard)",
   borderRadius: "var(--radius-card)",
   boxShadow: "var(--shadow-hard-sm)",
-  maxWidth: 420,
 };
 
 const LABEL_STYLE: CSSProperties = {
@@ -90,6 +92,15 @@ export function SignalerButton({
 
   const motifSelectId = useId();
   const detailsId = useId();
+  const zone = useGarderFocus();
+  const motifRef = useRef<HTMLSelectElement>(null);
+  const etatPrecedent = useRef<Etat>("ferme");
+
+  // Le panneau prend le focus à l'ouverture (pas au retour d'un envoi en échec).
+  useEffect(() => {
+    if (etat === "ouvert" && etatPrecedent.current === "ferme") motifRef.current?.focus();
+    etatPrecedent.current = etat;
+  }, [etat]);
 
   const doFetch = useMemo(
     () => fetchImpl ?? (typeof fetch !== "undefined" ? fetch.bind(globalThis) : undefined),
@@ -146,40 +157,55 @@ export function SignalerButton({
 
   if (etat === "envoye") {
     return (
-      <p
-        role="status"
-        style={{
-          margin: 0,
-          fontSize: "var(--text-caption)",
-          color: "var(--text-secondary)",
-          ...style,
-        }}
-      >
-        Merci, votre signalement a été transmis à l&apos;équipe de modération.
-      </p>
+      <div ref={zone} style={style}>
+        <p
+          role="status"
+          tabIndex={-1}
+          data-focus-suite
+          className="anim-message"
+          style={{
+            margin: 0,
+            fontSize: "var(--text-caption)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          Merci, votre signalement a été transmis à l&apos;équipe de modération.
+        </p>
+      </div>
     );
   }
 
   if (etat === "ferme") {
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        icon="flag"
-        aria-expanded={false}
-        onClick={() => setEtat("ouvert")}
-        style={style}
-      >
-        Signaler
-      </Button>
+      <div ref={zone} style={style}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          icon="flag"
+          aria-expanded={false}
+          onClick={() => setEtat("ouvert")}
+        >
+          Signaler
+        </Button>
+      </div>
     );
   }
 
   const enEnvoi = etat === "envoi";
 
   return (
-    <div style={style}>
+    <div
+      ref={zone}
+      style={style}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || enEnvoi) return;
+        reset();
+        setEtat("ferme");
+        // Le premier bouton de la zone est celui qui ouvre le panneau.
+        e.currentTarget.querySelector("button")?.focus();
+      }}
+    >
       <Button
         type="button"
         variant="ghost"
@@ -194,7 +220,7 @@ export function SignalerButton({
         Signaler
       </Button>
 
-      <div style={PANEL_STYLE} data-testid="signaler-panel">
+      <div className="stu-signalement" style={PANEL_STYLE} data-testid="signaler-panel">
         {contenuTitre ? (
           <p style={{ margin: 0, fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
             Contenu signalé : <strong>{contenuTitre}</strong>
@@ -206,6 +232,7 @@ export function SignalerButton({
             Motif
           </label>
           <select
+            ref={motifRef}
             id={motifSelectId}
             value={motifId}
             disabled={enEnvoi}
@@ -237,10 +264,7 @@ export function SignalerButton({
         </div>
 
         {erreur ? (
-          <p
-            role="alert"
-            style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}
-          >
+          <p role="alert" className="stu-erreur alerte alerte--erreur anim-message">
             {erreur}
           </p>
         ) : null}

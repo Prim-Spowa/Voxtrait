@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFixedWindowRateLimiter } from "../rateLimit";
+import { createFixedWindowRateLimiter } from "./fakes/rateLimit.fake";
 
 // ST 4.1 — rate limiting de l'endpoint d'inscription (points d'attention :
 // « éviter les abus/bots »). Horloge injectée pour un test déterministe.

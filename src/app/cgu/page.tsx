@@ -23,29 +23,18 @@ export const metadata = {
 
 export default function CguPage() {
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div className="frm-page">
       <TopBar />
-      <main
-        style={{
-          flex: 1,
-          padding: "var(--space-7) var(--gutter-page)",
-        }}
-      >
-        <article style={{ maxWidth: 720, margin: "0 auto" }}>
-          <h1 style={{ marginTop: 0, fontSize: "var(--text-title)" }}>
-            Conditions générales d&apos;utilisation
-          </h1>
-          <p style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", fontSize: "var(--text-caption)" }}>
-            Version {CGU_VERSION}
-          </p>
+      <main className="frm-cgu-main">
+        <article className="frm-cgu entree">
+          <h1 className="frm-cgu__titre">Conditions générales d&apos;utilisation</h1>
+          <p className="frm-cgu__version">Version {CGU_VERSION}</p>
 
           {CGU_SECTIONS.map((section) => (
-            <section key={section.titre} style={{ marginTop: "var(--space-6)" }}>
-              <h2 style={{ fontSize: "var(--text-subtitle, var(--text-title))" }}>{section.titre}</h2>
+            <section key={section.titre} className="frm-cgu__section">
+              <h2>{section.titre}</h2>
               {section.paragraphes.map((paragraphe, index) => (
-                <p key={index} style={{ color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                  {paragraphe}
-                </p>
+                <p key={index}>{paragraphe}</p>
               ))}
             </section>
           ))}

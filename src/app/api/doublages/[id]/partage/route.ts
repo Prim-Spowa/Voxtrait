@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import {
   DoublageJobNotFoundError,
   DoublageJobNotReadyError,
   publishDoublageJob,
   toDoublageJobView,
 } from "@/lib/doublage";
+import { origineSite, partagerDepuisJob, PartageRetireError } from "@/lib/doublagePartage";
+import { readActiveSessionFromCookieStore } from "@/lib/session";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
+import { getDoublagePartageStore } from "@/lib/stores/doublagePartageStore";
 
 /**
  * POST /api/doublages/:id/partage — ST 3.2, découpage en tâches point 3 :
@@ -17,13 +22,10 @@ import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
  * publique `/doublage/:id`). Le frontend (`DoublageExport`) appelle cette
  * route quand l'utilisateur clique sur « Partager ».
  *
- * Idempotent : ré-appelée, elle renvoie la même URL sans rien modifier.
- *
- * ⚠️ Périmètre, cf. tête de `src/lib/doublage.ts` : le store de jobs est en
- * mémoire (`getDoublageJobStore`). Un lien public ne survit donc ni au
- * redémarrage du process, ni au-delà de l'expiration du job (TTL 15 min,
- * `pruneExpiredDoublageJobs`). La persistance réelle d'un doublage partagé
- * (modèle Prisma) est signalée en notes de dev ST 3.2.
+ * Idempotent : ré-appelée, elle renvoie la même URL sans rien modifier. Le
+ * partage est aussi enregistré en base (`doublages_partages`) pour survivre à
+ * l'expiration du job. `404` (job inconnu) · `409` (pas prêt, ou retiré, ou
+ * extrait non publié) · `503` (session illisible).
  */
 export async function POST(request: NextRequest, { params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
@@ -32,15 +34,37 @@ export async function POST(request: NextRequest, { params: paramsPromise }: { pa
     return NextResponse.json({ error: "Identifiant de doublage manquant." }, { status: 400 });
   }
 
+  // Partage anonyme accepté : le compte n'est noté que s'il est connu. Une
+  // session illisible (service coupé) n'est pas un visiteur anonyme : le
+  // partage perdrait son auteur.
+  let session;
   try {
-    const job = await publishDoublageJob(getDoublageJobStore(), id, {
-      baseUrl: resolvePublicBaseUrl(request),
-    });
+    session = await readActiveSessionFromCookieStore(await cookies());
+  } catch {
+    return reponseServiceIndisponible();
+  }
+
+  try {
+    const partages = getDoublagePartageStore();
+    if (await partages.estRetire(id)) throw new PartageRetireError(id);
+    const jobs = getDoublageJobStore();
+    const existant = await jobs.get(id);
+    if (existant && !(await partages.extraitVisible(existant.input.extraitId))) {
+      throw new PartageRetireError(id);
+    }
+    const job = await publishDoublageJob(jobs, id, { baseUrl: origineSite(request) });
+    await partagerDepuisJob(partages, job, session?.sub ?? null);
     return NextResponse.json(
       { job: toDoublageJobView(job) },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
+    if (err instanceof PartageRetireError) {
+      return NextResponse.json(
+        { error: "Ce doublage a été retiré et ne peut plus être partagé." },
+        { status: 409, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     if (err instanceof DoublageJobNotFoundError) {
       return NextResponse.json(
         { error: "Doublage introuvable ou expiré." },
@@ -54,23 +78,5 @@ export async function POST(request: NextRequest, { params: paramsPromise }: { pa
       );
     }
     return NextResponse.json({ error: "Le partage a échoué." }, { status: 500 });
-  }
-}
-
-/**
- * Origine publique du site pour construire l'URL de partage absolue.
- *
- * Priorité : `NEXT_PUBLIC_SITE_URL` (déploiement derrière un proxy/CDN où
- * l'origine vue par le serveur diffère de l'URL publique) → origine de la
- * requête. Retourne `null` si rien n'est exploitable : `resolveDoublageShareUrl`
- * retombe alors sur un chemin relatif.
- */
-function resolvePublicBaseUrl(request: NextRequest): string | null {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, "");
-  try {
-    return request.nextUrl.origin || null;
-  } catch {
-    return null;
   }
 }

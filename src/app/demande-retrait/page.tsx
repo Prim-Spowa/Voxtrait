@@ -39,33 +39,21 @@ export default async function DemandeRetraitPage({
   const contenuIdInitial = (Array.isArray(idRaw) ? idRaw[0] : idRaw) ?? undefined;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div className="frm-page">
       <TopBar />
-      <main
-        style={{
-          flex: 1,
-          width: "100%",
-          maxWidth: 760,
-          margin: "0 auto",
-          padding: "var(--space-6) var(--space-4)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-4)",
-        }}
-      >
-        <header>
-          <h1 style={{ margin: 0 }}>Demande de retrait de contenu</h1>
-          <p style={{ color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
+      <main className="frm-colonne frm-colonne--640 entree">
+        <header className="frm-entete">
+          <h1>Demande de retrait de contenu</h1>
+          <p>
             Ce formulaire est réservé aux titulaires de droits (ou à leurs
             représentants) souhaitant demander le retrait d&apos;un extrait ou
             d&apos;un doublage. Pour un signalement communautaire (contenu
             choquant, spam…), utilisez le bouton « Signaler » présent sur chaque
             contenu.
           </p>
-          <p style={{ color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
+          <p className="frm-entete__note">
             Votre demande est enregistrée puis examinée par notre équipe. En cas
-            de demande fondée, le contenu est retiré et vous êtes informé par
-            email. Les demandes manifestement abusives peuvent être écartées.
+            de demande fondée, le contenu est retiré. Les demandes manifestement abusives peuvent être écartées.
           </p>
         </header>
         <DemandeRetraitForm

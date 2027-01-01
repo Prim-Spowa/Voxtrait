@@ -45,14 +45,50 @@ export interface ScriptSynchroniseProps {
 const STAGE_STYLE: CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: "var(--space-3)",
-  padding: "var(--space-5) var(--space-6)",
+  gap: "var(--stu-interligne, var(--space-3))",
+  padding: "var(--stu-marge-v, var(--space-5)) var(--stu-marge-h, var(--space-6))",
   // ST 11.1 : cadre « scène » mutualisé (cf. `components/ui/stageSurface`) —
   // même habillage que `Prompter` du design system.
   ...STAGE_FRAME_STYLE,
   minHeight: 120,
   justifyContent: "center",
+  textAlign: "center",
+  overflowWrap: "anywhere",
 };
+
+/** Police de la réplique active ; `--stu-police` la réduit pendant la prise. */
+const REPLIQUE_STYLE: CSSProperties = {
+  margin: 0,
+  fontFamily: "var(--font-ui)",
+  fontWeight: "var(--weight-bold)",
+  fontSize: "var(--stu-police, var(--text-prompter))",
+  lineHeight: 1.15,
+  letterSpacing: "var(--tracking-tight)",
+};
+
+const SUIVANTE_STYLE: CSSProperties = {
+  margin: 0,
+  fontSize: "var(--text-prompter-next)",
+  color: "oklch(0.75 0.025 290)",
+  lineHeight: 1.3,
+};
+
+/**
+ * Copies invisibles de toutes les répliques, empilées sous l'active pendant la
+ * prise : le prompteur garde la hauteur de la plus longue. Le texte passe par
+ * le CSS (`data-texte`) pour n'exister qu'une fois dans la page.
+ */
+function Gabarits({ lignes }: { lignes: ScriptLigneDTO[] }) {
+  return lignes.map((ligne) => (
+    <span
+      key={`gabarit-${ligne.id}`}
+      aria-hidden="true"
+      className="stu-gabarit"
+      data-texte={ligne.texte}
+      style={REPLIQUE_STYLE}
+    />
+  ));
+}
 
 export function ScriptSynchronise({ lignes, time, style }: ScriptSynchroniseProps) {
   // Cas "pas de script disponible" (US 1.3, second critère d'acceptation) :
@@ -85,53 +121,27 @@ export function ScriptSynchronise({ lignes, time, style }: ScriptSynchroniseProp
   // US 1.3 — on n'invente pas de surbrillance sur une ligne qui ne correspond
   // pas à l'instant courant, mais on garde le cadre du prompteur visible pour
   // éviter un saut de mise en page à chaque silence.
-  if (!active) {
-    return (
-      <div
-        data-testid="script-synchronise"
-        style={{ ...STAGE_STYLE, ...style }}
-      >
-        <p
-          style={{
-            margin: 0,
-            fontSize: "var(--text-prompter-next)",
-            color: "var(--ink-500)",
-          }}
-        >
-          …
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div data-testid="script-synchronise" style={{ ...STAGE_STYLE, ...style }}>
-      <p
-        data-testid="script-synchronise-ligne-active"
-        style={{
-          margin: 0,
-          fontFamily: "var(--font-ui)",
-          fontWeight: "var(--weight-bold)",
-          fontSize: "var(--text-prompter)",
-          lineHeight: 1.15,
-          letterSpacing: "var(--tracking-tight)",
-          color: "var(--accent-tertiary)",
-        }}
-      >
-        {active.texte}
+      <div className="stu-repliques">
+        {active ? (
+          // `key` : le fondu rejoue à chaque réplique, sans déplacer le texte.
+          <p
+            key={active.id}
+            className="anim-replique"
+            data-testid="script-synchronise-ligne-active"
+            style={{ ...REPLIQUE_STYLE, color: "var(--accent-tertiary)" }}
+          >
+            {active.texte}
+          </p>
+        ) : (
+          <p style={SUIVANTE_STYLE}>…</p>
+        )}
+        <Gabarits lignes={lignes} />
+      </div>
+      <p className="stu-suivante" style={SUIVANTE_STYLE}>
+        {next?.texte}
       </p>
-      {next ? (
-        <p
-          style={{
-            margin: 0,
-            fontSize: "var(--text-prompter-next)",
-            color: "var(--ink-500)",
-            lineHeight: 1.3,
-          }}
-        >
-          {next.texte}
-        </p>
-      ) : null}
     </div>
   );
 }

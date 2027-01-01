@@ -3,6 +3,29 @@
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { IconButton } from "./IconButton";
 
+const FOCUSABLES =
+  "a[href], button, input, select, textarea, audio[controls], video[controls], [tabindex]";
+
+/** Tab et Maj+Tab restent dans le panneau (WAI-ARIA, dialogue modal). */
+function boucler(event: KeyboardEvent, panneau: HTMLElement) {
+  const elements = Array.from(panneau.querySelectorAll<HTMLElement>(FOCUSABLES)).filter(
+    (el) => el.tabIndex >= 0 && !el.matches(":disabled, [type=hidden]") && !el.closest("[hidden]")
+  );
+  const premier = elements[0];
+  const dernier = elements[elements.length - 1];
+  const actif = document.activeElement;
+  if (!premier) {
+    event.preventDefault();
+    panneau.focus();
+    return;
+  }
+  const dehors = actif === panneau || !panneau.contains(actif);
+  if (event.shiftKey ? dehors || actif === premier : actif === dernier || !panneau.contains(actif)) {
+    event.preventDefault();
+    (event.shiftKey ? dernier : premier).focus();
+  }
+}
+
 /**
  * Port TypeScript de `components/core/Dialog.jsx` (design system Doublure).
  *
@@ -10,7 +33,7 @@ import { IconButton } from "./IconButton";
  * - `position: fixed` (et non `absolute`) : l'app n'a pas de conteneur de
  *   positionnement dédié ; la maquette vit dans un cadre de démo.
  * - Ajout du motif ARIA complet : `aria-labelledby` sur le titre, fermeture
- *   par Échap, focus porté sur le dialogue à l'ouverture et restitué à
+ *   par Échap, Tab en boucle, focus porté sur le dialogue à l'ouverture et restitué à
  *   l'élément précédent à la fermeture.
  *
  * Le composant est non monté quand `open` est faux (il ne rend rien).
@@ -51,6 +74,7 @@ export function Dialog({
     panelRef.current?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Tab" && panelRef.current) boucler(event, panelRef.current);
       if (event.key === "Escape" && onCloseRef.current) {
         event.stopPropagation();
         onCloseRef.current();
@@ -70,17 +94,7 @@ export function Dialog({
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && onClose) onClose();
       }}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 40,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "var(--space-6)",
-        background: "var(--surface-overlay)",
-        backdropFilter: "blur(3px)",
-      }}
+      className="dialogue-voile"
     >
       <div
         ref={panelRef}
@@ -88,16 +102,8 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
-        style={{
-          width: "100%",
-          maxWidth: width,
-          background: "var(--surface-card)",
-          border: "var(--border-hard)",
-          borderRadius: "var(--radius-lg)",
-          boxShadow: "var(--shadow-overlay)",
-          outline: "none",
-          ...style,
-        }}
+        className="dialogue"
+        style={{ maxWidth: width, ...style }}
       >
         <header
           style={{

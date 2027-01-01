@@ -41,6 +41,7 @@ export interface SideNavProps {
   header?: ReactNode;
   /** Étiquette accessible de la colonne. */
   "aria-label"?: string;
+  className?: string;
   style?: CSSProperties;
 }
 
@@ -49,68 +50,40 @@ export function SideNav({
   selected = [],
   onToggle,
   header,
+  className,
   style,
   ...rest
 }: SideNavProps) {
   return (
     <nav
       aria-label={rest["aria-label"] ?? "Filtres du catalogue"}
-      style={{
-        width: "var(--sidebar-w)",
-        flex: "0 0 auto",
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-6)",
-        padding: "var(--space-5) var(--space-4)",
-        borderRight: "var(--border-hairline)",
-        background: "var(--surface-card)",
-        ...style,
-      }}
+      className={className ? `filtres ${className}` : "filtres"}
+      style={style}
     >
-      {header}
-      {groups.map((group) => (
-        <div
-          key={group.label}
-          style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}
-        >
-          <h5
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-micro)",
-              fontWeight: "var(--weight-bold)",
-              textTransform: "uppercase",
-              letterSpacing: "var(--tracking-caps)",
-              color: "var(--text-muted)",
-              margin: 0,
-            }}
-          >
-            {group.label}
-          </h5>
-          <ul
-            role="list"
-            style={{
-              listStyle: "none",
-              margin: 0,
-              padding: 0,
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "var(--space-2)",
-            }}
-          >
-            {group.items.map((item) => (
-              <li key={item.label} style={{ display: "flex" }}>
-                <Tag
-                  count={item.count}
-                  selected={selected.includes(item.label)}
-                  onClick={() => onToggle?.(item.label, group)}
-                >
-                  {item.label}
-                </Tag>
-              </li>
-            ))}
-          </ul>
+      {/* La colonne garde son fond sur toute la hauteur ; son contenu colle. */}
+      <div className="filtres-colle">
+        {header}
+        <div className="filtres-groupes">
+          {groups.map((group) => (
+            <div key={group.label} className="filtres-groupe">
+              <h5 className="filtres-titre">{group.label}</h5>
+              <ul role="list" className="filtres-liste">
+                {group.items.map((item) => (
+                  <li key={item.label}>
+                    <Tag
+                      count={item.count}
+                      selected={selected.includes(item.label)}
+                      onClick={() => onToggle?.(item.label, group)}
+                    >
+                      {item.label}
+                    </Tag>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
     </nav>
   );
 }

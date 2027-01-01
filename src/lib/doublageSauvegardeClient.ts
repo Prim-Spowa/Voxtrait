@@ -73,7 +73,11 @@ export const HISTORIQUE_PAGE_SIZE_MAX = 50;
  * l'affichage d'une carte. Les champs `extrait*` sont `null` si l'extrait a
  * depuis été retiré (modération) ou est introuvable.
  */
+export type DisponibiliteDoublage = "DISPONIBLE" | "EXTRAIT_RETIRE" | "DOUBLAGE_RETIRE";
+
 export interface DoublageHistoriqueItem extends DoublageSauvegardeView {
+  /** `DOUBLAGE_RETIRE` prime ; extrait absent ou non publié : `EXTRAIT_RETIRE`. */
+  disponibilite: DisponibiliteDoublage;
   extraitTitre: string | null;
   extraitThumbnail: string | null;
   extraitOrigine: string | null;

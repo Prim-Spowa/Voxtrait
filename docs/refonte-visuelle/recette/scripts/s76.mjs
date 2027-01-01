@@ -1,0 +1,53 @@
+// Parcours principal : bibliothèque (visiteur) → connexion → extrait → prise → export → partage → page partagée (sans compte)
+import { lancer, BASE, R, CAP, overflow, mdpRecette } from "./lib3.mjs";
+import { writeFileSync } from "node:fs";
+const [w, h] = [Number(process.argv[2] || 1280), Number(process.argv[3] || 720)];
+const b = await lancer();
+const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 500, isMobile: w < 500, permissions: ["microphone", "clipboard-read", "clipboard-write"] });
+const p = await c.newPage(); const err = [];
+p.on("pageerror", (e) => err.push("page: " + e.message.slice(0, 100))); p.on("console", (m) => { if (m.type() === "error") err.push(m.text().slice(0, 110)); });
+p.on("response", (r) => { if (r.status() >= 400 && r.url().includes("/api/")) err.push(`HTTP ${r.status()} ${r.url().replace(BASE, "")}`); });
+const etape = (n, ok, d = "") => console.log(`[${w}x${h}] ${ok ? "OK " : "KO "}${n} ${d}`);
+await p.goto(BASE + "/bibliotheque", { waitUntil: "load" }); await p.waitForSelector("article", { timeout: 30000 });
+etape("1 bibliothèque (visiteur)", (await p.locator("article").count()) > 0, `cartes=${await p.locator("article").count()} débord=${JSON.stringify(await overflow(p))}`);
+await p.screenshot({ path: `${CAP}/v3-parcours-1-bibliotheque-${w}.png` });
+await p.getByRole("link", { name: /Se connecter/ }).first().click(); await p.waitForURL(/connexion/, { timeout: 15000 }).catch(() => {});
+await p.locator("input").first().fill("membre.zoe@recette.test"); await p.locator("input[type=password]").fill(mdpRecette());
+await p.screenshot({ path: `${CAP}/v3-parcours-2-connexion-${w}.png` });
+await p.keyboard.press("Enter"); await p.waitForURL((u) => !/connexion/.test(u.pathname), { timeout: 20000 }).catch(() => {});
+await p.waitForTimeout(1500); const enTete = (await p.locator("header").innerText()).split("\n").join(" / ");
+etape("2 connexion (retour à la page d'origine, session ouverte)", enTete.includes("Se déconnecter"), p.url().replace(BASE, "") + " | en-tête: " + enTete.slice(0, 80));
+await p.goto(BASE + "/bibliotheque", { waitUntil: "load" }); await p.waitForSelector("article", { timeout: 30000 });
+const carte = p.locator("article", { hasText: /phare/i }).first(); await carte.scrollIntoViewIfNeeded();
+await carte.locator("a").first().click(); await p.waitForURL(/\/extraits\//, { timeout: 20000 }).catch(() => {});
+etape("3 page extrait", /\/extraits\//.test(p.url()), p.url().replace(BASE, ""));
+await p.waitForSelector("video", { timeout: 30000 }); await p.waitForTimeout(1200);
+await p.screenshot({ path: `${CAP}/v3-parcours-3-extrait-${w}.png` });
+await p.getByRole("button", { name: /Activer le micro/ }).click(); await p.waitForTimeout(1200);
+etape("4 micro activé", (await p.getByRole("button", { name: /Démarrer l.enregistrement/ }).count()) > 0);
+await p.getByRole("button", { name: /Démarrer l.enregistrement/ }).click(); await p.waitForTimeout(4500);
+etape("5 prise en cours", (await p.getByRole("button", { name: /Arrêter l.enregistrement/ }).count()) > 0, "chrono: " + (await p.locator("main").innerText()).match(/\d\d:\d\d \/ \d\d:\d\d/)?.[0]);
+await p.screenshot({ path: `${CAP}/v3-parcours-5-prise-${w}.png` });
+await p.getByRole("button", { name: /Arrêter l.enregistrement/ }).click(); await p.waitForTimeout(2500);
+etape("6 prise terminée", /Enregistrement terminé/.test(await p.locator("main").innerText()));
+await p.getByRole("button", { name: /Générer et télécharger/ }).click();
+let pret = false; for (let i = 0; i < 90; i++) { await p.waitForTimeout(1000); if (/Votre doublage est prêt/.test(await p.locator("main").innerText())) { pret = true; break; } }
+const lien = await p.locator("main a", { hasText: /cliquez ici/ }).first().getAttribute("href").catch(() => null);
+etape("7 export", pret, "lien de téléchargement: " + (lien || "").slice(0, 60));
+// le fichier exporté est-il un vrai MP4 non vide ?
+if (lien) { const r = await c.request.get(lien.startsWith("http") ? lien : BASE + lien); const buf = await r.body(); etape("7b fichier exporté", r.ok() && buf.length > 10000, `HTTP ${r.status()} ${buf.length} octets ${r.headers()["content-type"]} ftyp=${buf.slice(4, 8).toString()}`); }
+await p.screenshot({ path: `${CAP}/v3-parcours-7-export-${w}.png`, fullPage: true });
+await p.getByRole("button", { name: /Partager ce doublage/ }).click(); await p.getByRole("button", { name: /Copier le lien/ }).waitFor({ timeout: 20000 });
+await p.getByRole("button", { name: /Copier le lien/ }).click(); await p.waitForTimeout(500);
+const url = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+etape("8 lien de partage", /\/doublage\//.test(url), url);
+const id = url.split("/doublage/")[1]?.split(/[?#]/)[0]; if (id) writeFileSync(`${R}/shareid.txt`, id);
+const c2 = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 500, isMobile: w < 500 }); const q = await c2.newPage();
+await q.goto(url, { waitUntil: "load" }); await q.waitForSelector("video", { timeout: 30000 }); await q.waitForTimeout(1500);
+const txt = await q.locator("body").innerText();
+const lecture = await q.evaluate(async () => { const v = document.querySelector("video"); await new Promise((r) => (v.readyState >= 2 ? r() : v.addEventListener("loadeddata", r, { once: true }))); return { duree: v.duration, src: v.currentSrc.slice(0, 50), erreur: v.error ? v.error.code : null }; });
+etape("9 page partagée sans compte", !!lecture && !lecture.erreur, `vidéo ${JSON.stringify(lecture)} débord=${JSON.stringify(await overflow(q))} titre="${(await q.title()).slice(0, 40)}"`);
+console.log("   texte page partagée:", txt.replace(/\n+/g, " | ").slice(0, 260));
+await q.screenshot({ path: `${CAP}/v3-parcours-9-partage-${w}.png`, fullPage: true });
+etape("erreurs console/réseau", err.length === 0, JSON.stringify([...new Set(err)].slice(0, 5)));
+await b.close();

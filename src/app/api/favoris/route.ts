@@ -5,6 +5,7 @@ import { findExtraitById } from "@/lib/extraits";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { chargerFavoris, type ResolveExtraitResumeFavori } from "@/lib/favori";
 import { getFavoriStore } from "@/lib/stores/favoriStore";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 import { FavorisQueryError, parseFavorisQuery } from "@/lib/favoriClient";
 
 /**
@@ -27,13 +28,23 @@ import { FavorisQueryError, parseFavorisQuery } from "@/lib/favoriClient";
  *  - `400` : query params invalides ;
  *  - `401` : pas de session valide.
  *
+ *  - `503` : base ou sessions injoignables.
+ *
  * `Cache-Control: no-store` : contenu strictement personnel, jamais mis en cache.
  *
- * ⚠️ Périmètre : en mode `mock`, le store des favoris est en mémoire (perdu au
- * redémarrage) ; en mode `api`, il passe par `prisma.favori` (client à
- * régénérer, cf. README).
+ * Persistance : `prisma.favori` (client à régénérer après une évolution du
+ * schéma, cf. README).
  */
 export async function GET(request: NextRequest) {
+  try {
+    return await listerFavoris(request);
+  } catch (err) {
+    console.error(err);
+    return reponseServiceIndisponible();
+  }
+}
+
+async function listerFavoris(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
 
   const session = await readActiveSessionFromCookieStore(await cookies());

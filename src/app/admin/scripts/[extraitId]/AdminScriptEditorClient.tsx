@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { validateScriptLigneInput, type ScriptLigneInput } from "@/lib/scriptClient";
@@ -32,27 +32,6 @@ import type { ScriptLigneDTO, ScriptResponse } from "@/types/script";
 export interface AdminScriptEditorClientProps {
   extraitId: string;
 }
-
-const CARD_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-4)",
-  padding: "var(--space-5)",
-  background: "var(--surface-card)",
-  border: "var(--border-hard)",
-  borderRadius: "var(--radius-card)",
-};
-
-const TEXTAREA_STYLE: CSSProperties = {
-  width: "100%",
-  minHeight: 140,
-  padding: "var(--space-3)",
-  fontFamily: "var(--font-mono)",
-  fontSize: "var(--text-body-sm)",
-  border: "2px solid var(--border-medium)",
-  borderRadius: "var(--radius-control)",
-  resize: "vertical",
-};
 
 /** Représentation JSON attendue pour une ligne, dans le textarea d'import en masse. */
 const EXEMPLE_IMPORT = JSON.stringify(
@@ -198,44 +177,35 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
   }
 
   return (
-    <main
-      style={{
-        maxWidth: 720,
-        margin: "0 auto",
-        padding: "var(--space-6) var(--space-4)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-6)",
-      }}
-    >
-      <header style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-        <h1 style={{ margin: 0, fontSize: "var(--text-title)" }}>
-          Script — {extraitId} <span style={{ color: "var(--text-muted)" }}>(ST 1.3)</span>
+    <main className="frm-colonne frm-colonne--720 frm-admin-editeur">
+      <header className="frm-entete">
+        <h1>
+          Script — {extraitId} <span className="frm-entete__ref">(ST 1.3)</span>
         </h1>
       </header>
 
-      <section style={CARD_STYLE} aria-labelledby="script-existant">
-        <h2 id="script-existant" style={{ margin: 0, fontSize: "var(--text-subtitle)" }}>
+      <section className="frm-admin-section" aria-labelledby="script-existant">
+        <h2 id="script-existant" className="frm-admin-titre">
           Script existant
         </h2>
         {loadError ? (
-          <p role="alert" style={{ margin: 0, color: "var(--state-danger)" }}>
+          <p role="alert" className="alerte alerte--erreur frm-alerte">
             Impossible de charger le script existant ({loadError}).
           </p>
         ) : existing === null ? (
-          <p style={{ margin: 0, color: "var(--text-secondary)" }}>Chargement…</p>
+          <p className="frm-admin-texte">Chargement…</p>
         ) : existing.length === 0 ? (
-          <p style={{ margin: 0, color: "var(--text-secondary)" }}>
+          <p className="frm-admin-texte">
             Aucune ligne pour cet extrait pour le moment.
           </p>
         ) : (
           <ol
             data-testid="script-existant-liste"
-            style={{ margin: 0, padding: "0 0 0 var(--space-5)", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
+            className="frm-admin-lignes"
           >
             {existing.map((ligne) => (
-              <li key={ligne.id} style={{ fontSize: "var(--text-body-sm)" }}>
-                <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>
+              <li key={ligne.id}>
+                <span className="frm-admin-temps">
                   {ligne.timestampDebut.toFixed(1)}s–{ligne.timestampFin.toFixed(1)}s
                 </span>{" "}
                 {ligne.texte}
@@ -245,12 +215,12 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
         )}
       </section>
 
-      <section style={CARD_STYLE} aria-labelledby="saisie-ligne">
-        <h2 id="saisie-ligne" style={{ margin: 0, fontSize: "var(--text-subtitle)" }}>
+      <section className="frm-admin-section" aria-labelledby="saisie-ligne">
+        <h2 id="saisie-ligne" className="frm-admin-titre">
           Ajouter une ligne
         </h2>
         <Input id="texte-ligne" label="Texte de la réplique" value={texte} onChange={(e) => setTexte(e.target.value)} />
-        <div style={{ display: "flex", gap: "var(--space-3)" }}>
+        <div className="frm-deux-colonnes">
           <Input
             id="debut-ligne"
             label="Début (s)"
@@ -269,7 +239,7 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
           />
         </div>
         {formError ? (
-          <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-body-sm)" }}>
+          <p role="alert" className="frm-erreur-champ">
             {formError}
           </p>
         ) : null}
@@ -278,24 +248,24 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
         </Button>
       </section>
 
-      <section style={CARD_STYLE} aria-labelledby="import-masse">
-        <h2 id="import-masse" style={{ margin: 0, fontSize: "var(--text-subtitle)" }}>
+      <section className="frm-admin-section" aria-labelledby="import-masse">
+        <h2 id="import-masse" className="frm-admin-titre">
           Importer en masse (JSON)
         </h2>
-        <p style={{ margin: 0, fontSize: "var(--text-body-sm)", color: "var(--text-secondary)" }}>
+        <p className="frm-admin-texte">
           Coller un tableau JSON, ex. <code>{EXEMPLE_IMPORT}</code>
         </p>
-        <label htmlFor="bulk-json" style={{ fontSize: "var(--text-caption)", fontWeight: "var(--weight-semibold)" }}>
+        <label htmlFor="bulk-json" className="frm-label">
           Lignes au format JSON
         </label>
         <textarea
           id="bulk-json"
           value={bulkJson}
           onChange={(e) => setBulkJson(e.target.value)}
-          style={TEXTAREA_STYLE}
+          className="frm-controle frm-controle--zone frm-controle--mono"
         />
         {bulkError ? (
-          <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-body-sm)" }}>
+          <p role="alert" className="frm-erreur-champ">
             {bulkError}
           </p>
         ) : null}
@@ -304,20 +274,20 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
         </Button>
       </section>
 
-      <section style={CARD_STYLE} aria-labelledby="liste-attente">
-        <h2 id="liste-attente" style={{ margin: 0, fontSize: "var(--text-subtitle)" }}>
+      <section className="frm-admin-section" aria-labelledby="liste-attente">
+        <h2 id="liste-attente" className="frm-admin-titre">
           En attente d&apos;envoi ({pending.length})
         </h2>
         {pending.length === 0 ? (
-          <p style={{ margin: 0, color: "var(--text-secondary)" }}>Rien en attente pour l&apos;instant.</p>
+          <p className="frm-admin-texte">Rien en attente pour l&apos;instant.</p>
         ) : (
           <ol
             data-testid="liste-attente"
-            style={{ margin: 0, padding: "0 0 0 var(--space-5)", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
+            className="frm-admin-lignes"
           >
             {pending.map((ligne, i) => (
-              <li key={i} style={{ fontSize: "var(--text-body-sm)", display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
-                <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>
+              <li key={i} className="frm-admin-ligne-attente">
+                <span className="frm-admin-temps">
                   {ligne.timestampDebut.toFixed(1)}s–{ligne.timestampFin.toFixed(1)}s
                 </span>
                 {ligne.texte}
@@ -340,11 +310,7 @@ export function AdminScriptEditorClient({ extraitId }: AdminScriptEditorClientPr
         {submitMessage ? (
           <p
             role={submitState === "error" ? "alert" : "status"}
-            style={{
-              margin: 0,
-              color: submitState === "error" ? "var(--state-danger)" : "var(--state-success)",
-              fontSize: "var(--text-body-sm)",
-            }}
+            className={`alerte frm-alerte ${submitState === "error" ? "alerte--erreur" : "alerte--succes"}`}
           >
             {submitMessage}
           </p>

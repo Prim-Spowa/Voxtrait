@@ -16,7 +16,7 @@ import { findVisibleExtraitById } from "@/lib/extraits";
  *
  * Source de données : Prisma/Postgres, comme `GET /api/extraits` et
  * `GET /api/extraits/:id/script` (ST 9.1 « Bascule intégrale sur
- * PostgreSQL » — pas de bascule `DATA_SOURCE=mock` sur cet endpoint).
+ * PostgreSQL »).
  */
 export async function GET(
   _request: NextRequest,
@@ -30,14 +30,17 @@ export async function GET(
 
   const extrait = await findVisibleExtraitById(prisma.extrait, extraitId);
   if (!extrait) {
-    return NextResponse.json({ error: "Extrait introuvable." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Extrait introuvable." },
+      { status: 404, headers: { "Cache-Control": "private, no-store" } }
+    );
   }
 
   return NextResponse.json(extrait, {
     headers: {
       // Même politique de cache que `GET /api/extraits` (ST 1.1) : extrait
       // public déjà validé, peu volatile.
-      "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+      "Cache-Control": "private, no-store",
     },
   });
 }

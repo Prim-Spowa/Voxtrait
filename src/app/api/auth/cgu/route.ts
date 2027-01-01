@@ -7,6 +7,7 @@ import {
   type UtilisateurDelegate,
 } from "@/lib/auth";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 import { CGU_VERSION } from "@/lib/cgu";
 
 /**
@@ -27,7 +28,8 @@ import { CGU_VERSION } from "@/lib/cgu";
  *
  * Réponses :
  *  - `200` `{ utilisateur, version }` : acceptation enregistrée ;
- *  - `401` `{ error }` : pas de session valide, ou compte introuvable.
+ *  - `401` `{ error }` : pas de session valide, ou compte introuvable ;
+ *  - `503` : session impossible à vérifier (service coupé).
  *
  * Vérification cryptographique et de non-révocation du jeton via
  * `readActiveSessionFromCookieStore` (`node:crypto` + `lib/sessionStore.ts`,
@@ -36,7 +38,12 @@ import { CGU_VERSION } from "@/lib/cgu";
 export async function POST() {
   const noStore = { "Cache-Control": "no-store" };
 
-  const payload = await readActiveSessionFromCookieStore(await cookies());
+  let payload;
+  try {
+    payload = await readActiveSessionFromCookieStore(await cookies());
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!payload) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour accepter les CGU." },

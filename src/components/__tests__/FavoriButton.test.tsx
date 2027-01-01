@@ -135,4 +135,52 @@ describe("FavoriButton", () => {
     rerender(<FavoriButton extraitId="mock-1" initialFavori fetchImpl={okFetch()} />);
     expect(screen.getByRole("button", { name: /retirer des favoris/i })).toBeInTheDocument();
   });
+
+  it("visiteur : lien vers la connexion qui ramène à la page, sans appel réseau", async () => {
+    const fetchImpl = okFetch();
+    render(<FavoriButton extraitId="e 1" initialFavori={false} connecte={false} fetchImpl={fetchImpl} />);
+
+    const lien = screen.getByRole("link", { name: /se connecter pour ajouter aux favoris/i });
+    // Hors routeur Next, repli sur la page de l'extrait.
+    expect(lien).toHaveAttribute("href", `/connexion?next=${encodeURIComponent("/extraits/e%201")}`);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  describe("rebond d'ajout (M6)", () => {
+    const rebond = () => document.querySelector(".anim-favori");
+
+    it("n'anime rien au montage, que l'extrait soit favori ou non", () => {
+      const { unmount } = render(
+        <FavoriButton extraitId="mock-1" initialFavori={false} fetchImpl={okFetch()} />
+      );
+      expect(rebond()).toBeNull();
+      unmount();
+      render(<FavoriButton extraitId="mock-1" initialFavori fetchImpl={okFetch()} />);
+      expect(rebond()).toBeNull();
+    });
+
+    it("anime le bouton au clic qui ajoute, pas au clic qui retire", async () => {
+      render(<FavoriButton extraitId="mock-1" initialFavori={false} fetchImpl={okFetch()} />);
+
+      await userEvent.click(screen.getByRole("button", { name: /ajouter aux favoris/i }));
+      await waitFor(() => expect(rebond()).not.toBeNull());
+      expect(rebond()).toContainElement(screen.getByRole("button", { name: /retirer des favoris/i }));
+
+      await userEvent.click(screen.getByRole("button", { name: /retirer des favoris/i }));
+      await waitFor(() => expect(rebond()).toBeNull());
+    });
+
+    it("n'anime pas quand l'ajout échoue", async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: "Erreur serveur" }) });
+      render(<FavoriButton extraitId="mock-1" initialFavori={false} fetchImpl={fetchImpl} />);
+
+      await userEvent.click(screen.getByRole("button", { name: /ajouter aux favoris/i }));
+
+      await screen.findByRole("alert");
+      expect(rebond()).toBeNull();
+    });
+  });
 });

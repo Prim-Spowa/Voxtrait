@@ -109,10 +109,10 @@ export function toUtilisateurPublic(user: Utilisateur): UtilisateurPublic {
     email: user.email,
     statut: user.statut,
     // ST 7.2 — rôle applicatif. `?? "UTILISATEUR"` : garde-fou si la colonne
-    // n'est pas encore présente (client Prisma non régénéré / mock ancien).
+    // n'est pas encore présente (client Prisma non régénéré).
     role: user.role ?? "UTILISATEUR",
     // Mise à jour ST 4.1 — repli défensif si la colonne n'est pas encore
-    // présente (client Prisma non régénéré / mock ancien), même garde-fou
+    // présente (client Prisma non régénéré), même garde-fou
     // que `role` ci-dessus.
     nom: user.nom ?? "",
     prenom: user.prenom ?? "",

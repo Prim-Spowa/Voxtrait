@@ -8,16 +8,20 @@
  *   (ou `null` pour simuler un fichier introuvable).
  * - `createMockObjectStorageCleaner` : enregistre les références supprimées.
  * - `createMockVideoCompressor` : simule la compression sans lancer FFmpeg.
+ * - `createInMemoryImportJobStore` : `ImportJobStore` en mémoire.
  * - `createInMemoryExtraitLibraryWriter` : `ExtraitLibraryWriter` en mémoire.
  */
 
 import {
-  buildImportJobFfmpegArgs,
   type ExtraitLibraryWriter,
+  type ImportJob,
+  ImportJobNotFoundError,
+  type ImportJobStore,
   type ObjectStorageCleaner,
   type SignedUploadUrlIssuer,
   type UploadedVideoProbe,
   type VideoCompressor,
+  buildImportJobFfmpegArgs,
 } from "@/lib/import";
 import type { ProbedVideoMetadata } from "@/lib/importClient";
 
@@ -171,9 +175,8 @@ export interface RecordingExtraitLibraryWriter extends ExtraitLibraryWriter {
 /**
  * `ExtraitLibraryWriter` en mémoire. Attribue un id `mock-import-XXX` et
  * enregistre chaque entrée créée. L'extrait est réputé au statut EN_ATTENTE
- * (« en attente de modération ») — non stocké ici car le mock n'a pas de
- * table `Extrait` inscriptible (le jeu de données `extraits.mock.ts` est
- * figé) ; signalé en notes de dev.
+ * (« en attente de modération ») — non stocké ici car la doublure n'a pas de
+ * table `Extrait`.
  */
 export function createInMemoryExtraitLibraryWriter(): RecordingExtraitLibraryWriter {
   const created: RecordingExtraitLibraryWriter["created"][number][] = [];
@@ -193,6 +196,64 @@ export function createInMemoryExtraitLibraryWriter(): RecordingExtraitLibraryWri
         certificationDroitsVersion: input.certificationDroitsVersion,
       });
       return { id };
+    },
+  };
+}
+
+function generateId(prefix: string): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Implémentation en mémoire du `ImportJobStore` — perdue au redémarrage du
+ * process. Même réserve « multi-instances » que `createInMemoryDoublageJobStore`
+ * (ST 3.1) : en déploiement serverless, chaque instance aurait sa propre `Map`
+ * et le polling pourrait tomber sur une instance qui ne connaît pas le job.
+ * C'est le rôle de Redis dans la story technique — signalé en notes de dev.
+ */
+export function createInMemoryImportJobStore(
+  now: () => Date = () => new Date()
+): ImportJobStore {
+  const jobs = new Map<string, ImportJob>();
+
+  return {
+    async create(input) {
+      const ts = now().toISOString();
+      const job: ImportJob = {
+        id: generateId("import"),
+        status: "en_attente",
+        progress: 0,
+        createdAt: ts,
+        updatedAt: ts,
+        input,
+      };
+      jobs.set(job.id, job);
+      return { ...job };
+    },
+    async get(id) {
+      const job = jobs.get(id);
+      return job ? { ...job } : null;
+    },
+    async update(id, patch) {
+      const job = jobs.get(id);
+      if (!job) throw new ImportJobNotFoundError(id);
+      const updated: ImportJob = {
+        ...job,
+        ...patch,
+        id: job.id,
+        updatedAt: now().toISOString(),
+      };
+      jobs.set(id, updated);
+      return { ...updated };
+    },
+    async list() {
+      return Array.from(jobs.values(), (job) => ({ ...job }));
+    },
+    async delete(id) {
+      jobs.delete(id);
     },
   };
 }

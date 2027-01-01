@@ -168,6 +168,59 @@ export function parseFileDemandesRetraitQuery(
 }
 
 /* -------------------------------------------------------------------------- */
+/*  Contenu visé : identifiant ou adresse (N1)                                 */
+/* -------------------------------------------------------------------------- */
+
+const IDENTIFIANT = /^[A-Za-z0-9_-]+$/;
+const CHEMIN_CONTENU = /^\/(extraits|doublage)\/([A-Za-z0-9_-]+)\/?$/;
+
+export const MESSAGE_CIBLE_NON_RECONNUE =
+  "Adresse non reconnue. Collez l'adresse d'un extrait (…/extraits/identifiant) ou d'un partage (…/doublage/identifiant), ou l'identifiant seul.";
+
+export interface CibleRetrait {
+  contenuType: TypeContenuSignale;
+  contenuId: string;
+}
+
+/**
+ * Contenu désigné par la saisie, ou `null`. Un identifiant seul garde le type
+ * choisi. Pour une adresse, le type est celui de son chemin, même si le menu
+ * (« Extrait » par défaut) dit autre chose : l'adresse désigne un contenu
+ * précis, et les identifiants des deux types sont distincts.
+ *
+ * Analyse de texte uniquement, aucun accès au réseau. L'hôte n'est pas
+ * comparé : le site peut être joint sous plusieurs adresses, et un modérateur
+ * valide chaque retrait.
+ */
+export function interpreterCibleRetrait(
+  saisie: string,
+  typeChoisi: TypeContenuSignale
+): CibleRetrait | null {
+  const texte = saisie.trim();
+  if (IDENTIFIANT.test(texte)) return { contenuType: typeChoisi, contenuId: texte };
+  if (/\s/.test(texte)) return null;
+
+  let adresse = texte;
+  if (/^(extraits|doublage)\//.test(texte)) adresse = `/${texte}`;
+  // Adresse copiée sans « https:// ».
+  else if (/^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?\//i.test(texte)) adresse = `https://${texte}`;
+  if (!/^(https?:\/\/|\/)/i.test(adresse)) return null;
+
+  let chemin: string;
+  try {
+    chemin = new URL(adresse, "http://adresse.invalid").pathname;
+  } catch {
+    return null;
+  }
+  const trouve = CHEMIN_CONTENU.exec(chemin);
+  if (!trouve) return null;
+  return {
+    contenuType: trouve[1] === "extraits" ? "EXTRAIT" : "DOUBLAGE",
+    contenuId: trouve[2],
+  };
+}
+
+/* -------------------------------------------------------------------------- */
 /*  Validation du corps public                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -278,6 +331,10 @@ export function parseDemandeRetraitPayload(body: unknown): DemandeRetraitPayload
   if (typeof contenuId !== "string" || contenuId.trim().length === 0) {
     throw new DemandeRetraitPayloadError("Le champ « contenuId » est requis.", "contenuId");
   }
+  const cible = interpreterCibleRetrait(contenuId, contenuType);
+  if (!cible) {
+    throw new DemandeRetraitPayloadError(MESSAGE_CIBLE_NON_RECONNUE, "contenuId");
+  }
 
   const oeuvreValide = exigerChaine(oeuvre, "oeuvre", "œuvre concernée", OEUVRE_MAX_LENGTH);
   const nomValide = exigerChaine(
@@ -332,8 +389,8 @@ export function parseDemandeRetraitPayload(body: unknown): DemandeRetraitPayload
   }
 
   return {
-    contenuType,
-    contenuId: contenuId.trim(),
+    contenuType: cible.contenuType,
+    contenuId: cible.contenuId,
     oeuvre: oeuvreValide,
     demandeurNom: nomValide,
     demandeurEmail: emailValide,

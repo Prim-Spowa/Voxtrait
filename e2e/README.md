@@ -6,12 +6,21 @@
 docker compose up -d          # Postgres + Redis + MinIO
 npm ci
 npx playwright install --with-deps chromium
-DATABASE_URL=".../fandub_test?schema=public" npx prisma migrate deploy
-DATABASE_URL=".../fandub_test?schema=public" npm run db:seed
+# Préparer la base de test (jamais la base de développement) :
+export DATABASE_URL="postgresql://fandub:fandub@localhost:5432/fandub_test?schema=public"
+npx prisma migrate deploy
+npm run db:seed               # requis : bibliotheque.spec.ts lit le jeu de démonstration
 ```
 
-L'environnement est fourni par `.env.test` (chargé automatiquement par
-`playwright.config.ts`).
+Sous PowerShell : `$env:DATABASE_URL = "postgresql://…/fandub_test?schema=public"`.
+
+L'environnement des parcours vient de `.env.test` (chargé par
+`playwright.config.ts`) ; les variables du shell priment, par exemple
+`DATABASE_URL` sur un autre port. La base visée doit se terminer par `_test`.
+FFmpeg est requis (cf. `FFMPEG_PATH` dans `.env`).
+
+Avant les parcours, `support/nettoyage.ts` vide les signalements et demandes de
+retrait de la base de test, les comptes `@e2e.test` et les extraits `E2E …`.
 
 ## Lancer
 
@@ -20,21 +29,22 @@ npm run test:e2e        # headless
 npm run test:e2e:ui     # mode interactif
 ```
 
-Le serveur applicatif est démarré automatiquement par Playwright sur le port
-`3100` (variable `E2E_PORT`).
+Playwright démarre lui-même l'application et le worker (`scripts/lancer.mjs`)
+sur le port `3100` (variable `E2E_PORT`). `E2E_SERVEUR=start` teste
+l'application construite (`npm run build` au préalable).
 
 ## Périmètre des scénarios
 
-| Fichier | Parcours | État |
-|---|---|---|
-| `bibliotheque.spec.ts` | Bibliothèque (filtres origine/type, recherche) → `/extraits/:id` → bouton d'export visible | ✅ actif |
-| `auth.spec.ts` | Inscription → session connectée → déconnexion | ✅ actif |
-| `import.spec.ts` | Import + certification des droits (worker requis) | ⏳ `test.fixme` — cf. dev-note ST 11.3 |
-| `espace-prive.spec.ts` | Favoris / historique → doublage (ST 11.2) | ⏳ `test.fixme` |
-| `moderation.spec.ts` | Signalement → dashboard de modération | ⏳ `test.fixme` |
-| `retrait.spec.ts` | Demande de retrait → rapport des délais | ⏳ `test.fixme` |
+| Fichier | Parcours |
+|---|---|
+| `bibliotheque.spec.ts` | Bibliothèque (filtre origine, recherche) → `/extraits/:id` → surface d'export (jeu de démonstration) |
+| `auth.spec.ts` | Inscription → session connectée → déconnexion |
+| `import.spec.ts` | Import → validation par un modérateur → publication |
+| `espace-prive.spec.ts` | Favoris ; doublage sauvegardé, partagé et relu après expiration du job |
+| `moderation.spec.ts` | Signalement anonyme → retrait en modération |
+| `retrait.spec.ts` | Demande de retrait → rapport des délais |
+| `clavier.spec.ts` | Indicateur de focus, focus conservé après chaque action, envoi avant hydratation |
+| `petit-ecran.spec.ts` | 360 et 390 px : aucun débordement, page d'extrait, cibles tactiles |
 
-Les scénarios `test.fixme` sont scaffoldés (sélecteurs et étapes esquissés)
-mais désactivés : ils dépendent d'un compte modérateur seedé et/ou du worker
-BullMQ, dont l'outillage de fixtures E2E reste à cadrer (réunion technique,
-cf. `Claude output/dev-note/dev-notes-ST11.3-env-dev-test.md`).
+Tous sont actifs. Les comptes modérateurs sont créés par les parcours
+(`support/donnees.ts`, via la commande de changement de rôle).

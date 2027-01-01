@@ -9,13 +9,13 @@ import type { PasswordHasher } from "@/lib/password";
  *
  * - `mockUtilisateurDelegate` : `UtilisateurDelegate` en mémoire (store
  *   `globalThis` partagé au sein d'un process, comme `getDoublageJobStore`
- *   ST 3.1) — un compte créé via `POST /api/auth/register` en mode mock
+ *   ST 3.1) — un compte créé via ce délégué
  *   restera visible pour la connexion (ST 4.2) tant que le process vit.
  *   Gère `findFirst` / `create` (ST 4.1-4.2) et `update` (ST 4.3 :
  *   acceptation des CGU via `acceptCguPourUtilisateur`).
  * - `createFakePasswordHasher` : hache en clair préfixé (rapide, déterministe)
  *   pour les tests de `registerUtilisateur` sans payer le coût CPU de scrypt.
- *   **Jamais** utilisé en dehors des tests / du mode mock.
+ *   **Jamais** utilisé en dehors des tests.
  * - `resetMockUtilisateurs` : vide le store entre deux tests.
  */
 

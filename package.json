@@ -6,20 +6,24 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "start:tout": "node scripts/lancer.mjs start",
+    "dev:tout": "node scripts/lancer.mjs dev",
+    "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ci": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate": "prisma migrate dev --skip-seed",
     "db:seed": "prisma db seed",
-    "dev:setup": "prisma migrate dev && prisma db seed && node scripts/dev-setup-check.mjs",
-    "dev:reset": "prisma migrate reset --force && docker compose down -v",
+    "dev:setup": "prisma migrate dev --skip-seed && node scripts/dev-setup-check.mjs",
+    "dev:reset": "prisma migrate reset --force --skip-seed && docker compose down -v",
     "worker": "tsx scripts/worker.ts",
     "admin:promouvoir": "tsx scripts/adminRole.ts ADMIN",
-    "admin:retrograder": "tsx scripts/adminRole.ts UTILISATEUR"
+    "admin:retrograder": "tsx scripts/adminRole.ts UTILISATEUR",
+    "user:role": "tsx scripts/adminRole.ts",
+    "admin:moderateur": "tsx scripts/adminRole.ts MODERATEUR"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -36,17 +40,23 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@playwright/test": "^1.47.2",
     "@testing-library/jest-dom": "^6.4.8",
     "@testing-library/react": "^16.0.0",
     "@testing-library/user-event": "^14.5.2",
-    "@types/node": "^20.14.0",
+    "@types/node": "^24.0.0",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "jsdom": "^24.1.1",
     "prisma": "^5.20.0",
     "tsx": "^4.23.13",
     "typescript": "^5.5.4",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }

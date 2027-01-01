@@ -17,6 +17,7 @@ export interface SelectProps {
   label: string;
   id?: string;
   disabled?: boolean;
+  className?: string;
   style?: CSSProperties;
 }
 
@@ -27,23 +28,15 @@ export function Select({
   label,
   id,
   disabled = false,
+  className,
   style,
 }: SelectProps) {
   const generatedId = useId();
   const selectId = id ?? generatedId;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", ...style }}>
-      <label
-        htmlFor={selectId}
-        style={{
-          fontSize: "var(--text-caption)",
-          fontWeight: "var(--weight-semibold)",
-          textTransform: "uppercase",
-          letterSpacing: "var(--tracking-caps)",
-          color: "var(--text-secondary)",
-        }}
-      >
+    <div className={className ? `champ ${className}` : "champ"} style={style}>
+      <label htmlFor={selectId} className="champ-etiquette">
         {label}
       </label>
       <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
@@ -52,16 +45,7 @@ export function Select({
           value={value}
           onChange={onChange}
           disabled={disabled}
-          style={{
-            appearance: "none",
-            width: "100%",
-            padding: "9px 36px 9px var(--space-3)",
-            background: disabled ? "var(--surface-sunken)" : "var(--surface-card)",
-            border: "2px solid var(--border-medium)",
-            borderRadius: "var(--radius-control)",
-            fontSize: "var(--text-body)",
-            cursor: disabled ? "not-allowed" : "pointer",
-          }}
+          className="champ-boite"
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>

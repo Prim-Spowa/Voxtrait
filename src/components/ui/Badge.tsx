@@ -21,27 +21,18 @@ export interface BadgeProps {
   children: ReactNode;
   tone?: BadgeTone;
   icon?: IconName;
+  className?: string;
   style?: CSSProperties;
 }
 
-export function Badge({ children, tone = "neutral", icon, style }: BadgeProps) {
+export function Badge({ children, tone = "neutral", icon, className, style }: BadgeProps) {
   const t = TONES[tone];
   return (
     <span
+      className={className ? `badge ${className}` : "badge"}
       style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        padding: "3px 7px",
         background: t.bg,
         color: t.fg,
-        // Tout ce qui se compte s'écrit en mono (règle « Chiffres »).
-        fontFamily: "var(--font-mono)",
-        fontSize: "var(--text-micro)",
-        fontWeight: "var(--weight-bold)",
-        textTransform: "uppercase",
-        letterSpacing: "var(--tracking-mono-caps)",
-        borderRadius: "var(--radius-xs)",
         ...style,
       }}
     >

@@ -9,6 +9,8 @@ import {
 import { getSignalementStore } from "@/lib/stores/signalementStore";
 import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
 import { clientIp } from "@/lib/requestIp";
+import { reponseTropDeRequetes } from "@/lib/reponsesAbus";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 
 /**
  * POST /api/signalements — ST 7.1 « Signalement de contenu », découpage en
@@ -28,7 +30,7 @@ import { clientIp } from "@/lib/requestIp";
  *    motif manquant / trop long ;
  *  - `429` `{ error }` + en-tête `Retry-After` : trop de signalements depuis la
  *    même IP (anti-spam, ST 7.1 points d'attention) ;
- *  - `500` : échec inattendu à l'écriture.
+ *  - `503` `SERVICE_INDISPONIBLE` : base ou Redis coupé.
  *
  * ⚠️ Périmètre, cf. têtes de `src/lib/signalement.ts` et `src/lib/rateLimit.ts` :
  *  - rate limiting persisté dans Redis (`getFixedWindowRateLimiter`, ST 9.4) ;
@@ -46,18 +48,16 @@ function getRateLimiter() {
 export async function POST(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
 
-  const decision = await getRateLimiter().check(clientIp(request));
-  if (!decision.allowed) {
-    return NextResponse.json(
-      { error: "Trop de signalements envoyés. Réessayez dans quelques minutes." },
-      {
-        status: 429,
-        headers: {
-          ...noStore,
-          "Retry-After": String(Math.ceil(decision.retryAfterMs / 1000)),
-        },
-      }
-    );
+  try {
+    const decision = await getRateLimiter().check(clientIp(request));
+    if (!decision.allowed) {
+      return reponseTropDeRequetes(
+        decision.retryAfterMs,
+        "Trop de signalements envoyés. Réessayez dans quelques minutes."
+      );
+    }
+  } catch {
+    return reponseServiceIndisponible();
   }
 
   let body: unknown;
@@ -83,10 +83,9 @@ export async function POST(request: NextRequest) {
     throw err;
   }
 
-  // Session facultative : renseigne l'auteur si le visiteur est connecté.
-  const session = await readActiveSessionFromCookieStore(await cookies());
-
   try {
+    // Session facultative : renseigne l'auteur si le visiteur est connecté.
+    const session = await readActiveSessionFromCookieStore(await cookies());
     const signalement = await creerSignalement(getSignalementStore(), payload, {
       auteurId: session?.sub ?? null,
     });
@@ -96,9 +95,6 @@ export async function POST(request: NextRequest) {
     );
   } catch {
     // Détail technique non propagé au client (cf. `registerUtilisateur`, ST 4.1).
-    return NextResponse.json(
-      { error: "L'envoi du signalement a échoué. Réessayez plus tard." },
-      { status: 500, headers: noStore }
-    );
+    return reponseServiceIndisponible();
   }
 }

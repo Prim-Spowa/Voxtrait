@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { Icon } from "./Icon";
 
 /**
  * Champ mot de passe — extrait de `RegisterForm` (ST 4.1) pour être partagé
@@ -23,14 +24,6 @@ export interface PasswordFieldProps {
   style?: CSSProperties;
 }
 
-const LABEL_STYLE: CSSProperties = {
-  fontSize: "var(--text-caption)",
-  fontWeight: "var(--weight-semibold)",
-  textTransform: "uppercase",
-  letterSpacing: "var(--tracking-caps)",
-  color: "var(--text-secondary)",
-};
-
 export function PasswordField({
   id,
   label,
@@ -43,8 +36,8 @@ export function PasswordField({
 }: PasswordFieldProps) {
   const messageId = `${id}-message`;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", ...style }}>
-      <label htmlFor={id} style={LABEL_STYLE}>
+    <div className="champ" style={style}>
+      <label htmlFor={id} className="champ-etiquette">
         {label}
       </label>
       <input
@@ -55,24 +48,15 @@ export function PasswordField({
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={hint || error ? messageId : undefined}
-        style={{
-          padding: "9px var(--space-3)",
-          border: `2px solid ${error ? "var(--state-danger)" : "var(--border-medium)"}`,
-          borderRadius: "var(--radius-control)",
-          background: "var(--surface-card)",
-          fontFamily: "var(--font-ui)",
-          fontSize: "var(--text-body)",
-        }}
+        className={error ? "champ-boite champ-boite--erreur" : "champ-boite"}
       />
       {(hint || error) && (
         <span
           id={messageId}
           role={error ? "alert" : undefined}
-          style={{
-            fontSize: "var(--text-caption)",
-            color: error ? "var(--state-danger)" : "var(--text-muted)",
-          }}
+          className={error ? "champ-message champ-message--erreur" : "champ-message"}
         >
+          {error ? <Icon name="alert-triangle" size={14} /> : null}
           {error || hint}
         </span>
       )}

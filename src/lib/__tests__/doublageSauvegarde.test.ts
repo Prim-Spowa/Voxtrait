@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   chargerHistoriqueDoublages,
-  createInMemoryDoublageSauvegardeStore,
   DoublageJobPasPretError,
   DoublageSauvegardeAccesRefuseError,
   DoublageSauvegardeIntrouvableError,
@@ -12,16 +11,13 @@ import {
   type DoublageSauvegardeStore,
   type ResolveExtraitResume,
 } from "../doublageSauvegarde";
-import {
-  createInMemoryDoublageJobStore,
-  runDoublageJob,
-  type DoublageJob,
-  type DoublageJobInput,
-} from "../doublage";
+import { runDoublageJob, type DoublageJob, type DoublageJobInput } from "../doublage";
 import {
   createMockDoublageProcessor,
   createMockSignedUrlIssuer,
+  createInMemoryDoublageJobStore,
 } from "./fakes/doublage.fake";
+import { createInMemoryDoublageSauvegardeStore } from "./fakes/doublageSauvegarde.fake";
 
 // ST 6.1, Definition of Done technique : « Tests unitaires sur les règles
 // d'accès (propriétaire vs tiers) ».
@@ -337,7 +333,7 @@ describe("toDoublageSauvegardeView", () => {
     expect(view).toEqual({
       id: saved.id,
       extraitId: "mock-002",
-      fichierUrl: saved.fichierUrl,
+      fichierUrl: `/api/doublages/sauvegardes/${saved.id}/fichier`,
       visibilite: "PRIVEE",
       dateCreation: saved.dateCreation,
     });

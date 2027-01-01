@@ -1,0 +1,376 @@
+/* Formulaires et administration — préfixe `frm-` (Yasmine).
+   Connexion, inscription, import, demande de retrait, CGU, écrans d'admin.
+   Les composants `ui/*` et les jetons viennent du socle ; ici seulement la
+   mise en page des écrans. Administration : sobre, sans cascade ni rebond. */
+
+/* --- Gabarits de page ---------------------------------------------------- */
+
+.frm-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.frm-colonne {
+  flex: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter-page);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.frm-colonne--640 { max-width: 640px; }
+.frm-colonne--720 { max-width: 720px; }
+.frm-colonne--760 { max-width: 760px; padding-block: var(--space-8); }
+.frm-colonne--960 { max-width: 960px; }
+
+.frm-entete { display: flex; flex-direction: column; gap: var(--space-2); }
+.frm-entete h1 {
+  margin: 0;
+  font-size: var(--text-display-md);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.frm-entete p {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--text-secondary);
+  font-size: var(--text-body);
+  line-height: 1.55;
+}
+.frm-entete p.frm-entete__note { color: var(--text-muted); font-size: var(--text-caption); }
+.frm-entete__ref { color: var(--text-muted); font-size: 0.6em; font-weight: var(--weight-regular, 400); }
+
+/* --- Éléments partagés --------------------------------------------------- */
+
+.frm-alerte { margin: 0; font-size: var(--text-body-sm); overflow-wrap: anywhere; }
+
+/* Erreur de champ : sous le champ, jamais la couleur seule (l'icône est dans le texte du champ). */
+.frm-erreur-champ {
+  margin: 0;
+  color: var(--text-danger);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.frm-label {
+  display: block;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  /* Comme `.champ-etiquette` (ui.css) : même étiquette sur tous les formulaires. */
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+  color: var(--text-secondary);
+}
+
+.frm-controle {
+  width: 100%;
+  min-height: var(--h-control);
+  padding: 9px var(--space-3);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 2px solid var(--border-medium);
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--text-body);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.frm-controle:focus-visible { border-color: var(--border-strong); box-shadow: var(--ring-focus); outline-offset: 0; }
+.frm-controle:disabled { background: var(--surface-sunken); cursor: not-allowed; }
+.frm-controle--zone { resize: vertical; min-height: 96px; line-height: 1.5; }
+.frm-controle--mono { font-family: var(--font-mono); font-size: var(--text-body-sm); min-height: 140px; }
+
+.frm-champ { display: flex; flex-direction: column; gap: var(--space-2); }
+.frm-deux-colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+
+/* Case à cocher native : mêmes proportions que `ui/Checkbox` (20 px), zone de clic ≥ 44 px. */
+.frm-case {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: 44px;
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.frm-case input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent-primary);
+}
+.frm-cgu-case { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.frm-lien-action { font-weight: var(--weight-semibold); color: var(--text-link); }
+
+/* Pastille de réussite (M13) : une seule fois, fixe en mouvement réduit. */
+.frm-reussite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: var(--border-hard);
+  border-radius: var(--radius-pill);
+  background: var(--state-success);
+  color: var(--text-on-accent);
+  font-size: 22px;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+/* --- Connexion, inscription ---------------------------------------------- */
+
+.frm-auth {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-7) var(--gutter-page);
+}
+.frm-auth > .frm-carte-auth,
+.frm-auth > .frm-auth__zone { flex: 0 1 440px; min-width: 0; }
+.frm-auth__zone { display: flex; }
+.frm-auth__zone > .frm-carte-auth { flex: 1; }
+
+.frm-carte-auth {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 440px;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  background: var(--surface-card);
+  border: var(--border-hard);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-hard);
+  overflow: hidden;
+  animation: dbl-entree var(--dur-entry) var(--ease-out) backwards;
+}
+/* Bandeau dégradé de 6 px en tête de carte. */
+.frm-carte-auth::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+  background: var(--grad-primaire);
+}
+.frm-carte-auth__titre { margin: var(--space-2) 0 0; font-size: var(--text-title); line-height: 1.2; }
+.frm-carte-auth__intro { margin: 0; color: var(--text-secondary); font-size: var(--text-body-sm); line-height: 1.5; }
+.frm-carte-auth__pied { margin: 0; color: var(--text-muted); font-size: var(--text-caption); line-height: 1.5; }
+.frm-carte-auth__pied a { font-weight: var(--weight-semibold); }
+.frm-carte-auth .frm-reussite { align-self: flex-start; margin-top: var(--space-2); }
+
+/* Décor « affiche » : décoratif (aria-hidden), sans texte, seulement au-delà de 900 px. */
+.frm-auth__decor { display: none; }
+@media (min-width: 900px) {
+  .frm-auth__decor {
+    display: block;
+    position: relative;
+    flex: 0 0 300px;
+    align-self: stretch;
+    max-height: 560px;
+    overflow: hidden;
+    border: var(--border-hard);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-hard);
+    background:
+      repeating-linear-gradient(135deg, transparent 0 18px, color-mix(in oklab, var(--neon-cyan) 10%, transparent) 18px 20px),
+      var(--grad-affiche);
+  }
+  .frm-auth__decor::before,
+  .frm-auth__decor::after {
+    content: "";
+    position: absolute;
+    border-radius: var(--radius-pill);
+    border: 3px solid var(--neon-magenta);
+  }
+  .frm-auth__decor::before { width: 180px; height: 180px; left: -50px; bottom: 40px; opacity: 0.8; }
+  .frm-auth__decor::after { width: 96px; height: 96px; right: 36px; top: 48px; border-color: var(--neon-cyan); opacity: 0.9; }
+}
+
+/* --- Import, demande de retrait ------------------------------------------ */
+
+.frm-formulaire { display: flex; flex-direction: column; gap: var(--space-5); width: 100%; }
+
+/* Groupe de champs : une carte. */
+.frm-groupe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--surface-card);
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.frm-actions { display: flex; justify-content: flex-end; gap: var(--space-3); flex-wrap: wrap; }
+.frm-actions--ligne { justify-content: flex-start; }
+
+.frm-fichier { margin: 0; color: var(--text-secondary); font-size: var(--text-caption); overflow-wrap: anywhere; }
+.frm-statut {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--accent-secondary);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-size: var(--text-body-sm);
+}
+
+/* Confirmation : accusé en carte, pastille ✓ (M13). */
+.frm-confirmation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--surface-card);
+  border: var(--border-hard);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-hard-sm);
+  animation: dbl-message var(--dur-base) var(--ease-out) backwards;
+}
+.frm-confirmation p { margin: 0; line-height: 1.5; }
+.frm-confirmation__texte { display: flex; flex-direction: column; gap: var(--space-2); }
+.frm-confirmation__ref { color: var(--text-muted); font-size: var(--text-caption); }
+
+/* --- CGU : mise en page seule -------------------------------------------- */
+
+.frm-cgu-main { flex: 1; padding: var(--space-7) var(--gutter-page); }
+.frm-cgu { max-width: 68ch; margin: 0 auto; font-size: 16px; line-height: 1.6; }
+.frm-cgu__titre { margin: 0; font-size: var(--text-display-md); line-height: 1.15; overflow-wrap: anywhere; }
+.frm-cgu__version { color: var(--text-muted); font-family: var(--font-mono); font-size: var(--text-caption); }
+.frm-cgu__section { margin-top: var(--space-6); }
+.frm-cgu__section h2 { margin: 0 0 var(--space-2); font-size: 20px; line-height: 1.3; }
+.frm-cgu__section p { margin: 0 0 var(--space-3); color: var(--text-secondary); overflow-wrap: anywhere; }
+
+/* --- Administration : sobre, dense, sans cascade ni rebond --------------- */
+
+.frm-admin { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; }
+.frm-admin-filtres { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.frm-admin-filtres--bas { align-items: flex-end; }
+
+.frm-admin-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.frm-admin-bloc { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.frm-admin-bloc--import { gap: var(--space-3); }
+.frm-admin-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.frm-admin-entete > strong { min-width: 0; overflow-wrap: anywhere; }
+.frm-admin-titre { margin: 0; font-size: var(--text-subtitle); line-height: 1.25; overflow-wrap: anywhere; }
+.frm-admin-texte { margin: 0; overflow-wrap: anywhere; }
+.frm-admin-texte--motif { white-space: pre-wrap; }
+.frm-admin-meta { margin: 0; font-size: var(--text-caption); color: var(--text-muted); overflow-wrap: anywhere; }
+.frm-admin-meta--texte { font-size: var(--text-body-sm); }
+.frm-admin-vide { margin: 0; padding-block: var(--space-6); }
+
+.frm-admin-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.frm-admin-actions--nowrap { flex-wrap: nowrap; }
+.frm-admin-actions--fin { justify-content: flex-end; }
+.frm-admin-actions--bas { margin-top: auto; }
+
+/* Action destructive séparée des autres par un filet. */
+.frm-zone-danger { display: flex; gap: var(--space-2); }
+.frm-zone-danger--apres { padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--border-subtle); }
+.frm-zone-danger--avant { padding-inline-end: var(--space-3); border-inline-end: 2px solid var(--border-subtle); }
+
+.frm-admin-confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--text-danger);
+  border-radius: var(--radius-control);
+}
+
+.frm-admin-apercu { width: 100%; max-width: 480px; }
+.frm-admin-apercu--embed { aspect-ratio: 16 / 9; border: 0; }
+
+.frm-admin-pagination { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+
+/* Squelettes de lignes : dimensions proches du contenu final. */
+.frm-admin-squelettes { display: flex; flex-direction: column; gap: var(--space-3); }
+.frm-admin-squelette { height: 84px; }
+
+/* Tableau : défile dans sa carte, jamais dans la page. Badges insécables. */
+.frm-table { width: 100%; border-collapse: collapse; font-size: var(--text-body-sm); }
+.frm-table th,
+.frm-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-hairline);
+  text-align: left;
+  vertical-align: middle;
+}
+.frm-table th {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  background: var(--surface-sunken);
+}
+.frm-table td { min-width: 96px; }
+.frm-table td:first-child { min-width: 180px; }
+.frm-table__actions,
+.frm-table__date { white-space: nowrap; }
+.frm-table tbody tr:hover { background: var(--surface-sunken); }
+
+/* Dit que la suite du tableau est hors écran ; inutile quand il tient. */
+.frm-table-indice { display: none; }
+@media (max-width: 1090px) {
+  .frm-table-indice { display: block; }
+}
+
+.frm-admin-editeur { max-width: 720px; gap: var(--space-6); }
+.frm-admin-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--surface-card);
+  border: var(--border-hard);
+  border-radius: var(--radius-card);
+}
+.frm-admin-lignes { margin: 0; padding: 0 0 0 var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-body-sm); }
+.frm-admin-ligne-attente { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.frm-admin-temps { font-family: var(--font-mono); color: var(--text-muted); }
+
+/* --- Petits écrans ------------------------------------------------------- */
+
+@media (max-width: 480px) {
+  .frm-deux-colonnes { grid-template-columns: 1fr; }
+  .frm-actions .btn, .frm-actions > button { flex: 1 1 100%; }
+  .frm-carte-auth { padding-inline: var(--space-4); }
+  .frm-admin-entete { flex-wrap: wrap; }
+  /* Titre et statut visibles ensemble sans faire défiler le tableau. */
+  .frm-table th,
+  .frm-table td { padding-inline: var(--space-2); }
+  .frm-table td { min-width: 0; }
+  .frm-table td:first-child { min-width: 96px; }
+  /* Actions sur deux colonnes : le tableau reste étroit. */
+  .frm-table__actions .frm-admin-actions--nowrap { flex-wrap: wrap; width: 200px; }
+  /* Les actions passent à la ligne : un filet vertical resterait orphelin. */
+  .frm-admin-actions:not(.frm-admin-actions--nowrap) > .frm-zone-danger { padding-inline: 0; border-inline: 0; }
+}
+
+/* Appareil tactile : cibles ≥ 44 px, y compris les boutons compacts de l'admin. */
+@media (pointer: coarse) {
+  .frm-carte-auth__pied a,
+  .frm-lien-action,
+  .frm-table td a { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Le filet de lien suivrait la boîte de 44 px : soulignement collé au texte. */
+  .frm-carte-auth__pied a,
+  .frm-lien-action,
+  .frm-table td a { border-bottom: none; text-decoration: underline; text-underline-offset: 3px; }
+  .frm-admin .btn--sm,
+  .frm-table .btn--sm { min-height: 44px; }
+  .frm-admin .btn--sm { min-width: 44px; }
+}
+
+/* Mouvement réduit : aucune entrée ni déplacement (le socle annule déjà durées et délais). */
+@media (prefers-reduced-motion: reduce) {
+  .frm-carte-auth, .frm-confirmation { animation: none; }
+}

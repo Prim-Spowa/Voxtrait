@@ -18,6 +18,9 @@ import {
   type UtilisateurPublic,
 } from "@/lib/authClient";
 import { CGU_CASE_LABEL } from "@/lib/cgu";
+import { EVENEMENT_SESSION } from "@/lib/authClient";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
+import { useHydrate } from "@/components/ui/useHydrate";
 
 /**
  * Formulaire d'inscription — ST 4.1 « Inscription », découpage en tâches
@@ -48,17 +51,6 @@ export interface RegisterFormProps {
 
 type Status = "idle" | "submitting" | "success" | "error";
 
-const CARD_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-4)",
-  padding: "var(--space-5)",
-  background: "var(--surface-card)",
-  border: "var(--border-hard)",
-  borderRadius: "var(--radius-card)",
-  maxWidth: 420,
-};
-
 interface ApiErrorBody {
   error?: string;
   fieldErrors?: Record<string, string>;
@@ -79,6 +71,8 @@ export function RegisterForm({ style, fetchImpl, onRegistered }: RegisterFormPro
   const [accepteCgu, setAccepteCgu] = useState(false);
 
   const [status, setStatus] = useState<Status>("idle");
+  const pret = useHydrate();
+  const zone = useGarderFocus();
   const [fieldErrors, setFieldErrors] = useState<RegistrationFieldErrors & { confirmation?: string }>(
     {}
   );
@@ -136,6 +130,7 @@ export function RegisterForm({ style, fetchImpl, onRegistered }: RegisterFormPro
         if (res.status === 201 && data.utilisateur) {
           setStatus("success");
           setCreatedEmail(data.utilisateur.email);
+          window.dispatchEvent(new Event(EVENEMENT_SESSION));
           onRegistered?.(data.utilisateur);
           return;
         }
@@ -160,121 +155,126 @@ export function RegisterForm({ style, fetchImpl, onRegistered }: RegisterFormPro
     [validate, doFetch, email, password, nom, prenom, ageInput, accepteCgu, onRegistered]
   );
 
-  if (status === "success") {
-    return (
-      <div style={{ ...CARD_STYLE, ...style }} data-testid="register-form">
-        <h1 style={{ margin: 0, fontSize: "var(--text-title)" }}>Compte créé</h1>
-        <p role="status" style={{ margin: 0, color: "var(--text-secondary)" }}>
-          Votre compte <strong>{createdEmail}</strong> est prêt et vous êtes connecté·e.
-        </p>
-        <a href="/bibliotheque" style={{ fontWeight: "var(--weight-semibold)" }}>
-          Aller à la bibliothèque
-        </a>
-      </div>
-    );
-  }
-
+  // Zone stable autour du formulaire puis de la confirmation : le focus n'est
+  // pas perdu quand l'un remplace l'autre.
   return (
-    <form
-      style={{ ...CARD_STYLE, ...style }}
-      data-testid="register-form"
-      onSubmit={handleSubmit}
-      noValidate
-    >
-      <h1 style={{ margin: 0, fontSize: "var(--text-title)" }}>Créer un compte</h1>
-      <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-body-sm)" }}>
-        Un compte permet de sauvegarder vos doublages et de les retrouver plus tard. Il n&apos;est
-        pas nécessaire pour doubler, télécharger ou partager.
-      </p>
-
-      <Input
-        id="register-email"
-        label="Adresse e-mail"
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        error={fieldErrors.email}
-      />
-
-      <Input
-        id="register-nom"
-        label="Nom"
-        value={nom}
-        onChange={(e) => setNom(e.target.value)}
-        error={fieldErrors.nom}
-      />
-
-      <Input
-        id="register-prenom"
-        label="Prénom"
-        value={prenom}
-        onChange={(e) => setPrenom(e.target.value)}
-        error={fieldErrors.prenom}
-      />
-
-      <Input
-        id="register-age"
-        label="Âge"
-        value={ageInput}
-        onChange={(e) => setAgeInput(e.target.value.replace(/[^0-9]/g, ""))}
-        error={fieldErrors.age}
-        mono
-      />
-
-      <Input
-        id="register-password"
-        label="Mot de passe"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        error={fieldErrors.password}
-        hint={`Au moins ${PASSWORD_MIN_LENGTH} caractères, combinant plusieurs types de caractères.`}
-      />
-
-      <PasswordField
-        id="register-password-confirm"
-        label="Confirmer le mot de passe"
-        value={confirmation}
-        onChange={setConfirmation}
-        error={fieldErrors.confirmation}
-      />
-
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-        <label style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-start", fontSize: "var(--text-body-sm)" }}>
-          <input
-            type="checkbox"
-            checked={accepteCgu}
-            onChange={(e) => setAccepteCgu(e.target.checked)}
-            aria-invalid={fieldErrors.cgu ? true : undefined}
-            style={{ marginTop: "0.2em" }}
-          />
-          <span>
-            {CGU_CASE_LABEL}{" "}
-            <a href="/cgu" target="_blank" rel="noopener noreferrer">
-              Lire les CGU
-            </a>
+    <div ref={zone} className="frm-auth__zone">
+      {status === "success" ? (
+        <div className="frm-carte-auth" style={style} data-testid="register-form">
+          <span className="frm-reussite anim-reussite" aria-hidden="true">
+            ✓
           </span>
-        </label>
-        {fieldErrors.cgu && (
-          <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-body-sm)" }}>
-            {fieldErrors.cgu}
+          <h1 tabIndex={-1} data-focus-suite className="frm-carte-auth__titre">Compte créé</h1>
+          <p role="status" className="frm-carte-auth__intro">
+            Votre compte <strong>{createdEmail}</strong> est prêt et vous êtes connecté·e.
           </p>
-        )}
-      </div>
+          <a href="/bibliotheque" className="frm-lien-action">
+            Aller à la bibliothèque
+          </a>
+        </div>
+      ) : (
+        <form
+          className="frm-carte-auth"
+          style={style}
+          data-testid="register-form"
+          onSubmit={handleSubmit}
+          noValidate
+        >
+          <h1 className="frm-carte-auth__titre">Créer un compte</h1>
+          <p className="frm-carte-auth__intro">
+            Un compte permet de sauvegarder vos doublages et de les retrouver plus tard. Il n&apos;est
+            pas nécessaire pour doubler, télécharger ou partager.
+          </p>
 
-      {globalError && (
-        <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-body-sm)" }}>
-          {globalError}
-        </p>
+          <Input
+            id="register-email"
+            label="Adresse e-mail"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+          />
+
+          <Input
+            id="register-nom"
+            label="Nom"
+            value={nom}
+            onChange={(e) => setNom(e.target.value)}
+            error={fieldErrors.nom}
+          />
+
+          <Input
+            id="register-prenom"
+            label="Prénom"
+            value={prenom}
+            onChange={(e) => setPrenom(e.target.value)}
+            error={fieldErrors.prenom}
+          />
+
+          <Input
+            id="register-age"
+            label="Âge"
+            value={ageInput}
+            onChange={(e) => setAgeInput(e.target.value.replace(/[^0-9]/g, ""))}
+            error={fieldErrors.age}
+            mono
+          />
+
+          <Input
+            id="register-password"
+            label="Mot de passe"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={fieldErrors.password}
+            hint={`Au moins ${PASSWORD_MIN_LENGTH} caractères, combinant plusieurs types de caractères.`}
+          />
+
+          <PasswordField
+            id="register-password-confirm"
+            label="Confirmer le mot de passe"
+            value={confirmation}
+            onChange={setConfirmation}
+            error={fieldErrors.confirmation}
+          />
+
+          <div className="frm-cgu-case">
+            <label className="frm-case">
+              <input
+                type="checkbox"
+                checked={accepteCgu}
+                onChange={(e) => setAccepteCgu(e.target.checked)}
+                aria-invalid={fieldErrors.cgu ? true : undefined}
+              />
+              <span>
+                {CGU_CASE_LABEL}{" "}
+                <a href="/cgu" target="_blank" rel="noopener noreferrer">
+                  Lire les CGU
+                </a>
+              </span>
+            </label>
+            {fieldErrors.cgu && (
+              <p role="alert" className="frm-erreur-champ">
+                {fieldErrors.cgu}
+              </p>
+            )}
+          </div>
+
+          {globalError && (
+            <p role="alert" tabIndex={-1} data-focus-suite className="alerte alerte--erreur frm-alerte">
+              {globalError}
+            </p>
+          )}
+
+          <Button type="submit" size="lg" fullWidth disabled={!pret || status === "submitting"}>
+            {status === "submitting" ? "Création…" : "Créer mon compte"}
+          </Button>
+
+          <p className="frm-carte-auth__pied">
+            {RGPD_NOTICE}
+          </p>
+        </form>
       )}
-
-      <Button type="submit" disabled={status === "submitting"}>
-        {status === "submitting" ? "Création…" : "Créer mon compte"}
-      </Button>
-
-      <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
-        {RGPD_NOTICE}
-      </p>
-    </form>
+    </div>
   );
 }
 

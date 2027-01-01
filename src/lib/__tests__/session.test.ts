@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildClearedSessionCookie,
   buildSessionCookie,
@@ -14,7 +14,12 @@ import {
   SESSION_TTL_SHORT_SECONDS,
   verifySessionToken,
 } from "../session";
-import { createInMemorySessionStore, setSessionStoreForTests } from "../sessionStore";
+import { setSessionStoreForTests } from "../sessionStore";
+import { createInMemorySessionStore } from "./fakes/sessionStore.fake";
+
+// Le statut du compte est relu en base : doublure du seul appel utilisé.
+const { findUnique } = vi.hoisted(() => ({ findUnique: vi.fn() }));
+vi.mock("@/lib/prisma", () => ({ prisma: { utilisateur: { findUnique } } }));
 
 // ST 4.1 — émission du jeton de session à l'inscription. `verifySessionToken`
 // est fourni pour ST 4.2 mais testé ici.
@@ -144,6 +149,7 @@ describe("readSessionFromCookieStore", () => {
 describe("jti et store de révocation (ST 9.4)", () => {
   beforeEach(() => {
     setSessionStoreForTests(createInMemorySessionStore());
+    findUnique.mockReset().mockResolvedValue({ statut: "ACTIF" });
   });
   afterEach(() => {
     setSessionStoreForTests(undefined);
@@ -203,6 +209,39 @@ describe("jti et store de révocation (ST 9.4)", () => {
       now,
     });
     expect(active?.sub).toBe("user-3");
+  });
+
+  it("compte suspendu : refusé dès la requête suivante, puis accepté une fois réactivé", async () => {
+    const { token } = await issueSession("user-4", { secret: SECRET, ttlSeconds: 60 });
+    const lire = () => readActiveSessionFromCookieStore(store(token), { secret: SECRET });
+
+    expect((await lire())?.sub).toBe("user-4");
+    findUnique.mockResolvedValue({ statut: "SUSPENDU" });
+    expect(await lire()).toBeNull();
+    findUnique.mockResolvedValue({ statut: "ACTIF" });
+    expect((await lire())?.sub).toBe("user-4");
+  });
+
+  it("refuse un compte suspendu même avec un jeton sans jti, et un compte supprimé", async () => {
+    const encode = Buffer.from(JSON.stringify({ sub: "user-5", iat: 0, exp: 4102444800 })).toString(
+      "base64url"
+    );
+    const legacy = `${encode}.${createHmac("sha256", SECRET).update(encode).digest("base64url")}`;
+    const lire = () => readActiveSessionFromCookieStore(store(legacy), { secret: SECRET });
+
+    findUnique.mockResolvedValue({ statut: "SUSPENDU" });
+    expect(await lire()).toBeNull();
+    findUnique.mockResolvedValue(null);
+    expect(await lire()).toBeNull();
+  });
+
+  it("base coupée : lève une erreur au lieu de répondre « déconnecté »", async () => {
+    const { token } = await issueSession("user-6", { secret: SECRET, ttlSeconds: 60 });
+    findUnique.mockRejectedValue(new Error("connexion refusée"));
+
+    await expect(
+      readActiveSessionFromCookieStore(store(token), { secret: SECRET })
+    ).rejects.toThrow("connexion refusée");
   });
 
   it("revokeSession est silencieuse pour un jeton absent/invalide (déconnexion idempotente)", async () => {

@@ -2,7 +2,7 @@
  * Adaptateur et accesseur pour la sauvegarde privée d'un doublage (ST 6.1).
  *
  * - `getDoublageSauvegardeStore` : store Prisma (`prisma.doublage`). Le store
- *   en mémoire (`createInMemoryDoublageSauvegardeStore`, `src/lib/doublageSauvegarde.ts`) est réservé aux tests
+ *   en mémoire (`lib/__tests__/fakes/doublageSauvegarde.fake.ts`) est réservé aux tests
  *   unitaires du module métier.
  * - `prismaDoublageSauvegardeStore` : adaptateur `DoublageSauvegardeStore` →
  *   `prisma.doublage`. Isolé ici pour que le module métier
@@ -90,6 +90,40 @@ export function prismaDoublageSauvegardeStore(): DoublageSauvegardeStore {
         delegate.count({ where }),
       ]);
       return { items: rows.map(toEntity), total };
+    },
+    async disponibilites(sauvegardes) {
+      const nonPublie = { statutModeration: { not: "VALIDE" as const } };
+      const jobIds = sauvegardes.map((s) => s.jobId);
+      const [retirees, partagesRetires, publies] = await Promise.all([
+        // Un retrait peut viser la sauvegarde d'un autre compte sur le même job.
+        prisma.doublage.findMany({
+          where: { jobId: { in: jobIds }, ...nonPublie },
+          select: { jobId: true },
+        }),
+        prisma.doublagePartage.findMany({
+          where: { id: { in: jobIds }, ...nonPublie },
+          select: { id: true },
+        }),
+        prisma.extrait.findMany({
+          where: { id: { in: sauvegardes.map((s) => s.extraitId) }, statut: "VALIDE" },
+          select: { id: true },
+        }),
+      ]);
+      const jobsRetires = new Set([
+        ...retirees.map((d) => d.jobId),
+        ...partagesRetires.map((p) => p.id),
+      ]);
+      const extraitsPublies = new Set(publies.map((e) => e.id));
+      return new Map(
+        sauvegardes.map((s) => [
+          s.id,
+          jobsRetires.has(s.jobId)
+            ? "DOUBLAGE_RETIRE"
+            : extraitsPublies.has(s.extraitId)
+              ? "DISPONIBLE"
+              : "EXTRAIT_RETIRE",
+        ])
+      );
     },
   };
 }

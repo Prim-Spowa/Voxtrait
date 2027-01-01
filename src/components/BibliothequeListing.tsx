@@ -7,11 +7,18 @@ import {
   FAVORIS_PAGE_SIZE_MAX,
   type FavorisResponse,
 } from "@/lib/favoriClient";
+import {
+  AlerteCatalogue,
+  ChargementCatalogue,
+  EtatVideCatalogue,
+  PaginationCatalogue,
+  rangCascade,
+} from "@/components/CatalogueEtats";
 import { FavoriButton } from "@/components/FavoriButton";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ClipCard } from "@/components/ui/ClipCard";
-import { Icon } from "@/components/ui/Icon";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import { Input } from "@/components/ui/Input";
 import { SideNav, type SideNavGroup } from "@/components/ui/SideNav";
 import { Tag } from "@/components/ui/Tag";
@@ -72,12 +79,16 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
   const [data, setData] = useState<ExtraitsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A4 : incrémenté par « Réessayer » pour relancer le chargement.
+  const [essai, setEssai] = useState(0);
 
   // ST 8.1 — ids des extraits déjà favorisés par le compte connecté, et
   // disponibilité du bouton favori (`false` tant que le compte n'est pas
   // confirmé connecté, cf. effet ci-dessous).
   const [favoriIds, setFavoriIds] = useState<Set<string>>(new Set());
   const [favorisDisponibles, setFavorisDisponibles] = useState(false);
+  // C5 : visiteur (401) → le bouton mène à la connexion.
+  const [visiteur, setVisiteur] = useState(false);
 
   function handleFavoriChange(extraitId: string, favori: boolean) {
     setFavoriIds((prev) => {
@@ -131,6 +142,10 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
         const res = await fetch(buildFavorisApiUrl({ pageSize: FAVORIS_PAGE_SIZE_MAX }), {
           signal: controller.signal,
         });
+        if (res.status === 401) {
+          setVisiteur(true);
+          return;
+        }
         if (!res.ok) return;
         const body: FavorisResponse = await res.json();
         setFavoriIds(new Set(body.items.map((item) => item.extraitId)));
@@ -142,6 +157,8 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
 
     return () => controller.abort();
   }, []);
+
+  const zoneChargement = useGarderFocus();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -168,7 +185,7 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
 
     fetchExtraits();
     return () => controller.abort();
-  }, [origine, type, q, page]);
+  }, [origine, type, q, page, essai]);
 
   const activeFilters = [
     origine ? { key: "origine", label: ORIGINE_LABELS[origine], clear: () => updateOrigine("") } : null,
@@ -214,7 +231,7 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
   }
 
   return (
-    <div style={{ display: "flex", alignItems: "stretch", flex: 1, minHeight: 0 }}>
+    <div className="bibliotheque">
       {/* Colonne de filtres — `SideNav` du design system (232 px, filet 1 px).
           Le champ de recherche est rendu dans l'en-tête de la colonne. */}
       <SideNav
@@ -241,132 +258,75 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
         }
       />
 
-      <main
-        style={{
-          flex: 1,
-          minWidth: 0,
-          // Plafond de largeur du design system appliqué au contenu seul : la
-          // colonne de filtres reste collée à gauche.
-          maxWidth: "var(--page-max)",
-          padding: "var(--space-6) var(--gutter-page)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-6)",
-        }}
-      >
+      <main className="cat-contenu">
         {hero}
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-4)",
-            flexWrap: "wrap",
-          }}
-        >
-          <h2 style={{ fontSize: "var(--text-display-md)" }}>Bibliothèque</h2>
-          {data ? (
-            // Tout ce qui se compte s'écrit en mono → composant Badge.
-            <Badge>
-              {data.pagination.total} {data.pagination.total > 1 ? "extraits" : "extrait"}
-            </Badge>
-          ) : null}
+        {/* Zone stable : « Réessayer » disparaît au clic sans perdre le focus. */}
+        <div ref={zoneChargement} className="cat-zone">
+          <div className="cat-titre-section">
+            <h2>Bibliothèque</h2>
+            {data ? (
+              // Tout ce qui se compte s'écrit en mono → composant Badge.
+              <Badge>
+                {data.pagination.total} {data.pagination.total > 1 ? "extraits" : "extrait"}
+              </Badge>
+            ) : null}
 
-          {activeFilters.length > 0 ? (
-            <ul
-              role="list"
-              aria-label="Filtres actifs"
-              style={{
-                listStyle: "none",
-                margin: 0,
-                padding: 0,
-                display: "flex",
-                gap: "var(--space-2)",
-                marginLeft: "auto",
-                flexWrap: "wrap",
-              }}
-            >
-              {activeFilters.map((f) => (
-                <li key={f.key} style={{ display: "flex" }}>
-                  <Tag selected onClick={f.clear} onRemove={f.clear}>
-                    {f.label}
-                  </Tag>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-
-        {error && (
-          <p
-            role="alert"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-2)",
-              margin: 0,
-              padding: "var(--space-3) var(--space-4)",
-              background: "var(--surface-card)",
-              border: "2px solid var(--state-danger)",
-              borderRadius: "var(--radius-control)",
-              color: "var(--text-primary)",
-              fontSize: "var(--text-body)",
-            }}
-          >
-            <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
-            La bibliothèque n&apos;a pas pu être chargée. ({error})
-          </p>
-        )}
-
-        {isLoading && !data && (
-          <p
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-2)",
-              margin: 0,
-              color: "var(--text-secondary)",
-            }}
-          >
-            <Icon name="loader" size={16} />
-            Chargement des extraits…
-          </p>
-        )}
-
-        {data && data.items.length === 0 && !isLoading && (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-              gap: "var(--space-3)",
-              padding: "var(--space-10) var(--space-6)",
-              background: "var(--surface-card)",
-              border: "var(--border-hard)",
-              boxShadow: "var(--shadow-hard-sm)",
-              borderRadius: "var(--radius-card)",
-            }}
-          >
-            <h3 style={{ fontSize: "var(--text-title)" }}>Aucun résultat</h3>
-            <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-              Aucun extrait ne correspond à votre recherche. Élargissez les filtres pour
-              retrouver le catalogue.
-            </p>
             {activeFilters.length > 0 ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setOrigine("");
-                  setType("");
-                  setQ("");
-                  setPage(1);
-                }}
-              >
-                Effacer les filtres
-              </Button>
+              <ul role="list" aria-label="Filtres actifs" className="cat-filtres-actifs">
+                {activeFilters.map((f) => (
+                  <li key={f.key}>
+                    <Tag selected onClick={f.clear} onRemove={f.clear}>
+                      {f.label}
+                    </Tag>
+                  </li>
+                ))}
+              </ul>
             ) : null}
           </div>
+
+          {error && (
+            <AlerteCatalogue focusSuite>
+              La bibliothèque n&apos;a pas pu être chargée. ({error})
+            </AlerteCatalogue>
+          )}
+          {error && (
+            <div className="cat-reessayer">
+              <Button icon="rotate-ccw" onClick={() => setEssai((n) => n + 1)}>
+                Réessayer
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {isLoading && !data && <ChargementCatalogue texte="Chargement des extraits…" />}
+
+        {data && data.items.length === 0 && !isLoading && (
+          <EtatVideCatalogue
+            niveau={3}
+            icone={activeFilters.length > 0 ? "search" : "folder-open"}
+            titre={activeFilters.length > 0 ? "Aucun résultat" : "La bibliothèque est vide"}
+            action={
+              activeFilters.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setOrigine("");
+                    setType("");
+                    setQ("");
+                    setPage(1);
+                  }}
+                >
+                  Effacer les filtres
+                </Button>
+              ) : null
+            }
+          >
+            {activeFilters.length > 0
+              ? "Aucun extrait ne correspond à votre recherche. Élargissez les filtres pour retrouver le catalogue."
+              : "Aucun extrait n'est publié pour le moment. Revenez bientôt."}
+          </EtatVideCatalogue>
         )}
 
         {data && data.items.length > 0 && (
@@ -376,21 +336,13 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
             role="list"
             aria-label="Résultats de la bibliothèque"
             data-testid="extraits-grid"
-            style={{
-              listStyle: "none",
-              margin: 0,
-              padding: 0,
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(232px, 1fr))",
-              gap: "var(--gap-grid)",
-              // La grille pâlit pendant un rechargement de filtre plutôt que de
-              // disparaître : pas de saut de mise en page entre deux requêtes.
-              opacity: isLoading ? 0.55 : 1,
-              transition: "opacity var(--dur-fast) var(--ease-out)",
-            }}
+            // La grille pâlit pendant un rechargement de filtre plutôt que de
+            // disparaître : pas de saut de mise en page entre deux requêtes.
+            data-recharge={isLoading ? "" : undefined}
+            className="cat-grille cascade"
           >
-            {data.items.map((extrait) => (
-              <li key={extrait.id} style={{ display: "flex" }}>
+            {data.items.map((extrait, index) => (
+              <li key={extrait.id} className="cat-grille__item" style={rangCascade(index)}>
                 <ClipCard
                   title={extrait.titre}
                   origin={extrait.origine}
@@ -405,6 +357,8 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
                         initialFavori={favoriIds.has(extrait.id)}
                         onChange={(favori) => handleFavoriChange(extrait.id, favori)}
                       />
+                    ) : visiteur ? (
+                      <FavoriButton extraitId={extrait.id} initialFavori={false} connecte={false} />
                     ) : undefined
                   }
                   style={{ flex: 1 }}
@@ -415,45 +369,13 @@ export default function BibliothequeListing({ hero }: BibliothequeListingProps =
         )}
 
         {data && data.pagination.totalPages > 1 && (
-          <nav
-            aria-label="Pagination de la bibliothèque"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-4)",
-              paddingTop: "var(--space-2)",
-            }}
-          >
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="chevron-left"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Précédent
-            </Button>
-            <span
-              aria-live="polite"
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: "var(--text-body-sm)",
-                letterSpacing: "var(--tracking-mono-caps)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              Page {data.pagination.page} / {data.pagination.totalPages}
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              iconEnd="chevron-right"
-              disabled={page >= data.pagination.totalPages}
-              onClick={() => setPage((p) => Math.min(data.pagination.totalPages, p + 1))}
-            >
-              Suivant
-            </Button>
-          </nav>
+          <PaginationCatalogue
+            label="Pagination de la bibliothèque"
+            page={page}
+            pageAffichee={data.pagination.page}
+            totalPages={data.pagination.totalPages}
+            onPage={setPage}
+          />
         )}
       </main>
     </div>

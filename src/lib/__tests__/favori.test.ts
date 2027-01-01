@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   ajouterFavori,
   chargerFavoris,
-  createInMemoryFavoriStore,
   retirerFavori,
   toFavoriView,
   type FavoriStore,
   type ResolveExtraitResumeFavori,
 } from "../favori";
+import { createInMemoryFavoriStore } from "./fakes/favori.fake";
 
 // ST 8.1, Definition of Done technique : « Tests unitaires sur le toggle
 // (ajout/retrait, idempotence) et le contrôle d'accès ; tests sur le listing

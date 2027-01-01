@@ -6,8 +6,11 @@ import { chargerJournalModeration } from "@/lib/moderation";
 import {
   FileModerationQueryError,
   parseFileModerationQuery,
+  type JournalModerationResponse,
 } from "@/lib/moderationClient";
 import { getModerationStores } from "@/lib/stores/moderationStores";
+import { enrichirJournal } from "@/lib/journalAdmin";
+import { prismaLecteurJournal } from "@/lib/stores/journalStore";
 
 /**
  * `GET /api/admin/moderation/journal` — journal des décisions de modération
@@ -15,7 +18,8 @@ import { getModerationStores } from "@/lib/stores/moderationStores";
  * (traçabilité) »).
  *
  * **Réservé aux modérateurs** (même garde que `/api/admin/moderation`). Renvoie
- * les décisions les plus récentes d'abord, paginées. Query : `page`,
+ * les décisions les plus récentes d'abord, paginées, avec l'acteur et la cible
+ * en clair. Query : `page`,
  * `pageSize` (défaut 20, max 100) — `statut` / `tri` de `parseFileModerationQuery`
  * sont ignorés ici. `200 { items, pagination }` ; `400` (query invalide),
  * `401` / `403`.
@@ -51,5 +55,9 @@ export async function GET(request: NextRequest) {
     page: query.page,
     pageSize: query.pageSize,
   });
-  return NextResponse.json(journal, { status: 200, headers: noStore });
+  const body: JournalModerationResponse = {
+    ...journal,
+    items: await enrichirJournal(journal.items, prismaLecteurJournal()),
+  };
+  return NextResponse.json(body, { status: 200, headers: noStore });
 }

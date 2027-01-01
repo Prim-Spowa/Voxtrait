@@ -23,7 +23,8 @@ export default async function GererExtraitsPage() {
   return (
     <AdminLayout
       titre="Gérer les extraits"
-      description="Tous les extraits, quel que soit leur statut. Ajoutez un lien YouTube ou Vimeo, retirez, restaurez ou supprimez définitivement. Chaque action est journalisée."
+      navigation={{ role: compte.role, actif: "extraits" }}
+      description="Tous les extraits, quel que soit leur statut. Ajoutez un lien YouTube ou Vimeo, retirez, restaurez ou supprimez définitivement : ces actions sont journalisées. Le titre, l'origine et le type se modifient sans trace au journal."
       largeur={1100}
     >
       <CatalogueAdminDashboard />

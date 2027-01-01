@@ -4,7 +4,7 @@
  * Partagé entre `POST /api/import`, `GET /api/import/:id` et le worker de
  * compression (`scripts/worker.ts`), qui tournent dans des process distincts :
  * Redis est donc la seule source de vérité. L'implémentation en mémoire
- * (`createInMemoryImportJobStore`, `lib/import.ts`) n'est utilisée que par les
+ * (`lib/__tests__/fakes/import.fake.ts`) n'est utilisée que par les
  * tests unitaires, par injection directe.
  */
 
@@ -16,7 +16,7 @@ const globalForImport = globalThis as unknown as {
   importJobStore?: ImportJobStore;
 };
 
-/** Mêmes champs et statut initial que `createInMemoryImportJobStore` (`lib/import.ts`). */
+/** Mêmes champs et statut initial que la doublure `lib/__tests__/fakes/import.fake.ts`. */
 function createRedisImportJobStore(): ImportJobStore {
   return createRedisJobStore<ImportJobInput, ImportJob>("import", {
     redis: getRedisClient(),

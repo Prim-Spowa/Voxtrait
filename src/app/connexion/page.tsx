@@ -25,16 +25,10 @@ export default async function ConnexionPage({
 }) {
   const searchParams = await searchParamsPromise;
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div className="frm-page">
       <TopBar />
-      <main
-        style={{
-          flex: 1,
-          display: "flex",
-          justifyContent: "center",
-          padding: "var(--space-7) var(--gutter-page)",
-        }}
-      >
+      <main className="frm-auth">
+        <div className="frm-auth__decor" aria-hidden="true" />
         <LoginPageClient next={searchParams?.next} />
       </main>
       <Footer />

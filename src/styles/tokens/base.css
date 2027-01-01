@@ -22,7 +22,9 @@ h1, h2, h3, h4 {
 a { color: var(--text-link); text-decoration: none; border-bottom: 1px solid color-mix(in oklab, currentColor 35%, transparent); }
 a:hover { color: var(--text-link-hover); border-bottom-color: currentColor; }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+/* Contour et non ombre portée : les ombres en ligne des boutons l'écrasaient. */
+:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+input[type="checkbox"]:focus-visible + span { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 code, kbd, .mono { font-family: var(--font-mono); }
 ::selection { background: var(--accent-primary); color: var(--text-on-accent); }
 
@@ -32,6 +34,8 @@ code, kbd, .mono { font-family: var(--font-mono); }
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

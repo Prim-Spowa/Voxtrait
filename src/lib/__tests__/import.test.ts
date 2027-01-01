@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createInMemoryImportJobStore,
   createSignedUpload,
   finalizeImport,
   ImportFormValidationError,
@@ -12,6 +11,7 @@ import {
   runImportJob,
   toImportJobView,
   UploadIntrouvableError,
+  VideoIllisibleError,
   type FinalizeImportInput,
 } from "../import";
 import { CERTIFICATION_DROITS_VERSION } from "../certificationDroits";
@@ -21,6 +21,7 @@ import {
   createMockSignedUploadUrlIssuer,
   createMockUploadedVideoProbe,
   createMockVideoCompressor,
+  createInMemoryImportJobStore,
 } from "./fakes/import.fake";
 
 const UTILISATEUR = "mock-user-001";
@@ -164,6 +165,44 @@ describe("finalizeImport (ST 5.1 — point 2 : validation post-upload)", () => {
         input
       )
     ).rejects.toBeInstanceOf(ImportRejeteError);
+  });
+});
+
+describe("finalizeImport — fichier illisible et référence d'un autre (C1, sécurité)", () => {
+  it("supprime le fichier illisible et le rejette avec le message exact", async () => {
+    const store = createInMemoryImportJobStore();
+    const cleaner = createMockObjectStorageCleaner();
+    const input = finalizeInput();
+    const probe = {
+      probe: async () => {
+        throw new VideoIllisibleError();
+      },
+    };
+    await expect(finalizeImport({ store, probe, cleaner }, input)).rejects.toMatchObject({
+      name: "ImportRejeteError",
+      reason: "Le format réel du fichier n'est pas une vidéo prise en charge.",
+    });
+    expect(cleaner.deleted).toEqual([input.objectRef]);
+    expect(await store.list()).toEqual([]);
+  });
+
+  it.each([
+    "imports/autre-compte/src-1",
+    "imports/compressed/mock-user-001/a.mp4",
+    "doublages/audio/a.webm",
+    "imports/mock-user-001/../autre-compte/src-1",
+    "imports/mock-user-001/",
+  ])("ne lit ni ne supprime la référence %s", async (objectRef) => {
+    const cleaner = createMockObjectStorageCleaner();
+    const probe = { probe: vi.fn() };
+    await expect(
+      finalizeImport(
+        { store: createInMemoryImportJobStore(), probe, cleaner },
+        finalizeInput({ objectRef })
+      )
+    ).rejects.toBeInstanceOf(UploadIntrouvableError);
+    expect(probe.probe).not.toHaveBeenCalled();
+    expect(cleaner.deleted).toEqual([]);
   });
 });
 

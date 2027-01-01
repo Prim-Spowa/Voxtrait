@@ -29,7 +29,7 @@ _Livré le 2026-11-29 sur la branche `finition-epic-12`. Références :_
 
 Le script reste **visible par tous** dans le prompteur de la page de doublage.
 
-**Limitation :** aucun écran ne permet de promouvoir un modérateur. Il faut passer par SQL : `UPDATE utilisateurs SET role = 'MODERATEUR' WHERE email = '…';`.
+**Nommer un modérateur :** aucun écran ne le permet. Le compte doit déjà exister ; lancez `npm run admin:moderateur -- <adresse e-mail>` sur la base de `DATABASE_URL` (mise à jour du 29/12/2026).
 
 ## Âge minimum de 15 ans (US 12.5)
 
@@ -46,6 +46,20 @@ Le script reste **visible par tous** dans le prompteur de la page de doublage.
 **Changement visible :** quand une plateforme vidéo intégrée (YouTube, Vimeo…) signale un échec, le message « La source embarquée n'a pas pu être chargée » s'affiche aussitôt, au lieu d'attendre l'expiration du délai d'attente. Un faux message « chargement expiré » n'apparaît plus quand la vidéo se charge au dernier moment.
 
 **Limitation inchangée :** la plupart des plateformes bloquent l'intégration sans le signaler. Dans ce cas, c'est toujours le délai d'attente qui déclenche le message.
+
+## Comportements changés depuis ce lot (mise à jour du 29/12/2026)
+
+_Code documenté : branche `doublages-durables`, commit `a5e3965` plus les corrections commitées ensuite (pull request 67). La colonne « Contre-recette » dit ce qui a été essayé le 29/12/2026 ; le reste est lu dans le code._
+
+| Sujet | Règle actuelle | Contre-recette | Source |
+|---|---|---|---|
+| Suspension | *Suspendre le compte* vise l'**auteur du contenu signalé**, jamais la personne qui signale (membre ou anonyme). Le bouton est désactivé si l'auteur est inconnu. Le compte suspendu est refusé dès la requête suivante | Essayé, conforme | `src/lib/moderation.ts` (`suspendreCompte`), `src/lib/session.ts` |
+| Contenus d'un compte suspendu | Ils **restent publics**. Pour les masquer, utiliser *Retirer le contenu* | Constaté à l'essai | idem |
+| Contenu retiré | Pour un visiteur : vidéo, partage, fichiers et API de la fiche répondent 404 ; la page affiche « Extrait introuvable ». Les modérateurs gardent l'accès au média | Essayé, conforme (modération, ayant droit avec identifiant, catalogue) | `src/lib/visibiliteMedia.ts` |
+| Copie privée d'un doublage retiré | L'auteur peut **encore la télécharger** | Constaté, à trancher | `src/app/api/doublages/sauvegardes/[id]/fichier/route.ts` |
+| Média en attente ou rejeté | Lisible par l'importeur et les modérateurs seulement | Non essayé | `src/lib/visibiliteMedia.ts` |
+| Limite YouTube / Vimeo | Avant d'enregistrer, la page annonce : la voix s'enregistre et s'écoute seule, mais ni l'export du doublage ni la réécoute synchronisée avec la vidéo ne sont possibles | Parcours automatique seulement ; lecture réelle YouTube / Vimeo non essayée | `src/components/VoiceRecorder.tsx` |
+| Démarrage de la vidéo (vidéo importée) | *Démarrer l'enregistrement* lance la vidéo ; la fin de l'enregistrement la met en pause. Si le navigateur refuse la lecture, la prise continue et la vidéo se lance à la main | Démarrage essayé avec un micro factice ; vrai micro non essayé | `src/components/VoiceRecorder.tsx` (`startRecording`) |
 
 ## FAQ
 

@@ -34,6 +34,7 @@
 
 import type { RoleUtilisateur } from "@/lib/authz";
 import type {
+  ContenuModereView,
   DecisionModerationView,
   FileModerationResponse,
   SignalementModereView,
@@ -85,6 +86,35 @@ export class CompteModereIntrouvableError extends Error {
   constructor(id: string) {
     super(`Compte introuvable : ${id}`);
     this.name = "CompteModereIntrouvableError";
+  }
+}
+
+/** Le modérateur vise son propre compte — mène à un `409` `AUTO_SUSPENSION`. */
+export class AutoSuspensionError extends Error {
+  constructor() {
+    super("Vous ne pouvez pas suspendre votre propre compte.");
+    this.name = "AutoSuspensionError";
+  }
+}
+
+/** Le compte visé est administrateur — mène à un `409` `COMPTE_ADMIN`. */
+export class CompteAdminProtegeError extends Error {
+  constructor() {
+    super("Un compte administrateur ne peut pas être suspendu.");
+    this.name = "CompteAdminProtegeError";
+  }
+}
+
+/**
+ * Le compte à suspendre est inconnu : contenu supprimé ou sans auteur connu —
+ * mène à un `409` `AUTEUR_INCONNU`. On ne se rabat jamais sur le signaleur.
+ */
+export class AuteurInconnuError extends Error {
+  constructor(signalementId: string) {
+    super(
+      `L'auteur du contenu signalé (${signalementId}) est inconnu : aucun compte à suspendre.`
+    );
+    this.name = "AuteurInconnuError";
   }
 }
 
@@ -155,7 +185,20 @@ export interface ContenuModerationGateway {
     id: string,
     statutCible?: StatutRetraitContenu
   ): Promise<boolean>;
+  /**
+   * @throws {CompteAdminProtegeError} compte `ADMIN` : jamais suspendu, la
+   *         condition porte sur l'écriture elle-même.
+   */
   suspendreCompte(id: string): Promise<boolean>;
+}
+
+/**
+ * Résout le contenu visé par un signalement (titre, statut, auteur, aperçu).
+ * `null` = contenu supprimé ou introuvable. Seule source de l'auteur à
+ * suspendre : le navigateur ne désigne jamais le compte.
+ */
+export interface ContenuModereResolver {
+  resoudre(type: TypeContenuSignale, id: string): Promise<ContenuModereView | null>;
 }
 
 /**
@@ -172,54 +215,6 @@ export function retirerContenuViaGateway(
   return contenuType === "EXTRAIT"
     ? gateway.retirerExtrait(contenuId, statutCible)
     : gateway.retirerDoublage(contenuId, statutCible);
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Journal — store en mémoire                                                 */
-/* -------------------------------------------------------------------------- */
-
-function genererId(prefixe: string): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return `${prefixe}-${crypto.randomUUID()}`;
-  }
-  return `${prefixe}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/**
- * `DecisionModerationStore` en mémoire — perdu au redémarrage du process (même
- * réserve « multi-instances » que les autres stores in-memory du projet).
- * Suffisant pour `next dev` et les tests.
- */
-export function createInMemoryDecisionModerationStore(
-  now: () => Date = () => new Date()
-): DecisionModerationStore {
-  const rows: DecisionModeration[] = [];
-
-  return {
-    async create(input) {
-      const row: DecisionModeration = {
-        id: genererId("decision"),
-        action: input.action,
-        moderateurId: input.moderateurId ?? null,
-        signalementId: input.signalementId ?? null,
-        contenuType: input.contenuType ?? null,
-        contenuId: input.contenuId ?? null,
-        compteCibleId: input.compteCibleId ?? null,
-        demandeRetraitId: input.demandeRetraitId ?? null,
-        commentaire: input.commentaire ?? null,
-        dateCreation: now().toISOString(),
-      };
-      rows.push(row);
-      return { ...row };
-    },
-    async page({ skip, take }) {
-      const tries = [...rows].sort(
-        (a, b) =>
-          b.dateCreation.localeCompare(a.dateCreation) || b.id.localeCompare(a.id)
-      );
-      return { items: tries.slice(skip, skip + take).map((r) => ({ ...r })), total: rows.length };
-    },
-  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -250,7 +245,8 @@ export async function listerFileModeration(
     tri: TriFileModeration;
     page: number;
     pageSize: number;
-  }
+  },
+  contenus: ContenuModereResolver
 ): Promise<FileModerationResponse> {
   const pageSize = Math.max(1, Math.floor(params.pageSize));
   const ordre = TRI_VERS_ORDRE[params.tri];
@@ -267,6 +263,7 @@ export async function listerFileModeration(
   });
 
   const compteParContenu = new Map<string, number>();
+  const contenuParCle = new Map<string, ContenuModereView | null>();
   const items: SignalementModereView[] = [];
   for (const row of rows) {
     const cle = `${row.contenuType}:${row.contenuId}`;
@@ -276,7 +273,16 @@ export async function listerFileModeration(
         await store.countPourContenu(row.contenuType, row.contenuId)
       );
     }
-    items.push(toSignalementModereView(row, compteParContenu.get(cle) ?? 1));
+    if (!contenuParCle.has(cle)) {
+      contenuParCle.set(cle, await contenus.resoudre(row.contenuType, row.contenuId));
+    }
+    items.push(
+      toSignalementModereView(
+        row,
+        compteParContenu.get(cle) ?? 1,
+        contenuParCle.get(cle) ?? null
+      )
+    );
   }
 
   return { items, pagination: { page, pageSize, total, totalPages } };
@@ -333,7 +339,7 @@ export async function rejeterSignalement(
     commentaire: params.commentaire,
   });
 
-  return { decision, signalement: toSignalementModereView(misAJour, 0) };
+  return { decision, signalement: toSignalementModereView(misAJour, 0, null) };
 }
 
 /**
@@ -380,53 +386,68 @@ export async function retirerContenuSignale(
     commentaire: params.commentaire,
   });
 
-  return { decision, signalement: toSignalementModereView(misAJour, 0) };
+  return { decision, signalement: toSignalementModereView(misAJour, 0, null) };
 }
 
 /**
- * Suspend un compte — ST 7.2, tâche 3 (« suspendre/supprimer compte » ; seule
- * la suspension est implémentée, cf. tête de fichier).
+ * Suspend l'AUTEUR DU CONTENU visé par un signalement — ST 7.2, tâche 3 ; seule
+ * la suspension est implémentée, cf. tête de fichier.
  *
- * `statut = SUSPENDU` via le gateway. Si `signalementId` est fourni et que le
- * signalement est `EN_ATTENTE`, il passe `RETENU` (le geste vaut traitement).
- * Une décision `SUSPENSION_COMPTE` est journalisée dans tous les cas.
+ * Le compte cible est déterminé ici, côté serveur, à partir du signalement :
+ * jamais le signaleur (`auteurId` du signalement, y compris anonyme), jamais
+ * une valeur venue du navigateur. Contenu supprimé ou sans auteur connu :
+ * `AuteurInconnuError` (rien n'est suspendu, rien n'est journalisé).
  *
- * @throws {CompteModereIntrouvableError} si le compte n'existe pas.
+ * `statut = SUSPENDU` via le gateway ; le signalement `EN_ATTENTE` passe
+ * `RETENU` (le geste vaut traitement). Une décision `SUSPENSION_COMPTE` est
+ * journalisée avec le compte réellement suspendu.
+ *
+ * @throws {SignalementIntrouvableError} signalement inexistant.
+ * @throws {AuteurInconnuError} contenu supprimé ou auteur inconnu.
+ * @throws {CompteModereIntrouvableError} le compte de l'auteur n'existe plus.
+ * @throws {AutoSuspensionError} l'auteur est le modérateur lui-même.
+ * @throws {CompteAdminProtegeError} l'auteur est un `ADMIN`.
  */
 export async function suspendreCompte(
-  stores: { signalements: SignalementStore; decisions: DecisionModerationStore },
+  stores: {
+    signalements: SignalementStore;
+    decisions: DecisionModerationStore;
+    contenus: ContenuModereResolver;
+  },
   gateway: ContenuModerationGateway,
-  params: { compteCibleId: string; signalementId?: string | null } & ContexteDecision
+  params: { signalementId: string } & ContexteDecision
 ): Promise<ResultatAction> {
-  const suspendu = await gateway.suspendreCompte(params.compteCibleId);
-  if (!suspendu) {
-    throw new CompteModereIntrouvableError(params.compteCibleId);
-  }
+  const signalementId = params.signalementId.trim();
+  const signalement = await stores.signalements.get(signalementId);
+  if (!signalement) throw new SignalementIntrouvableError(signalementId);
 
-  let signalementView: SignalementModereView | null = null;
-  const signalementId = params.signalementId?.trim() || null;
-  if (signalementId) {
-    const signalement = await stores.signalements.get(signalementId);
-    if (!signalement) throw new SignalementIntrouvableError(signalementId);
-    if (signalement.statut === "EN_ATTENTE") {
-      signalementView = toSignalementModereView(
-        await stores.signalements.setStatut(signalementId, "RETENU"),
-        0
-      );
-    } else {
-      signalementView = toSignalementModereView(signalement, 0);
-    }
-  }
+  const contenu = await stores.contenus.resoudre(
+    signalement.contenuType,
+    signalement.contenuId
+  );
+  const cibleId = contenu?.auteur?.id;
+  if (!cibleId) throw new AuteurInconnuError(signalementId);
+  if (cibleId === params.moderateurId) throw new AutoSuspensionError();
+
+  const suspendu = await gateway.suspendreCompte(cibleId);
+  if (!suspendu) throw new CompteModereIntrouvableError(cibleId);
+
+  const misAJour =
+    signalement.statut === "EN_ATTENTE"
+      ? await stores.signalements.setStatut(signalementId, "RETENU")
+      : signalement;
 
   const decision = await stores.decisions.create({
     action: "SUSPENSION_COMPTE",
     moderateurId: params.moderateurId,
     signalementId,
-    compteCibleId: params.compteCibleId,
+    contenuType: signalement.contenuType,
+    contenuId: signalement.contenuId,
+    compteCibleId: cibleId,
     commentaire: params.commentaire,
   });
 
-  return { decision, signalement: signalementView };
+  return { decision, signalement: toSignalementModereView(misAJour, 0, contenu) };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -461,7 +482,8 @@ export async function chargerJournalModeration(
 
 export function toSignalementModereView(
   signalement: Signalement,
-  nombreSignalementsContenu: number
+  nombreSignalementsContenu: number,
+  contenu: ContenuModereView | null
 ): SignalementModereView {
   return {
     id: signalement.id,
@@ -472,6 +494,7 @@ export function toSignalementModereView(
     statut: signalement.statut,
     dateCreation: signalement.dateCreation,
     nombreSignalementsContenu,
+    contenu,
   };
 }
 

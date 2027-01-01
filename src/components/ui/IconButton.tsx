@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type MouseEvent } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { Icon, type IconName } from "./Icon";
 
 /**
@@ -52,24 +52,16 @@ export function IconButton({
   style,
   ...rest
 }: IconButtonProps) {
-  const [hover, setHover] = useState(false);
   const s = SIZES[size];
   const onStage = variant === "stage";
 
-  const base = active
+  const background = active
     ? "var(--accent-primary)"
     : onStage
       ? "color-mix(in oklab, var(--white) 12%, transparent)"
       : variant === "ghost"
         ? "transparent"
         : "var(--surface-card)";
-
-  const background =
-    hover && !active && !disabled
-      ? onStage
-        ? "color-mix(in oklab, var(--white) 22%, transparent)"
-        : "var(--surface-sunken)"
-      : base;
 
   return (
     <button
@@ -79,8 +71,7 @@ export function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      className="btn-icone"
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -96,10 +87,6 @@ export function IconButton({
             : "var(--text-primary)",
         border: onStage || variant === "ghost" ? "2px solid transparent" : "var(--border-hard)",
         borderRadius: "var(--radius-control)",
-        opacity: disabled ? 0.4 : 1,
-        cursor: disabled ? "not-allowed" : "pointer",
-        transition:
-          "background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out)",
         ...style,
       }}
     >

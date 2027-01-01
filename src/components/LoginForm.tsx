@@ -1,6 +1,12 @@
 "use client";
 
 import {
+  estServiceIndisponible,
+  fetchAvecDelai,
+  MESSAGE_SERVICE_INDISPONIBLE,
+  messagePourErreurReseau,
+} from "@/lib/serviceIndisponibleClient";
+import {
   useCallback,
   useMemo,
   useState,
@@ -8,7 +14,9 @@ import {
   type FormEvent,
 } from "react";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
+import { useHydrate } from "@/components/ui/useHydrate";
 import { PasswordField } from "@/components/ui/PasswordField";
 import {
   collectLoginErrors,
@@ -49,19 +57,9 @@ export interface LoginFormProps {
 
 type Status = "idle" | "submitting" | "error";
 
-const CARD_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-4)",
-  padding: "var(--space-5)",
-  background: "var(--surface-card)",
-  border: "var(--border-hard)",
-  borderRadius: "var(--radius-card)",
-  maxWidth: 420,
-};
-
 interface ApiErrorBody {
   error?: string;
+  code?: string;
 }
 
 export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
@@ -73,8 +71,11 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
   const [rememberMe, setRememberMe] = useState(false);
 
   const [status, setStatus] = useState<Status>("idle");
+  const pret = useHydrate();
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
+  // I3 : service coupé ou injoignable → le bouton propose « Réessayer ».
+  const [serviceKo, setServiceKo] = useState(false);
 
   const doFetch = useMemo(
     () => fetchImpl ?? (typeof fetch !== "undefined" ? fetch.bind(globalThis) : undefined),
@@ -96,7 +97,7 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
 
       setStatus("submitting");
       try {
-        const res = await doFetch("/api/auth/login", {
+        const res = await fetchAvecDelai(doFetch, "/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ email: email.trim(), password, rememberMe }),
@@ -110,6 +111,16 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
           return;
         }
 
+        if (estServiceIndisponible(res.status, data.code)) {
+          // I3 : panne de service ≠ identifiants refusés. Les champs sont
+          // conservés, le bouton devient « Réessayer ».
+          setGlobalError(MESSAGE_SERVICE_INDISPONIBLE);
+          setServiceKo(true);
+          setStatus("error");
+          return;
+        }
+
+        setServiceKo(false);
         if (res.status === 401) {
           setGlobalError(LOGIN_GENERIC_ERROR);
         } else if (res.status === 403) {
@@ -122,9 +133,10 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
           setGlobalError(data.error ?? `La connexion a échoué (${res.status}).`);
         }
         setStatus("error");
-      } catch {
+      } catch (err) {
         setStatus("error");
-        setGlobalError("Impossible de contacter le serveur. Vérifiez votre connexion.");
+        setServiceKo(true);
+        setGlobalError(messagePourErreurReseau(err));
       }
     },
     [validate, doFetch, email, password, rememberMe, onLoggedIn]
@@ -132,13 +144,14 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
 
   return (
     <form
-      style={{ ...CARD_STYLE, ...style }}
+      className="frm-carte-auth"
+      style={style}
       data-testid="login-form"
       onSubmit={handleSubmit}
       noValidate
     >
-      <h1 style={{ margin: 0, fontSize: "var(--text-title)" }}>Se connecter</h1>
-      <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-body-sm)" }}>
+      <h1 className="frm-carte-auth__titre">Se connecter</h1>
+      <p className="frm-carte-auth__intro">
         Connectez-vous pour retrouver vos doublages sauvegardés. Aucun compte n&apos;est nécessaire
         pour doubler, télécharger ou partager.
       </p>
@@ -161,47 +174,25 @@ export function LoginForm({ style, fetchImpl, onLoggedIn }: LoginFormProps) {
         autoComplete="current-password"
       />
 
-      <label
-        style={{
-          display: "flex",
-          gap: "var(--space-3)",
-          alignItems: "flex-start",
-          fontSize: "var(--text-body-sm)",
-        }}
-      >
-        <input
-          type="checkbox"
-          checked={rememberMe}
-          onChange={(e) => setRememberMe(e.target.checked)}
-          style={{ marginTop: "0.2em" }}
-        />
-        <span>
-          Rester connecté
-          <span style={{ display: "block", color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
-            Votre session restera ouverte 30 jours sur cet appareil au lieu de quelques heures.
-            À éviter sur un poste partagé.
-          </span>
-        </span>
-      </label>
+      <Checkbox
+        checked={rememberMe}
+        onChange={setRememberMe}
+        label="Rester connecté"
+        hint="Votre session restera ouverte 30 jours sur cet appareil au lieu de quelques heures. À éviter sur un poste partagé."
+      />
 
       {globalError && (
-        <p
-          role="alert"
-          style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-body-sm)" }}
-        >
+        <p role="alert" className="alerte alerte--erreur frm-alerte">
           {globalError}
         </p>
       )}
 
-      <Button type="submit" disabled={status === "submitting"}>
-        {status === "submitting" ? "Connexion…" : "Me connecter"}
+      <Button type="submit" size="lg" fullWidth disabled={!pret || status === "submitting"}>
+        {status === "submitting" ? "Connexion…" : serviceKo ? "Réessayer" : "Me connecter"}
       </Button>
 
-      <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
-        Pas encore de compte ?{" "}
-        <a href="/inscription" style={{ fontWeight: "var(--weight-semibold)" }}>
-          Créer un compte
-        </a>
+      <p className="frm-carte-auth__pied">
+        Pas encore de compte ? <a href="/inscription">Créer un compte</a>
       </p>
     </form>
   );

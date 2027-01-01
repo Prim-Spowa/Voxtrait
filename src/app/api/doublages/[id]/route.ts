@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { toDoublageJobView } from "@/lib/doublage";
 import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 
 /**
  * GET /api/doublages/:id — ST 3.1, découpage en tâches point 4 :
@@ -21,7 +22,12 @@ export async function GET(_request: NextRequest, { params: paramsPromise }: { pa
     return NextResponse.json({ error: "Identifiant de job manquant." }, { status: 400 });
   }
 
-  const job = await getDoublageJobStore().get(id);
+  let job;
+  try {
+    job = await getDoublageJobStore().get(id);
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!job) {
     return NextResponse.json(
       { error: "Job de doublage introuvable ou expiré." },

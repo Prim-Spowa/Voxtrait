@@ -5,7 +5,7 @@
  * - `prismaFavoriStore` : adaptateur `FavoriStore` → `prisma.favori`. Isolé ici
  *   pour que le module métier (`src/lib/favori.ts`) reste sans dépendance
  *   Prisma et testable (les tests unitaires injectent
- *   `createInMemoryFavoriStore`).
+ *   `lib/__tests__/fakes/favori.fake.ts`).
  */
 
 import { prisma } from "@/lib/prisma";

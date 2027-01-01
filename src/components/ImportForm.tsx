@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -15,6 +16,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { UploadDropzone } from "@/components/ui/UploadDropzone";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import {
   CERTIFICATION_DROITS_CASE_LABEL,
   CERTIFICATION_DROITS_TEXTE,
@@ -35,6 +37,7 @@ import {
   type ImportFormErrors,
   type ImportJobView,
 } from "@/lib/importClient";
+import { messagePourErreurReseau, messagePourReponse } from "@/lib/serviceIndisponibleClient";
 import { ORIGINE_LABELS, TYPE_LABELS } from "@/types/extrait";
 
 /**
@@ -83,31 +86,6 @@ export interface ImportFormProps {
 
 type UiState = "selection" | "upload" | "traitement" | "pret" | "echec";
 
-/** Colonne centrée de l'écran d'import (`UploadScreen` du design system). */
-const FORM_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-5)",
-  width: "100%",
-};
-
-/** Carte de confirmation (état « prêt »). */
-const PANEL_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-4)",
-  padding: "var(--space-5)",
-  background: "var(--surface-card)",
-  border: "var(--border-hard)",
-  borderRadius: "var(--radius-card)",
-};
-
-const CHAMP_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-2)",
-};
-
 const VISUALLY_HIDDEN: CSSProperties = {
   position: "absolute",
   width: 1,
@@ -120,8 +98,16 @@ const VISUALLY_HIDDEN: CSSProperties = {
   border: 0,
 };
 
-/** Formate un nombre d'octets en Mo entiers, pour l'aide au format de fichier. */
+/** `TypeError` : échec réseau de `fetch`, dont le message technique n'est pas affiché. */
+function messagePourErreur(err: unknown): string {
+  return err instanceof Error && err.message && !(err instanceof TypeError)
+    ? err.message
+    : messagePourErreurReseau(err);
+}
+
+/** Taille lisible : en Ko sous 1 Mo (sinon « 0 Mo »), en Mo entiers au-delà. */
 function formatMegabytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
   return `${Math.round(bytes / (1024 * 1024))} Mo`;
 }
 
@@ -133,6 +119,7 @@ export function ImportForm({
   publicationDirecte = false,
 }: ImportFormProps) {
   const [etat, setEtat] = useState<UiState>("selection");
+  const zone = useGarderFocus();
   const [file, setFile] = useState<File | null>(null);
   const [titre, setTitre] = useState("");
   const [origine, setOrigine] = useState<(typeof ORIGINES_IMPORT)[number]>("FR");
@@ -156,9 +143,12 @@ export function ImportForm({
   };
 
   const doFetch = fetchImpl ?? (typeof fetch !== "undefined" ? fetch : undefined);
-  const schedule =
-    schedulePoll ??
-    ((cb: () => void, ms: number) => setTimeout(cb, ms) as unknown as number);
+  const schedule = useMemo(
+    () =>
+      schedulePoll ??
+      ((cb: () => void, ms: number) => setTimeout(cb, ms) as unknown as number),
+    [schedulePoll]
+  );
   const cancel = cancelPoll ?? ((h: number) => clearTimeout(h));
 
   // Même précaution que `DoublageExport` : `cancel` peut changer d'identité à
@@ -204,7 +194,7 @@ export function ImportForm({
           throw new Error(
             res.status === 404
               ? "Le suivi de l'import a expiré ou n'existe plus."
-              : `Erreur serveur (${res.status}).`
+              : messagePourReponse(res.status, null, `Erreur serveur (${res.status}).`)
           );
         }
         const data = (await res.json()) as { job: ImportJobView };
@@ -224,9 +214,7 @@ export function ImportForm({
       } catch (err) {
         if (cancelledRef.current) return;
         setEtat("echec");
-        setErreur(
-          err instanceof Error ? err.message : "Erreur inattendue pendant le suivi de l'import."
-        );
+        setErreur(messagePourErreur(err));
       }
     },
     [doFetch, schedule]
@@ -297,7 +285,10 @@ export function ImportForm({
       // 2. Upload direct du fichier vers l'URL signée.
       const uploadRes = await doFetch(uploadUrl, { method, headers, body: file });
       if (!uploadRes.ok) {
-        throw new Error(`L'envoi du fichier a échoué (${uploadRes.status}).`);
+        const envoi = (await uploadRes.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(
+          messagePourReponse(uploadRes.status, envoi, `L'envoi du fichier a échoué (${uploadRes.status}).`)
+        );
       }
 
       // 3. Finalisation : validation post-upload + lancement de la compression.
@@ -329,7 +320,7 @@ export function ImportForm({
       }
     } catch (err) {
       setEtat("echec");
-      setErreur(err instanceof Error ? err.message : "L'import a échoué. Réessayez plus tard.");
+      setErreur(messagePourErreur(err));
     }
   }, [certifieDroits, clearPendingPoll, doFetch, file, origine, poll, titre, type]);
 
@@ -352,15 +343,17 @@ export function ImportForm({
 
   if (etat === "pret") {
     return (
-      <div style={{ ...PANEL_STYLE, ...style }} data-testid="import-form">
-        <div role="status" style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-          <p style={{ margin: 0 }}>
+      <div ref={zone}>
+      <div className="frm-confirmation" style={style} data-testid="import-form">
+        <span className="frm-reussite anim-reussite" aria-hidden="true">✓</span>
+        <div role="status" tabIndex={-1} data-focus-suite className="frm-confirmation__texte">
+          <p>
             {publicationDirecte
               ? "Votre vidéo a bien été importée et compressée. Elle est publiée dans la bibliothèque."
               : "Votre vidéo a bien été importée et compressée. Elle est désormais en attente de modération avant d’apparaître dans la bibliothèque."}
           </p>
         </div>
-        <div style={{ display: "flex", gap: "var(--space-3)" }}>
+        <div className="frm-actions frm-actions--ligne">
           <Button type="button" variant="secondary" size="md" onClick={reinitialiser}>
             Importer une autre vidéo
           </Button>
@@ -374,12 +367,15 @@ export function ImportForm({
           </Button>
         </div>
       </div>
+      </div>
     );
   }
 
   return (
+    <div ref={zone}>
     <form
-      style={{ ...FORM_STYLE, ...style }}
+      className="frm-formulaire"
+      style={style}
       data-testid="import-form"
       onSubmit={(e) => {
         e.preventDefault();
@@ -410,7 +406,7 @@ export function ImportForm({
       />
 
       {file && !busy ? (
-        <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+        <p className="frm-fichier">
           Fichier sélectionné : {file.name} ({formatMegabytes(file.size)}) — durée maximale{" "}
           {Math.round(MAX_IMPORT_DURATION_SECONDS / 60)} minutes, taille maximale{" "}
           {formatMegabytes(MAX_IMPORT_FILE_BYTES)}.
@@ -418,7 +414,7 @@ export function ImportForm({
       ) : null}
 
       {busy ? (
-        <p role="status" style={{ margin: 0, color: "var(--text-secondary)" }}>
+        <p role="status" className="frm-statut">
           {etat === "upload"
             ? "Envoi du fichier vers le stockage…"
             : `Traitement de la vidéo (compression)… ${progressPct}%`}
@@ -429,7 +425,7 @@ export function ImportForm({
         padding="var(--space-5)"
         style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}
       >
-        <div style={CHAMP_STYLE}>
+        <div className="frm-champ">
           <Input
             id={ids.titre}
             label="Titre"
@@ -439,13 +435,13 @@ export function ImportForm({
             onChange={(e) => setTitre(e.target.value.slice(0, IMPORT_TITRE_MAX_LENGTH))}
           />
           {fieldErrors.titre && (
-            <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+            <p role="alert" className="frm-erreur-champ">
               {fieldErrors.titre}
             </p>
           )}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-4)" }}>
+        <div className="frm-deux-colonnes">
           <Select
             id={ids.origine}
             label="Origine"
@@ -479,24 +475,25 @@ export function ImportForm({
           }
         />
         {fieldErrors.certifieDroits && (
-          <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+          <p role="alert" className="frm-erreur-champ">
             {fieldErrors.certifieDroits}
           </p>
         )}
 
         {erreur && !busy && (
-          <p role="alert" style={{ margin: 0, color: "var(--state-danger)" }}>
+          <p role="alert" tabIndex={-1} data-focus-suite className="alerte alerte--erreur frm-alerte">
             {erreur}
           </p>
         )}
 
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <Button type="submit" variant="primary" size="md" icon="upload" disabled={busy}>
+        <div className="frm-actions">
+          <Button type="submit" variant="primary" size="lg" icon="upload" disabled={busy}>
             {busy ? "Import en cours…" : "Importer cette vidéo"}
           </Button>
         </div>
       </Card>
     </form>
+    </div>
   );
 }
 

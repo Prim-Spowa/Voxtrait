@@ -6,6 +6,7 @@ import {
   TYPES_IMPORT,
 } from "@/lib/importClient";
 import {
+  estRefImportDe,
   finalizeImport,
   pruneExpiredImportJobs,
   toImportJobView,
@@ -16,7 +17,8 @@ import {
 import { getImportJobStore } from "@/lib/stores/importJobStore";
 import { createLocalObjectStorageCleaner } from "@/lib/media/localObjectStorageAdapters";
 import { createFfprobeVideoProbe } from "@/lib/videoProbe";
-import { enqueueImportCompressionJob } from "@/lib/media/jobQueues";
+import { enqueueImportCompressionJob, verifierTraitementDisponible } from "@/lib/media/jobQueues";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 
 /**
  * POST /api/import — ST 5.1 « Import et compression vidéo », découpage en
@@ -44,7 +46,9 @@ import { enqueueImportCompressionJob } from "@/lib/media/jobQueues";
  *  - `401` / `403` `{ error }` : session absente / CGU non acceptées ;
  *  - `404` `{ error }` : aucun fichier uploadé pour `objectRef` ;
  *  - `422` `{ error }` : vidéo non conforme (durée > 5 min, format, taille) —
- *    **le fichier a été supprimé du stockage** (point d'attention ST 5.1).
+ *    **le fichier a été supprimé du stockage** (point d'attention ST 5.1) ;
+ *  - `503` `SERVICE_INDISPONIBLE` : base, Redis ou worker coupé — aucun job
+ *    n'est conservé, ni le fichier envoyé (le nouvel essai le renvoie).
  *
  * ⚠️ Périmètre — ST 9.3 « Traitement vidéo réel » : sonde (`ffprobe`) et
  * compression (`ffmpeg`) réelles, job de compression
@@ -56,7 +60,12 @@ import { enqueueImportCompressionJob } from "@/lib/media/jobQueues";
 export async function POST(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
 
-  const access = await resolveImportAccess();
+  let access;
+  try {
+    access = await resolveImportAccess();
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status, headers: noStore });
   }
@@ -105,11 +114,24 @@ export async function POST(request: NextRequest) {
   const type = typeRaw as (typeof TYPES_IMPORT)[number];
 
   const store = getImportJobStore();
+  const cleaner = createLocalObjectStorageCleaner();
+  /** Panne : ni job ni fichier envoyé ne restent. */
+  const abandonner = async (jobId?: string) => {
+    if (jobId) await store.delete(jobId).catch(() => {});
+    if (estRefImportDe(objectRef, access.utilisateurId)) {
+      await cleaner.delete(objectRef).catch(() => {});
+    }
+    return reponseServiceIndisponible();
+  };
+
+  try {
+    await verifierTraitementDisponible("import");
+  } catch {
+    return abandonner();
+  }
   await pruneExpiredImportJobs(store).catch(() => {
     /* le nettoyage ne doit jamais faire échouer un import */
   });
-
-  const cleaner = createLocalObjectStorageCleaner();
 
   let job;
   try {
@@ -134,17 +156,16 @@ export async function POST(request: NextRequest) {
         { status: 400, headers: noStore }
       );
     }
-    return NextResponse.json(
-      { error: "La finalisation de l'import a échoué. Réessayez plus tard." },
-      { status: 500, headers: noStore }
-    );
+    return abandonner();
   }
 
   // Exécution asynchrone via BullMQ (ST 9.3) : le worker (`scripts/worker.ts`)
-  // appellera `runImportJob` avec le vrai compresseur FFmpeg. Best-effort : si
-  // l'ajout à la file échoue (Redis indisponible), le job reste visible en
-  // `en_attente` jusqu'à sa purge (`pruneExpiredImportJobs`).
-  await enqueueImportCompressionJob(job.id).catch(() => {});
+  // appellera `runImportJob` avec le vrai compresseur FFmpeg.
+  try {
+    await enqueueImportCompressionJob(job.id);
+  } catch {
+    return abandonner(job.id);
+  }
 
   return NextResponse.json(
     { job: toImportJobView(job) },

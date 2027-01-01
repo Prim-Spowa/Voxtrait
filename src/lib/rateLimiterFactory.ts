@@ -6,8 +6,8 @@
  * jobs (ST 9.3, `getDoublageJobStore`/`getImportJobStore`,
  * `lib/stores/*JobStore.ts`) : chaque
  * route de l'Epic 4/7 (inscription, connexion, signalement, demande de
- * retrait, import) appelait auparavant directement
- * `createFixedWindowRateLimiter` avec son propre singleton `globalThis` — le
+ * retrait, import) appelait auparavant directement un
+ * limiteur en mémoire avec son propre singleton `globalThis` — le
  * branchement Redis aurait dû être dupliqué cinq fois. `getFixedWindowRateLimiter`
  * fait ce travail une seule fois, gardant un singleton **par `name`** (survit
  * au hot-reload Next comme les autres singletons `globalThis` du projet, cf.

@@ -7,6 +7,7 @@ vi.mock("@/lib/media/ffmpegProcess", () => ({ runFfprobe: runFfprobeMock }));
 vi.mock("@/lib/media/localMediaStore", () => ({ readMediaObject: readMediaObjectMock }));
 
 import { createFfprobeVideoProbe, mapFfprobeFormatToMimeType } from "@/lib/videoProbe";
+import { VideoIllisibleError } from "@/lib/import";
 
 describe("mapFfprobeFormatToMimeType", () => {
   it("reconnaît les conteneurs MP4/QuickTime", () => {
@@ -59,7 +60,7 @@ describe("createFfprobeVideoProbe", () => {
     );
   });
 
-  it("renvoie null si le fichier n'a pas de flux vidéo (ex. fichier audio seul)", async () => {
+  it("lève VideoIllisibleError si le fichier n'a pas de flux vidéo (ex. fichier audio seul)", async () => {
     readMediaObjectMock.mockResolvedValue({ path: "/tmp/x.mp3", sizeBytes: 100 });
     runFfprobeMock.mockResolvedValue({
       stdout: JSON.stringify({
@@ -69,10 +70,10 @@ describe("createFfprobeVideoProbe", () => {
       stderr: "",
     });
     const probe = createFfprobeVideoProbe();
-    await expect(probe.probe("x.mp3")).resolves.toBeNull();
+    await expect(probe.probe("x.mp3")).rejects.toBeInstanceOf(VideoIllisibleError);
   });
 
-  it("renvoie null si la durée est absente/invalide", async () => {
+  it("lève VideoIllisibleError si la durée est absente/invalide", async () => {
     readMediaObjectMock.mockResolvedValue({ path: "/tmp/x.mp4", sizeBytes: 100 });
     runFfprobeMock.mockResolvedValue({
       stdout: JSON.stringify({
@@ -82,20 +83,27 @@ describe("createFfprobeVideoProbe", () => {
       stderr: "",
     });
     const probe = createFfprobeVideoProbe();
-    await expect(probe.probe("x.mp4")).resolves.toBeNull();
+    await expect(probe.probe("x.mp4")).rejects.toBeInstanceOf(VideoIllisibleError);
   });
 
-  it("renvoie null si ffprobe échoue (fichier corrompu/illisible)", async () => {
+  it("lève VideoIllisibleError si ffprobe échoue (fichier corrompu/illisible)", async () => {
     readMediaObjectMock.mockResolvedValue({ path: "/tmp/corrompu.mp4", sizeBytes: 100 });
     runFfprobeMock.mockRejectedValue(new Error("ffmpeg a échoué"));
     const probe = createFfprobeVideoProbe();
-    await expect(probe.probe("corrompu.mp4")).resolves.toBeNull();
+    await expect(probe.probe("corrompu.mp4")).rejects.toBeInstanceOf(VideoIllisibleError);
   });
 
-  it("renvoie null si la sortie ffprobe n'est pas un JSON exploitable", async () => {
+  it("lève VideoIllisibleError si la sortie ffprobe n'est pas un JSON exploitable", async () => {
     readMediaObjectMock.mockResolvedValue({ path: "/tmp/x.mp4", sizeBytes: 100 });
     runFfprobeMock.mockResolvedValue({ stdout: "pas du json", stderr: "" });
     const probe = createFfprobeVideoProbe();
-    await expect(probe.probe("x.mp4")).resolves.toBeNull();
+    await expect(probe.probe("x.mp4")).rejects.toBeInstanceOf(VideoIllisibleError);
+  });
+
+  it("relaie la panne quand ffprobe n'a pas pu tourner (binaire absent, délai)", async () => {
+    readMediaObjectMock.mockResolvedValue({ path: "/tmp/x.mp4", sizeBytes: 100 });
+    const panne = Object.assign(new Error("spawn ffprobe ENOENT"), { exitCode: null });
+    runFfprobeMock.mockRejectedValue(panne);
+    await expect(createFfprobeVideoProbe().probe("x.mp4")).rejects.toBe(panne);
   });
 });

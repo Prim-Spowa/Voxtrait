@@ -52,9 +52,7 @@ function createFakeRedis(now: () => number) {
     async scan(
       _cursor: string,
       _match: "MATCH",
-      pattern: string,
-      _count: "COUNT",
-      _n: number
+      pattern: string
     ): Promise<[string, string[]]> {
       const prefix = pattern.replace(/\*$/, "");
       const keys = Array.from(counters.keys()).filter((k) => k.startsWith(prefix));

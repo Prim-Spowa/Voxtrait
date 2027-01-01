@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { buildClearedSessionCookie, revokeSession, SESSION_COOKIE_NAME } from "@/lib/session";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 
 /**
  * POST /api/auth/logout — ST 4.2 « Connexion / déconnexion », découpage en
@@ -27,7 +28,13 @@ import { buildClearedSessionCookie, revokeSession, SESSION_COOKIE_NAME } from "@
  */
 export async function POST() {
   const cookieStore = await cookies();
-  await revokeSession(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  // Sans révocation, le jeton resterait valable : on ne prétend pas avoir
+  // déconnecté, le cookie est gardé pour réessayer.
+  try {
+    await revokeSession(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  } catch {
+    return reponseServiceIndisponible();
+  }
 
   const cookie = buildClearedSessionCookie();
   cookieStore.set(cookie.name, cookie.value, cookie.options);

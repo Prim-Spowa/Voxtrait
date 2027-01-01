@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
@@ -7,11 +8,13 @@ import {
   InvalidCredentialsError,
   type UtilisateurDelegate,
 } from "@/lib/auth";
-import { LOGIN_GENERIC_ERROR } from "@/lib/authClient";
+import { LOGIN_GENERIC_ERROR, normalizeEmail } from "@/lib/authClient";
 import { createScryptPasswordHasher, type PasswordHasher } from "@/lib/password";
 import { buildSessionCookie, issueSession, resolveSessionTtlSeconds } from "@/lib/session";
 import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
 import { clientIp } from "@/lib/requestIp";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
+import { reponseTropDeRequetes } from "@/lib/reponsesAbus";
 
 /**
  * POST /api/auth/login — ST 4.2 « Connexion / déconnexion », découpage en
@@ -34,13 +37,16 @@ import { clientIp } from "@/lib/requestIp";
  *    `LOGIN_GENERIC_ERROR` — anti-énumération de comptes) ;
  *  - `403` `{ error }` : identifiants corrects mais compte suspendu ;
  *  - `429` `{ error }` + `Retry-After` : trop de tentatives **échouées**
- *    depuis la même IP.
+ *    sur ce compte depuis la même IP, ou depuis cette IP tous comptes confondus ;
+ *  - `503` `SERVICE_INDISPONIBLE` : base ou Redis coupé.
  *
- * Gestion des tentatives échouées : le compteur de rate limiting est
- * incrémenté à chaque requête, mais **remis à zéro sur une connexion
- * réussie**. Concrètement, seules les tentatives infructueuses consomment le
- * quota — un utilisateur qui se trompe puis se corrige n'est pas pénalisé,
- * un script de bourrage d'identifiants est freiné.
+ * Deux compteurs, incrémentés avant la vérification (des essais simultanés ne
+ * passent pas) :
+ *  - couple IP + e-mail normalisé (haché dans la clé) : 10 échecs, remis à zéro
+ *    par la réussite de ce couple seulement ;
+ *  - IP seule : `LOGIN_ECHECS_PAR_IP` échecs (50), jamais effacé ; une réussite
+ *    ne fait que rendre l'unité qu'elle avait prise.
+ * Le 429 ne dépend pas de l'existence du compte.
  *
  * ⚠️ Périmètre / limites (mêmes réserves que ST 4.1) :
  *  - hachage **scrypt** (`node:crypto`), pas argon2 — contrat `PasswordHasher`
@@ -49,8 +55,11 @@ import { clientIp } from "@/lib/requestIp";
  *    `issueSession` — ST 9.4).
  */
 
-/** Fenêtre : 10 tentatives échouées par IP toutes les 15 minutes. */
-const LOGIN_RATE_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 } as const;
+const FENETRE_MS = 15 * 60 * 1000;
+/** 10 tentatives échouées par couple IP + e-mail et par fenêtre. */
+const LOGIN_RATE_LIMIT = { limit: 10, windowMs: FENETRE_MS } as const;
+const ECHECS_PAR_IP_DEFAUT = 50;
+const MESSAGE_429 = "Trop de tentatives de connexion. Réessayez dans quelques minutes.";
 
 const globalForLogin = globalThis as unknown as {
   loginPasswordHasher?: PasswordHasher;
@@ -58,6 +67,19 @@ const globalForLogin = globalThis as unknown as {
 
 function getRateLimiter() {
   return getFixedWindowRateLimiter("login", LOGIN_RATE_LIMIT);
+}
+
+function getLimiteurIp() {
+  const valeur = Number(process.env.LOGIN_ECHECS_PAR_IP);
+  return getFixedWindowRateLimiter("login-ip", {
+    limit: Number.isInteger(valeur) && valeur > 0 ? valeur : ECHECS_PAR_IP_DEFAUT,
+    windowMs: FENETRE_MS,
+  });
+}
+
+/** Clé du couple : l'e-mail n'apparaît pas en clair dans Redis. */
+function cleCouple(ip: string, email: string): string {
+  return `${ip}:${createHash("sha256").update(normalizeEmail(email)).digest("hex")}`;
 }
 
 function getPasswordHasher(): PasswordHasher {
@@ -70,17 +92,14 @@ function getPasswordHasher(): PasswordHasher {
 export async function POST(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
   const limiter = getRateLimiter();
+  const limiteurIp = getLimiteurIp();
   const ip = clientIp(request);
 
-  const decision = await limiter.check(ip);
-  if (!decision.allowed) {
-    return NextResponse.json(
-      { error: "Trop de tentatives de connexion. Réessayez dans quelques minutes." },
-      {
-        status: 429,
-        headers: { ...noStore, "Retry-After": String(Math.ceil(decision.retryAfterMs / 1000)) },
-      }
-    );
+  try {
+    const decision = await limiteurIp.check(ip);
+    if (!decision.allowed) return reponseTropDeRequetes(decision.retryAfterMs, MESSAGE_429);
+  } catch {
+    return reponseServiceIndisponible();
   }
 
   let body: unknown;
@@ -104,6 +123,18 @@ export async function POST(request: NextRequest) {
   // courte, comme si la case n'était pas cochée.
   const ttlSeconds = resolveSessionTtlSeconds(rememberMe === true);
 
+  const couple = cleCouple(ip, email);
+  try {
+    const decision = await limiter.check(couple);
+    if (!decision.allowed) {
+      // Aucun mot de passe essayé : rien à compter au plafond de l'adresse.
+      await limiteurIp.annuler(ip);
+      return reponseTropDeRequetes(decision.retryAfterMs, MESSAGE_429);
+    }
+  } catch {
+    return reponseServiceIndisponible();
+  }
+
   const delegate: UtilisateurDelegate = prisma.utilisateur;
 
   try {
@@ -112,9 +143,10 @@ export async function POST(request: NextRequest) {
       password,
     });
 
-    // Connexion réussie : on libère le quota de cette IP (« gestion des
-    // tentatives échouées » — seuls les échecs comptent).
-    await limiter.reset(ip);
+    // Seuls les échecs comptent : ce couple repart à zéro, l'adresse récupère
+    // uniquement l'unité de cette tentative.
+    await limiter.reset(couple);
+    await limiteurIp.annuler(ip);
 
     const { token } = await issueSession(utilisateur.id, { ttlSeconds });
     const cookie = buildSessionCookie(token, { maxAge: ttlSeconds });
@@ -131,10 +163,7 @@ export async function POST(request: NextRequest) {
     if (err instanceof CompteSuspenduError) {
       return NextResponse.json({ error: err.message }, { status: 403, headers: noStore });
     }
-    // Détail technique non propagé au client (cf. `runDoublageJob`, ST 3.1).
-    return NextResponse.json(
-      { error: "La connexion a échoué. Réessayez plus tard." },
-      { status: 500, headers: noStore }
-    );
+    // Base ou Redis coupé ; le détail technique n'est pas propagé au client.
+    return reponseServiceIndisponible();
   }
 }

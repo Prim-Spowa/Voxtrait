@@ -35,13 +35,6 @@ export interface DoublageShareButtonsProps {
   openUrl?: (url: string) => void;
 }
 
-const ROW_STYLE: CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: "var(--space-2)",
-  alignItems: "center",
-};
-
 function defaultOpenUrl(url: string): void {
   if (typeof window === "undefined") return;
   window.open(url, "_blank", "noopener,noreferrer");
@@ -118,7 +111,7 @@ export function DoublageShareButtons({
         </Button>
       )}
 
-      <div style={ROW_STYLE}>
+      <div className="stu-reseaux">
         {links.map((link) => (
           <a
             key={link.id}
@@ -133,17 +126,7 @@ export function DoublageShareButtons({
               event.preventDefault();
               open(link.url);
             }}
-            style={{
-              fontFamily: "var(--font-ui)",
-              fontSize: "var(--text-body-sm)",
-              fontWeight: "var(--weight-semibold)",
-              padding: "6px 10px",
-              border: "var(--border-hard)",
-              borderRadius: "var(--radius-control)",
-              background: "var(--surface-card)",
-              color: "var(--text-primary)",
-              textDecoration: "none",
-            }}
+            className="stu-reseau"
           >
             {link.label}
           </a>
@@ -151,7 +134,7 @@ export function DoublageShareButtons({
 
         <Button
           type="button"
-          variant="secondary"
+          variant={webShareAvailable ? "secondary" : "primary"}
           size="sm"
           icon={copied ? "check" : "link"}
           onClick={() => void handleCopy()}
@@ -161,7 +144,7 @@ export function DoublageShareButtons({
       </div>
 
       {error && (
-        <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+        <p role="alert" className="stu-erreur alerte alerte--erreur anim-message">
           {error}
         </p>
       )}

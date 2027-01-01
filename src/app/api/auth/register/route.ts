@@ -11,6 +11,8 @@ import { createScryptPasswordHasher, type PasswordHasher } from "@/lib/password"
 import { buildSessionCookie, issueSession } from "@/lib/session";
 import { getFixedWindowRateLimiter } from "@/lib/rateLimiterFactory";
 import { clientIp } from "@/lib/requestIp";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
+import { reponseTropDeRequetes } from "@/lib/reponsesAbus";
 
 /**
  * POST /api/auth/register — ST 4.1 « Inscription », découpage en tâches
@@ -59,18 +61,16 @@ function getPasswordHasher(): PasswordHasher {
 export async function POST(request: NextRequest) {
   const noStore = { "Cache-Control": "no-store" };
 
-  const decision = await getRateLimiter().check(clientIp(request));
-  if (!decision.allowed) {
-    return NextResponse.json(
-      { error: "Trop de tentatives d'inscription. Réessayez dans quelques minutes." },
-      {
-        status: 429,
-        headers: {
-          ...noStore,
-          "Retry-After": String(Math.ceil(decision.retryAfterMs / 1000)),
-        },
-      }
-    );
+  try {
+    const decision = await getRateLimiter().check(clientIp(request));
+    if (!decision.allowed) {
+      return reponseTropDeRequetes(
+        decision.retryAfterMs,
+        "Trop de tentatives d'inscription. Réessayez dans quelques minutes."
+      );
+    }
+  } catch {
+    return reponseServiceIndisponible();
   }
 
   let body: unknown;
@@ -125,10 +125,7 @@ export async function POST(request: NextRequest) {
     if (err instanceof EmailDejaUtiliseError) {
       return NextResponse.json({ error: err.message }, { status: 409, headers: noStore });
     }
-    // Détail technique non propagé au client (cf. `runDoublageJob`, ST 3.1).
-    return NextResponse.json(
-      { error: "La création du compte a échoué. Réessayez plus tard." },
-      { status: 500, headers: noStore }
-    );
+    // Base ou Redis coupé ; le détail technique n'est pas propagé au client.
+    return reponseServiceIndisponible();
   }
 }

@@ -27,7 +27,7 @@ export function ProgressBar({
   value = 0,
   max = 100,
   tone = "primary",
-  height = 6,
+  height = 10,
   label,
   style,
   ...rest
@@ -38,7 +38,7 @@ export function ProgressBar({
       ? "var(--state-rec)"
       : tone === "secondary"
         ? "var(--accent-secondary)"
-        : "var(--accent-primary)";
+        : "var(--grad-primaire)";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", ...style }}>
@@ -75,6 +75,7 @@ export function ProgressBar({
             width: `${pct}%`,
             height: "100%",
             background: color,
+            borderRadius: "var(--radius-pill)",
             transition: "width var(--dur-base) var(--ease-out)",
           }}
         />

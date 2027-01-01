@@ -1,0 +1,33 @@
+import { lancer, ctx, BASE } from "./lib.mjs";
+const CAP="D:/RepoLaunch/projets/Voxtrait/docs/refonte-visuelle/recette/captures";
+const id="cmy914i4600012xil0k3hsyln";
+const [w,h,theme,reduced] = [Number(process.argv[2]||1280),Number(process.argv[3]||720),process.argv[4]||"light",process.argv[5]==="reduit"];
+const b = await lancer(); const c = await ctx(b,{w,h,theme,reduced,touch:w<500,storage:"D:/RepoLaunch/recette-zoe2/membre.json"}); const p = await c.newPage();
+const tag=`${w}x${h}-${theme}${reduced?"-reduit":""}`;
+const vis = async (loc,nom)=>{ const e=p.locator(loc).first(); if(!await e.count()) return nom+": absent"; const r=await e.boundingBox(); if(!r) return nom+": sans boîte"; return `${nom}: y=${Math.round(r.y)} bas=${Math.round(r.y+r.height)} h=${Math.round(r.height)} ${r.y>=0&&r.y+r.height<=h?"DANS l'écran":"HORS écran"}`; };
+const ys=[]; await p.goto(BASE+"/extraits/"+id,{waitUntil:"commit"});
+for(let i=0;i<12;i++){ const r=await p.locator("video").first().boundingBox({timeout:500}).catch(()=>null); ys.push(r?Math.round(r.y):null); await p.waitForTimeout(150);}
+console.log(tag,"y vidéo au chargement",ys.join(","));
+await p.waitForSelector("video",{timeout:20000}); await p.waitForTimeout(1500);
+await p.screenshot({path:`${CAP}/studio-repos-${tag}.png`,timeout:20000});
+console.log(tag,"boutons",await p.getByRole("button").allInnerTexts());
+console.log(tag,await vis("video","vidéo"));
+await p.getByRole("button",{name:/Activer le micro/}).click(); await p.waitForTimeout(1500);
+console.log(tag,"après micro boutons",await p.getByRole("button").allInnerTexts());
+const rec = p.getByRole("button",{name:/Démarrer|Enregistrer|Commencer/}).first();
+await rec.click(); await p.waitForTimeout(2500);
+console.log(tag,"pendant prise: scrollY",await p.evaluate(()=>scrollY));
+console.log(tag,await vis("video","vidéo"));
+console.log(tag,await vis("button:has-text('Arrêter')","Arrêter"));
+const act = await p.evaluate(()=>{const e=document.querySelector("[aria-current=true],[data-active=true],.replique--active,[class*=active],[class*=prompteur] [class*=actif]");return e?e.className+":"+e.textContent.slice(0,40):null}); console.log(tag,"ligne active sel:",act);
+await p.screenshot({path:`${CAP}/studio-prise-${tag}.png`,timeout:20000});
+const anim = await p.evaluate(()=>document.getAnimations().filter(a=>a.playState==="running").map(a=>(a.animationName||a.transitionProperty||"?")+"@"+(a.effect?.target?.className||"").toString().slice(0,30)));
+console.log(tag,"animations actives en prise:",[...new Set(anim)]);
+// survol cartes/boutons pendant la prise
+await p.mouse.move(300,30); await p.waitForTimeout(400);
+const anim2 = await p.evaluate(()=>document.getAnimations().filter(a=>a.playState==="running").map(a=>(a.animationName||a.transitionProperty||"?")));
+console.log(tag,"après survol",[...new Set(anim2)]);
+await p.waitForTimeout(6000); console.log(tag,"scrollY fin",await p.evaluate(()=>scrollY)); console.log(tag,await vis("video","vidéo (ligne longue)"));
+console.log(tag,await vis("button:has-text('Arrêter')","Arrêter (+8 s, ligne suivante)"));
+await p.screenshot({path:`${CAP}/studio-prise-longue-${tag}.png`,timeout:20000});
+await b.close();

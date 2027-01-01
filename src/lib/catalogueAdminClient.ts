@@ -135,13 +135,24 @@ export interface ExtraitAdminView {
   importeur: { prenom: string; nom: string } | null;
 }
 
+/** Une page du catalogue : tous les extraits restent consultables par pages. */
 export interface CatalogueAdminResponse {
   items: ExtraitAdminView[];
-  /** `true` si la liste a été tronquée à `CATALOGUE_ADMIN_LIMITE` éléments. */
-  tronque: boolean;
+  /** Nombre total d'extraits correspondant au filtre (toutes pages). */
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
-export const CATALOGUE_ADMIN_LIMITE = 100;
+export const CATALOGUE_ADMIN_PAGE_SIZE = 50;
+
+/** Numéro de page lu dans une query : entier ≥ 1, sinon `null` (→ 400). */
+export function lirePageCatalogue(brut: string | null): number | null {
+  if (brut === null || brut.trim() === "") return 1;
+  const n = Number(brut);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
 
 export type ActionCatalogue = "RETIRER" | "RESTAURER";
 
@@ -181,6 +192,16 @@ export type AjoutEmbedErrors = Partial<Record<keyof AjoutEmbedInput, string>>;
  * de titre, d'origine et de type que l'import (ST 9.5), URL en liste blanche.
  */
 export function collecterErreursAjoutEmbed(input: Partial<AjoutEmbedInput>): AjoutEmbedErrors {
+  const errors = collecterErreursMetadonnees(input);
+  if (!(input.url ?? "").trim()) errors.url = "L'URL de la vidéo est requise.";
+  else if (!analyserUrlEmbed(input.url ?? "")) errors.url = MESSAGE_URL_EMBED_INVALIDE;
+  return errors;
+}
+
+/** Titre, origine et type d'un extrait : règle unique (ajout ET modification). */
+export function collecterErreursMetadonnees(
+  input: Partial<Pick<AjoutEmbedInput, "titre" | "origine" | "type">>
+): AjoutEmbedErrors {
   const errors: AjoutEmbedErrors = {};
   const titre = (input.titre ?? "").trim();
   if (titre.length < IMPORT_TITRE_MIN_LENGTH) errors.titre = "Le titre est requis.";
@@ -193,7 +214,11 @@ export function collecterErreursAjoutEmbed(input: Partial<AjoutEmbedInput>): Ajo
   if (!(TYPES_IMPORT as readonly string[]).includes(input.type ?? "")) {
     errors.type = "Choisissez un type.";
   }
-  if (!(input.url ?? "").trim()) errors.url = "L'URL de la vidéo est requise.";
-  else if (!analyserUrlEmbed(input.url ?? "")) errors.url = MESSAGE_URL_EMBED_INVALIDE;
   return errors;
+}
+
+export interface ModificationExtraitInput {
+  titre: string;
+  origine: string;
+  type: string;
 }

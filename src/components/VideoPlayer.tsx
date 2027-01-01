@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import {
   DEFAULT_EMBED_LOAD_TIMEOUT_MS,
   createFallbackClock,
@@ -40,6 +40,11 @@ export interface VideoPlayerProps {
   /** Temps de lecture courant, en secondes (réel en mode natif, estimé en mode embed). */
   onTimeUpdate?: (currentTime: number) => void;
   onError?: (message: string) => void;
+  /**
+   * Accès à l'élément `<video>` du mode natif (jamais renseigné en mode embed) :
+   * permet à `VoiceRecorder` de lancer et d'arrêter la vidéo avec l'enregistrement (D8).
+   */
+  videoRef?: Ref<HTMLVideoElement>;
   style?: CSSProperties;
 }
 
@@ -57,6 +62,7 @@ function ErrorNotice({ message }: { message: string }) {
   return (
     <div
       role="alert"
+      className="stu-scene"
       style={{
         ...STAGE_STYLE,
         display: "flex",
@@ -88,7 +94,11 @@ function NativePlayer({
   onPause,
   onTimeUpdate,
   onError,
-}: Pick<VideoPlayerProps, "url" | "title" | "poster" | "onPlay" | "onPause" | "onTimeUpdate" | "onError">) {
+  videoRef,
+}: Pick<
+  VideoPlayerProps,
+  "url" | "title" | "poster" | "onPlay" | "onPause" | "onTimeUpdate" | "onError" | "videoRef"
+>) {
   const [failed, setFailed] = useState<string | null>(null);
   const reportedRef = useRef(false);
 
@@ -105,6 +115,8 @@ function NativePlayer({
 
   return (
     <video
+      ref={videoRef}
+      className="stu-scene"
       controls
       poster={poster ?? undefined}
       aria-label={title}
@@ -223,7 +235,7 @@ function EmbedPlayer({
         gap: "var(--space-2)",
       }}
     >
-      <div style={STAGE_STYLE}>
+      <div className="stu-scene" style={STAGE_STYLE}>
         <iframe
           src={url}
           title={title}
@@ -282,9 +294,15 @@ export function VideoPlayer({
   onPause,
   onTimeUpdate,
   onError,
+  videoRef,
   style,
 }: VideoPlayerProps) {
-  const validationError = validatePlayerUrl(url);
+  // Un fichier servi par l'application (`/api/…`) est désigné par un chemin
+  // relatif, que `validatePlayerUrl` refuserait : on le résout sur une origine
+  // factice pour la seule validation. `//hôte/…` n'est pas un chemin local.
+  const cheminLocal =
+    resolvePlayerMode(source) === "native" && url.startsWith("/") && !url.startsWith("//");
+  const validationError = validatePlayerUrl(cheminLocal ? `http://localhost${url}` : url);
   const reportedInvalidUrlRef = useRef<string | null>(null);
 
   // `onError` lu via ref : ne doit déclencher un nouveau signalement qu'à un
@@ -323,6 +341,7 @@ export function VideoPlayer({
           onPause={onPause}
           onTimeUpdate={onTimeUpdate}
           onError={onError}
+          videoRef={videoRef}
         />
       ) : (
         <EmbedPlayer

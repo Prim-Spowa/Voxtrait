@@ -1,0 +1,242 @@
+/* Studio : page extrait et page de doublage partagé. Préfixe `stu-`.
+   Couleurs sombres de la barre de prise : classe `.scene` (ui.css). Animations :
+   classes `.anim-*` (ui.css). */
+
+/* ---------- Page extrait ---------- */
+.stu-page {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--gutter-page) var(--space-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.stu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 44px; }
+.stu-actions-droite {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.stu-titre { margin: 0; font-size: var(--text-display-md); overflow-wrap: anywhere; }
+.stu-grille {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-5);
+  align-items: start;
+}
+/* Pas d'`overflow: hidden` ici : la barre de prise colle par rapport à elle. */
+.stu-colonne { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+
+/* La hauteur réservée (390 px) laisse place au prompteur et à la barre à
+   1280×720 : on réduit la vidéo, jamais le texte. Seule la vidéo est bridée en
+   largeur : le prompteur prend toute la colonne, pour qu'une longue réplique
+   tienne en moins de lignes. */
+.stu-plateau {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-radius: var(--radius-card);
+}
+.stu-cadre {
+  width: min(100%, calc(max(180px, min(52vh, 100vh - 390px)) * 16 / 9));
+  margin: 0 auto;
+}
+.stu-scene { box-shadow: var(--halo-scene); }
+
+/* Réplique active et gabarits partagent la même case. */
+.stu-repliques { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+.stu-repliques > * { grid-area: 1 / 1; }
+.stu-gabarit, .stu-suivante:empty { display: none; }
+
+/* Pendant la prise (`useSceneEnPrise`) : hauteur du prompteur constante. */
+[data-prise] .stu-gabarit { display: block; visibility: hidden; }
+[data-prise] .stu-gabarit::before { content: attr(data-texte); }
+[data-prise] .stu-suivante {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 2.6em;
+}
+[data-prise][data-sans-suivante] .stu-suivante { display: none; }
+@media (max-width: 860px), (max-height: 800px) {
+  [data-prise] {
+    --stu-marge-v: var(--space-3);
+    --stu-marge-h: var(--space-4);
+    --stu-interligne: var(--space-2);
+  }
+}
+.stu-colonne:has([data-etat="recording"]) .stu-plateau {
+  outline: 3px solid var(--state-rec);
+  outline-offset: 3px;
+}
+
+/* ---------- Barre de prise ---------- */
+.stu-prise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: var(--border-hard);
+  border-radius: var(--radius-card);
+}
+.stu-prise[data-etat="ready"],
+.stu-prise[data-etat="recording"] { position: sticky; bottom: 0; z-index: 4; }
+html:has(.stu-prise[data-etat="ready"], .stu-prise[data-etat="recording"]) {
+  scroll-padding-bottom: 96px;
+}
+.stu-commandes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.stu-principal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.stu-secondaire { display: flex; flex-direction: column; margin-left: auto; }
+.stu-chrono {
+  /* Se replie sur lui-même plutôt que de chasser « Recommencer » à la ligne. */
+  flex: 1 1 200px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: var(--weight-bold);
+}
+.stu-chrono-libelle { font-size: var(--text-caption); font-weight: 400; }
+.stu-point {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  background: var(--state-rec);
+}
+.stu-message { margin: 0; color: var(--text-secondary); font-size: var(--text-body-sm); }
+.stu-erreur { margin: 0; color: var(--text-danger); }
+.stu-termine { display: flex; flex-direction: column; gap: var(--space-3); }
+.stu-apercu {
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-stage);
+  border-radius: var(--radius-card);
+}
+
+/* ---------- Script ---------- */
+.stu-script { position: sticky; top: 80px; min-width: 0; }
+.stu-script > * { display: flex; flex-direction: column; max-height: calc(100vh - 96px); }
+.stu-script-liste {
+  list-style: none;
+  margin: 0;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ---------- Export ---------- */
+.stu-bloc { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.stu-reussite { display: flex; align-items: center; gap: var(--space-3); }
+.stu-pastille {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+  background: var(--state-success);
+  color: var(--ink-950);
+}
+
+/* ---------- Partage et signalement ---------- */
+.stu-reseaux { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+a.stu-reseau {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-family: var(--font-ui);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  border: var(--border-hard);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+a.stu-reseau:hover { background: var(--surface-sunken); }
+.stu-signalement { width: min(420px, calc(100vw - 2 * var(--gutter-page))); }
+
+/* ---------- Attente ---------- */
+/* Hauteur d'un titre d'une ligne. */
+.stu-squelette-titre {
+  width: min(100%, 420px);
+  height: calc(var(--text-display-md) * 1.05);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-control);
+}
+/* Mêmes largeurs que la page chargée : `.stu-cadre` bride la scène, le
+   prompteur prend la colonne. */
+.stu-squelette {
+  background: var(--surface-sunken);
+  border-radius: var(--radius-card);
+}
+
+/* ---------- Page de doublage partagé ---------- */
+.stu-partage {
+  flex: 1;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter-page) var(--space-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+@media (max-width: 860px) {
+  .stu-grille { grid-template-columns: minmax(0, 1fr); }
+  .stu-script { position: static; }
+  .stu-script > * { max-height: 360px; }
+}
+
+@media (max-width: 720px) {
+  .stu-page { padding-top: var(--space-3); }
+  /* La barre d'actions passe sur deux rangées : origine, puis boutons. */
+  .stu-actions--attente { min-height: 100px; align-content: flex-start; }
+  .stu-prise { padding: var(--space-2); gap: var(--space-2); }
+  html:has(.stu-prise[data-etat="ready"], .stu-prise[data-etat="recording"]) {
+    scroll-padding-bottom: 176px;
+  }
+  /* La barre haute ne colle pas ici : la scène peut monter jusqu'au bord. */
+  html:has(.stu-prise[data-etat="recording"]) { scroll-padding-top: var(--space-2); }
+  .stu-commandes { gap: var(--space-2); }
+  .stu-commandes > * { flex: 1 1 100%; }
+  .stu-principal, .stu-secondaire { align-items: stretch; margin: 0; }
+  .stu-chrono { justify-content: center; }
+  /* Une seule ligne : la barre reste sous 160 px. Le libellé reste lu. */
+  .stu-chrono-libelle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+@media (pointer: coarse) {
+  a.stu-reseau, .stu-signalement select { min-width: 44px; min-height: 44px; }
+}

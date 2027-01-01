@@ -9,14 +9,14 @@
 
   --text-hero: 72px;
   --text-display-xl: 56px;
-  --text-display-lg: 40px;
-  --text-display-md: 30px;
+  --text-display-lg: clamp(32px, 6vw, 60px);
+  --text-display-md: clamp(28px, 4vw, 40px);
   --text-title: 22px;
   --text-subtitle: 18px;
-  --text-body: 15px;
-  --text-body-sm: 13px;
-  --text-caption: 12px;
-  --text-micro: 11px;
+  --text-body: 16px;
+  --text-body-sm: 14px;
+  --text-caption: 13px;
+  --text-micro: 12px;
 
   --leading-tight: 0.94;
   --leading-display: 1.05;
@@ -35,6 +35,6 @@
   --tracking-mono-caps: 0.06em;
 
   /* Prompteur (script synchronisé) : gros, lisible à 2 m */
-  --text-prompter: 34px;
-  --text-prompter-next: 20px;
+  --text-prompter: clamp(26px, 3.4vw, 44px);
+  --text-prompter-next: clamp(17px, 2vw, 22px);
 }

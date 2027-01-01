@@ -11,7 +11,7 @@
 
 import { readMediaObject } from "@/lib/media/localMediaStore";
 import { runFfprobe } from "@/lib/media/ffmpegProcess";
-import type { UploadedVideoProbe } from "@/lib/import";
+import { VideoIllisibleError, type UploadedVideoProbe } from "@/lib/import";
 import type { ProbedVideoMetadata } from "@/lib/importClient";
 
 interface FfprobeStream {
@@ -66,26 +66,27 @@ export function createFfprobeVideoProbe(): UploadedVideoProbe {
           "-show_streams",
           object.path,
         ]));
-      } catch {
-        // Fichier présent mais illisible par ffprobe (corrompu, pas une
-        // vidéo) : traité comme « introuvable/invalide », cohérent avec le
-        // contrat `UploadedVideoProbe` (`null` → 404 côté `finalizeImport`,
-        // au client on demande de reuploader).
-        return null;
+      } catch (err) {
+        // `exitCode: null` : ffprobe n'a pas tourné jusqu'au bout (binaire
+        // absent, délai dépassé) — panne du serveur, pas un fichier invalide.
+        if ((err as { exitCode?: number | null }).exitCode === null) throw err;
+        throw new VideoIllisibleError();
       }
 
       let parsed: FfprobeOutput;
       try {
         parsed = JSON.parse(stdout) as FfprobeOutput;
       } catch {
-        return null;
+        throw new VideoIllisibleError();
       }
 
       const hasVideoStream = (parsed.streams ?? []).some((s) => s.codec_type === "video");
-      if (!hasVideoStream) return null;
+      if (!hasVideoStream) throw new VideoIllisibleError();
 
       const durationSeconds = Number(parsed.format?.duration);
-      if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return null;
+      if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+        throw new VideoIllisibleError();
+      }
 
       return {
         durationSeconds,

@@ -60,3 +60,76 @@ describe("Dialog (ST 11.1)", () => {
     expect(screen.getByLabelText("Motif")).toHaveValue("Son inaudible");
   });
 });
+
+describe("Dialog — Tab en boucle (refonte, R14)", () => {
+  function Ouvreur() {
+    const [ouvert, setOuvert] = useState(false);
+    return (
+      <>
+        <button onClick={() => setOuvert(true)}>Ouvrir</button>
+        <Dialog
+          open={ouvert}
+          title="Refus"
+          onClose={() => setOuvert(false)}
+          footer={
+            <>
+              <button disabled>Grisé</button>
+              <button>Confirmer</button>
+            </>
+          }
+        >
+          <label htmlFor="motif">Motif</label>
+          <input id="motif" />
+        </Dialog>
+        <button>Derrière</button>
+      </>
+    );
+  }
+
+  async function ouvrir() {
+    render(<Ouvreur />);
+    await userEvent.click(screen.getByRole("button", { name: "Ouvrir" }));
+    return {
+      fermer: screen.getByRole("button", { name: "Fermer" }),
+      motif: screen.getByLabelText("Motif"),
+      confirmer: screen.getByRole("button", { name: "Confirmer" }),
+    };
+  }
+
+  it("Tab revient au premier élément après le dernier, sans sortir", async () => {
+    const { fermer, motif, confirmer } = await ouvrir();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    for (const attendu of [fermer, motif, confirmer, fermer, motif]) {
+      await userEvent.tab();
+      expect(attendu).toHaveFocus();
+    }
+  });
+
+  it("Maj+Tab depuis le panneau puis depuis le premier va au dernier", async () => {
+    const { fermer, confirmer } = await ouvrir();
+    await userEvent.tab({ shift: true });
+    expect(confirmer).toHaveFocus();
+    fermer.focus();
+    await userEvent.tab({ shift: true });
+    expect(confirmer).toHaveFocus();
+  });
+
+  it("garde le focus sur le panneau quand il n'a rien à parcourir", async () => {
+    render(
+      <>
+        <Dialog title="Vide">texte</Dialog>
+        <button>Derrière</button>
+      </>
+    );
+    await userEvent.tab();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+  });
+
+  it("Échap ferme et rend le focus au déclencheur", async () => {
+    await ouvrir();
+    await userEvent.tab();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ouvrir" })).toHaveFocus();
+  });
+});

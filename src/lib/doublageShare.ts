@@ -20,6 +20,7 @@ import type { Metadata } from "next";
 import type { DoublageJob } from "@/lib/doublage";
 import { DOUBLAGE_OUTPUT_MIME_TYPE } from "@/lib/ffmpegCommand";
 import { resolveDoublageShareUrl } from "@/lib/doublageShareClient";
+import type { PartagePublic } from "@/lib/doublagePartage";
 
 export const DOUBLAGE_SITE_NAME = "Voxtrait";
 
@@ -162,6 +163,26 @@ export function doublageShareMetadataFromJob(
     videoUrl: job.downloadUrl ?? null,
     videoMimeType: job.outputMimeType ?? null,
     imageUrl: job.input.extraitThumbnail ?? null,
+  });
+}
+
+/**
+ * Métadonnées d'un partage persisté. L'URL de la vidéo est rendue absolue à
+ * partir de l'URL de partage, les réseaux sociaux ignorant les URL relatives.
+ */
+export function doublageShareMetadataFromPartage(p: PartagePublic): DoublageShareMetadata {
+  let videoUrl = p.fichierUrl;
+  try {
+    videoUrl = new URL(p.fichierUrl, p.shareUrl).toString();
+  } catch {
+    /* URL de partage relative : on garde le chemin */
+  }
+  return buildDoublageShareMetadata({
+    id: p.id,
+    extraitTitre: p.extraitTitre,
+    shareUrl: p.shareUrl,
+    videoUrl,
+    imageUrl: p.extraitThumbnail,
   });
 }
 

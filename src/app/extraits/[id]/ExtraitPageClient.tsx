@@ -1,7 +1,7 @@
 "use client";
 
 import { EXPORT_INDISPONIBLE_EMBED_MESSAGE } from "@/lib/doublageClient";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ScriptSynchronise } from "@/components/ScriptSynchronise";
 import { VoiceRecorder, type RecordingResult } from "@/components/VoiceRecorder";
@@ -10,7 +10,9 @@ import { FavoriButton } from "@/components/FavoriButton";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { SignalerButton } from "@/components/SignalerButton";
 import { Icon } from "@/components/ui/Icon";
+import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import { buildExtraitApiUrl } from "@/lib/extraitsClient";
 import {
   buildFavorisApiUrl,
@@ -40,51 +42,38 @@ export interface ExtraitPageClientProps {
 
 type Status = "loading" | "not-found" | "error" | "ready";
 
-const PAGE_STYLE = {
-  flex: 1,
-  width: "100%",
-  maxWidth: 1120,
-  margin: "0 auto",
-  padding: "var(--space-5) var(--gutter-page) var(--space-10)",
-  display: "flex",
-  flexDirection: "column" as const,
-  gap: "var(--space-5)",
-};
-
 /**
  * Aside « Le script » de la mise en page `DubScreen` : le script complet dans
  * une `Card`, la réplique correspondant à l'instant courant surlignée. C'est le
  * pendant statique du prompteur (`ScriptSynchronise`) rendu sous la vidéo.
  */
 function ScriptCard({ lignes, time }: { lignes: ScriptLigneDTO[]; time: number }) {
+  const titreId = useId();
   return (
     <Card variant="raised" padding="var(--space-4)">
-      <h2 style={{ fontSize: "var(--text-subtitle)", margin: "0 0 var(--space-3)" }}>Le script</h2>
+      <h2 id={titreId} style={{ fontSize: "var(--text-subtitle)", margin: "0 0 var(--space-3)" }}>
+        Le script
+      </h2>
       {lignes.length === 0 ? (
         <p style={{ margin: 0, fontSize: "var(--text-body-sm)", color: "var(--text-muted)" }}>
           Aucun script n&apos;est disponible pour cet extrait.
         </p>
       ) : (
-        <ol
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-          }}
-        >
+        // Focalisable et nommée : la liste défile aussi au clavier.
+        <ol className="stu-script-liste" tabIndex={0} aria-labelledby={titreId}>
           {lignes.map((ligne) => {
             const active = time >= ligne.timestampDebut && time < ligne.timestampFin;
             return (
               <li
                 key={ligne.id}
+                aria-current={active ? "true" : undefined}
                 style={{
                   display: "flex",
                   gap: "var(--space-3)",
                   padding: "6px 8px",
                   background: active ? "var(--accent-secondary-soft)" : "transparent",
+                  // Le trait double la couleur de fond.
+                  borderLeft: `3px solid ${active ? "var(--text-link)" : "transparent"}`,
                   borderRadius: "var(--radius-xs)",
                 }}
               >
@@ -112,6 +101,11 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
   const [status, setStatus] = useState<Status>("loading");
   const [extrait, setExtrait] = useState<ExtraitDTO | null>(null);
   const [lignes, setLignes] = useState<ScriptLigneDTO[]>([]);
+  // A4 : incrémenté par « Réessayer » pour relancer le chargement.
+  const [essai, setEssai] = useState(0);
+  // Posée sur le `main` des seuls états d'attente et d'échec : le nœud reste le
+  // même ensuite, et la page chargée garde ses propres reprises de focus.
+  const zoneChargement = useGarderFocus<HTMLElement>();
 
   const [time, setTime] = useState(0);
   const [completed, setCompleted] = useState<RecordingResult | null>(null);
@@ -119,12 +113,16 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
   // stratégie de remontage par `key` que `DevEnregistrementClient` — voir ce
   // fichier pour la discussion complète du choix.
   const [resetKey, setResetKey] = useState(0);
+  // D8 : élément `<video>` du lecteur natif, piloté par `VoiceRecorder`.
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // ST 8.1 — même logique que `BibliothequeListing` : un visiteur anonyme
   // reçoit un `401` de `GET /api/favoris` et n'a simplement pas de bouton
   // favori affiché, sans que cela bloque la consultation de la page.
   const [favori, setFavori] = useState(false);
-  const [favoriDisponible, setFavoriDisponible] = useState(false);
+  // C5 : `anonyme` (401) → lien « Se connecter » ; `inconnue` (chargement ou
+  // autre erreur) → bouton masqué ; `connectee` → bouton favori.
+  const [session, setSession] = useState<"inconnue" | "connectee" | "anonyme">("inconnue");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,7 +160,7 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
     })();
 
     return () => controller.abort();
-  }, [extraitId]);
+  }, [extraitId, essai]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -172,10 +170,14 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
         const res = await fetch(buildFavorisApiUrl({ pageSize: FAVORIS_PAGE_SIZE_MAX }), {
           signal: controller.signal,
         });
+        if (res.status === 401) {
+          setSession("anonyme");
+          return;
+        }
         if (!res.ok) return;
         const body: FavorisResponse = await res.json();
         setFavori(body.items.some((item) => item.extraitId === extraitId));
-        setFavoriDisponible(true);
+        setSession("connectee");
       } catch {
         // AbortError au démontage, ou échec réseau : bouton favori masqué.
       }
@@ -191,27 +193,40 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
 
   if (status === "loading") {
     return (
-      <main style={PAGE_STYLE}>
-        <p
-          role="status"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-2)",
-            margin: 0,
-            color: "var(--text-secondary)",
-          }}
-        >
-          <Icon name="loader" size={16} />
-          Chargement de l&apos;extrait…
-        </p>
+      <main ref={zoneChargement} className="stu-page">
+        {/* Places de la barre d'actions, du titre et de la scène, pour que la
+            vidéo ne descende pas à l'arrivée de l'extrait. */}
+        <div className="stu-actions stu-actions--attente">
+          <p
+            role="status"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--space-2)",
+              margin: 0,
+              color: "var(--text-secondary)",
+            }}
+          >
+            <Icon name="loader" size={16} />
+            Chargement de l&apos;extrait…
+          </p>
+        </div>
+        <div aria-hidden="true" className="stu-squelette-titre squelette" />
+        <div aria-hidden="true" className="stu-grille">
+          <div className="stu-colonne">
+            <div className="stu-plateau">
+              <div className="stu-cadre squelette stu-squelette" style={{ aspectRatio: "16 / 9" }} />
+              <div className="stu-squelette squelette" style={{ height: 120 }} />
+            </div>
+          </div>
+        </div>
       </main>
     );
   }
 
   if (status === "not-found") {
     return (
-      <main style={PAGE_STYLE}>
+      <main className="stu-page">
         <Card
           variant="raised"
           padding="var(--space-10) var(--space-6)"
@@ -228,6 +243,7 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
           </p>
           <a
             href="/bibliotheque"
+            className="cible-tactile"
             style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
           >
             <Icon name="arrow-left" size={15} />
@@ -240,40 +256,27 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
 
   if (status === "error" || !extrait) {
     return (
-      <main style={PAGE_STYLE}>
+      <main ref={zoneChargement} className="stu-page">
         <p
           role="alert"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-2)",
-            margin: 0,
-            padding: "var(--space-3) var(--space-4)",
-            background: "var(--surface-card)",
-            border: "2px solid var(--state-danger)",
-            borderRadius: "var(--radius-control)",
-            color: "var(--text-primary)",
-            fontSize: "var(--text-body)",
-          }}
+          tabIndex={-1}
+          data-focus-suite
+          className="stu-erreur alerte alerte--erreur"
         >
-          <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
+          <Icon name="alert-triangle" size={16} />{" "}
           L&apos;extrait n&apos;a pas pu être chargé. Réessayez plus tard.
         </p>
+        <Button icon="rotate-ccw" style={{ alignSelf: "flex-start" }} onClick={() => setEssai((n) => n + 1)}>
+          Réessayer
+        </Button>
       </main>
     );
   }
 
   return (
-    <main style={PAGE_STYLE}>
+    <main className="stu-page">
       {/* Barre d'actions (mise en page `DubScreen` du design system). */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "var(--space-3)",
-          flexWrap: "wrap",
-        }}
-      >
+      <div className="stu-actions">
         <Button
           variant="ghost"
           size="sm"
@@ -293,56 +296,49 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
         <span style={{ fontSize: "var(--text-body-sm)", color: "var(--text-secondary)" }}>
           {TYPE_LABELS[extrait.type]}
         </span>
-        <div
-          style={{
-            marginLeft: "auto",
-            display: "flex",
-            gap: "var(--space-2)",
-            alignItems: "center",
-          }}
-        >
+        <div className="stu-actions-droite">
+          {/* P2 — signalement d'un extrait : ouvert aux visiteurs, type EXTRAIT. */}
+          <SignalerButton
+            contenuType="EXTRAIT"
+            contenuId={extrait.id}
+            contenuTitre={extrait.titre}
+          />
           {/* ST 8.1 — bouton favori, même contrat que sur la bibliothèque. */}
-          {favoriDisponible ? (
+          {session === "connectee" ? (
             <FavoriButton extraitId={extrait.id} initialFavori={favori} onChange={setFavori} />
+          ) : session === "anonyme" ? (
+            <FavoriButton extraitId={extrait.id} initialFavori={false} connecte={false} />
           ) : null}
         </div>
       </div>
 
+      <h1 className="stu-titre entree">{extrait.titre}</h1>
+
       {/* Deux colonnes : scène + prise à gauche, script complet à droite. */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) 300px",
-          gap: "var(--space-5)",
-          alignItems: "start",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-4)",
-            minWidth: 0,
-          }}
-        >
-          <h1 style={{ margin: 0, fontSize: "var(--text-display-md)" }}>{extrait.titre}</h1>
+      <div className="stu-grille">
+        <div className="stu-colonne">
+          <div className="stu-plateau" data-scene>
+            <div className="stu-cadre">
+              <VideoPlayer
+                key={resetKey}
+                source={extrait.source}
+                url={extrait.urlSource}
+                title={extrait.titre}
+                poster={extrait.thumbnail}
+                onTimeUpdate={setTime}
+                videoRef={videoRef}
+              />
+            </div>
 
-          <VideoPlayer
-            key={resetKey}
-            source={extrait.source}
-            url={extrait.urlSource}
-            title={extrait.titre}
-            poster={extrait.thumbnail}
-            onTimeUpdate={setTime}
-          />
-
-          <ScriptSynchronise lignes={lignes} time={time} />
+            <ScriptSynchronise lignes={lignes} time={time} />
+          </div>
 
           <VoiceRecorder
             currentVideoTime={time}
             videoSource={extrait.source}
             videoUrl={extrait.urlSource}
             videoTitle={extrait.titre}
+            videoRef={videoRef}
             onRecordingComplete={setCompleted}
             onRequestVideoReset={resetVideo}
           />
@@ -355,14 +351,14 @@ export function ExtraitPageClient({ extraitId }: ExtraitPageClientProps) {
             extraitId={extrait.id}
             extraitTitre={extrait.titre}
             recording={completed}
-            connecte={favoriDisponible}
+            connecte={session === "connectee"}
             exportIndisponible={
               extrait.source === "EMBED" ? EXPORT_INDISPONIBLE_EMBED_MESSAGE : undefined
             }
           />
         </div>
 
-        <aside style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <aside className="stu-script">
           <ScriptCard lignes={lignes} time={time} />
         </aside>
       </div>

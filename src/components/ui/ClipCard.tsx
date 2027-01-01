@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Badge } from "./Badge";
 import type { Origine } from "@/types/extrait";
 
@@ -48,6 +48,7 @@ export interface ClipCardProps {
    * aucune zone d'action n'est réservée tant que rien n'est fourni.
    */
   actions?: ReactNode;
+  className?: string;
   style?: CSSProperties;
 }
 
@@ -61,30 +62,19 @@ export function ClipCard({
   source = "embed",
   href,
   actions,
+  className,
   style,
 }: ClipCardProps) {
-  const [hover, setHover] = useState(false);
   const interactive = Boolean(href);
-  const raised = interactive && hover;
+  // Survol, focus et appel « doubler » : en CSS (`.clip--lien`, `ui.css`).
+  const classes = ["clip", interactive && "clip--lien", className].filter(Boolean).join(" ");
 
   const media = (
-    <div
-      style={{
-        position: "relative",
-        aspectRatio: "16 / 9",
-        background: "var(--surface-stage)",
-        overflow: "hidden",
-      }}
-    >
+    <div className="clip-vignette">
       {/* alt="" volontaire : la vignette est redondante avec le titre affiché
           juste en dessous (image décorative au sens WAI). */}
-      <img
-        src={thumb || PLACEHOLDER}
-        alt=""
-        loading="lazy"
-        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-      />
-      <span style={{ position: "absolute", top: 8, left: 8, display: "flex", gap: 5 }}>
+      <img className="clip-image" src={thumb || PLACEHOLDER} alt="" loading="lazy" />
+      <span className="clip-pastilles">
         <Badge tone="neutral" style={{ background: ORIGIN_COLOR[origin], color: "var(--ink-950)" }}>
           {origin}
         </Badge>
@@ -101,125 +91,48 @@ export function ClipCard({
         ) : null}
       </span>
       {interactive ? (
-        <span
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "grid",
-            placeItems: "center",
-            opacity: hover ? 1 : 0,
-            transition: "opacity var(--dur-fast) var(--ease-out)",
-            background: "color-mix(in oklab, var(--ink-950) 35%, transparent)",
-          }}
-        >
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              padding: "8px 14px",
-              background: "var(--accent-primary)",
-              color: "var(--text-on-accent)",
-              fontFamily: "var(--font-display)",
-              fontSize: "var(--text-body-sm)",
-              textTransform: "uppercase",
-              letterSpacing: "var(--tracking-caps)",
-              borderRadius: "var(--radius-control)",
-              boxShadow: "var(--glow-primary)",
-            }}
-          >
-            doubler
-          </span>
+        <span className="clip-appel" aria-hidden="true">
+          doubler
         </span>
       ) : null}
     </div>
   );
 
-  const body = (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 4,
-        padding: "var(--space-3)",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          gap: "var(--space-2)",
-        }}
-      >
-        <h3
-          style={{
-            margin: 0,
-            fontSize: "var(--text-body)",
-            letterSpacing: "var(--tracking-tight)",
-            lineHeight: "var(--leading-snug)",
-          }}
-        >
-          {title}
-        </h3>
-        {actions ? (
-          // `stopPropagation` : quand `href` est fourni, `body` est rendu à
-          // l'intérieur du `<a>` de la carte (cf. plus bas) — sans ce garde-fou,
-          // cliquer sur une action (ex. `FavoriButton`, ST 8.1) déclencherait
-          // aussi la navigation de la carte.
-          <span onClick={(e) => e.stopPropagation()}>{actions}</span>
-        ) : null}
-      </div>
-      <p style={{ margin: 0, fontSize: "var(--text-caption)", color: "var(--text-secondary)" }}>
-        {kind}
-      </p>
-    </div>
+  const legende = (
+    <>
+      <h3>{title}</h3>
+      <p>{kind}</p>
+    </>
   );
 
-  const frame: CSSProperties = {
-    display: "flex",
-    flexDirection: "column",
-    background: "var(--surface-card)",
-    // Survol : décalage 2 px haut-gauche + bordure encre + ombre dure.
-    border: `2px solid ${raised ? "var(--border-strong)" : "var(--border-subtle)"}`,
-    borderRadius: "var(--radius-card)",
-    overflow: "hidden",
-    boxShadow: raised ? "var(--shadow-hard-sm)" : "none",
-    transform: raised ? "translate(-2px, -2px)" : "none",
-    transition:
-      "transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out)",
-    ...style,
-  };
+  // Les actions sont à côté des liens, jamais dedans : un lien ou un bouton dans
+  // un `<a>` est invalide (erreur d'hydratation React).
+  const zoneActions = actions ? <div className="clip-actions">{actions}</div> : null;
 
   if (!href) {
     return (
-      <article style={frame}>
+      <article className={classes} style={style}>
         {media}
-        {body}
+        <div className="clip-corps">
+          <div className="clip-legende">{legende}</div>
+          {zoneActions}
+        </div>
       </article>
     );
   }
 
   return (
-    <article style={frame}>
-      <a
-        href={href}
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-        onFocus={() => setHover(true)}
-        onBlur={() => setHover(false)}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          color: "inherit",
-          border: "none",
-          textDecoration: "none",
-        }}
-      >
+    <article className={classes} style={style}>
+      {/* Même cible que le titre : hors du parcours clavier et des lecteurs d'écran. */}
+      <a href={href} tabIndex={-1} aria-hidden="true" style={{ border: "none" }}>
         {media}
-        {body}
       </a>
+      <div className="clip-corps">
+        <a href={href} className="carte-lien clip-legende">
+          {legende}
+        </a>
+        {zoneActions}
+      </div>
     </article>
   );
 }

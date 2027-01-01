@@ -28,6 +28,17 @@
 import { Queue } from "bullmq";
 import { getRedisClient } from "@/lib/media/redisConnection";
 
+/** Attente maximale d'une opération sur une file, côté web (I3). */
+export const DELAI_FILE_MS = 3000;
+
+/** Redis injoignable, ou aucun worker pour traiter le job — mène à un `503`. */
+export class TraitementIndisponibleError extends Error {
+  constructor(cause?: unknown) {
+    super("Traitement indisponible (Redis injoignable ou aucun worker).", { cause });
+    this.name = "TraitementIndisponibleError";
+  }
+}
+
 export const IMPORT_COMPRESSION_QUEUE_NAME = "import-compression";
 export const DOUBLAGE_MIX_QUEUE_NAME = "doublage-mix";
 
@@ -81,12 +92,47 @@ export function getDoublageMixQueue(): Queue<MediaQueueJobData> {
   return globalForQueues.doublageMixQueue;
 }
 
+type NomFile = "import" | "doublage";
+
+/**
+ * Exécute une opération sur une file sans attendre sans fin : BullMQ attend que
+ * Redis soit prêt avant toute commande, ce que `commandTimeout` ne couvre pas.
+ */
+async function surLaFile<T>(
+  nom: NomFile,
+  operation: (queue: Queue<MediaQueueJobData>) => Promise<T>
+): Promise<T> {
+  let minuterie: ReturnType<typeof setTimeout> | undefined;
+  const delai = new Promise<never>((_, reject) => {
+    minuterie = setTimeout(() => reject(new TraitementIndisponibleError()), DELAI_FILE_MS);
+  });
+  try {
+    const queue = nom === "import" ? getImportCompressionQueue() : getDoublageMixQueue();
+    return await Promise.race([operation(queue), delai]);
+  } catch (err) {
+    if (err instanceof TraitementIndisponibleError) throw err;
+    // Une file dont l'initialisation a échoué le reste : on la recrée au
+    // prochain appel, pour repartir sans redémarrer l'application.
+    if (nom === "import") delete globalForQueues.importCompressionQueue;
+    else delete globalForQueues.doublageMixQueue;
+    throw new TraitementIndisponibleError(err);
+  } finally {
+    clearTimeout(minuterie);
+  }
+}
+
+/** Lève `TraitementIndisponibleError` si aucun worker n'écoute la file (ou Redis coupé). */
+export async function verifierTraitementDisponible(nom: NomFile): Promise<void> {
+  const workers = await surLaFile(nom, (queue) => queue.getWorkersCount());
+  if (workers === 0) throw new TraitementIndisponibleError();
+}
+
 /** Ajoute un job de compression d'import à la file — appelé par `POST /api/import`. */
 export async function enqueueImportCompressionJob(jobId: string): Promise<void> {
-  await getImportCompressionQueue().add("compress", { jobId });
+  await surLaFile("import", (queue) => queue.add("compress", { jobId }));
 }
 
 /** Ajoute un job de mixage de doublage à la file — appelé par `POST /api/doublages`. */
 export async function enqueueDoublageMixJob(jobId: string): Promise<void> {
-  await getDoublageMixQueue().add("mix", { jobId });
+  await surLaFile("doublage", (queue) => queue.add("mix", { jobId }));
 }

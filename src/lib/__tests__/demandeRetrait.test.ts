@@ -11,13 +11,13 @@ import {
   traiterDemandeRetrait,
   type DemandeRetraitStore,
 } from "../demandeRetrait";
-import { createInMemoryDemandeRetraitStore } from "../demandeRetrait";
 import {
-  createInMemoryDecisionModerationStore,
   type ContenuModerationGateway,
   type DecisionModerationStore,
   type StatutRetraitContenu,
 } from "../moderation";
+import { createInMemoryDemandeRetraitStore } from "./fakes/demandeRetrait.fake";
+import { createInMemoryDecisionModerationStore } from "./fakes/moderation.fake";
 
 // ST 7.3, Definition of Done technique : « Tests unitaires sur le changement de
 // statut dédié ».

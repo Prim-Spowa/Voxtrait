@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import DoublageHistoriqueListing from "@/components/DoublageHistoriqueListing";
 import { Footer } from "@/components/nav/Footer";
 import { TopBar } from "@/components/nav/TopBar";
-import { readSessionFromCookieStore } from "@/lib/session";
+import { readActiveSessionFromCookieStore } from "@/lib/session";
 import { buildLoginRedirectPath } from "@/lib/authGuard";
 import { MON_ESPACE_HISTORIQUE_PATH } from "@/lib/doublageSauvegardeClient";
 
@@ -16,7 +16,7 @@ import { MON_ESPACE_HISTORIQUE_PATH } from "@/lib/doublageSauvegardeClient";
  * Route réservée aux comptes (`/mon-espace/*`, cf. `src/lib/authGuard.ts` +
  * `src/middleware.ts`). Le middleware Edge fait déjà barrage en amont ; ce
  * garde-fou serveur (vérification cryptographique du jeton via
- * `readSessionFromCookieStore`) évite un rendu inutile si le cookie est présent
+ * `readActiveSessionFromCookieStore`) évite un rendu inutile si le cookie est présent
  * mais falsifié/expiré, et renvoie vers la connexion avec `?next=` renseigné.
  *
  * Le contenu (listing + pagination + actions) est un composant client qui
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function MonHistoriquePage() {
-  const session = readSessionFromCookieStore(await cookies());
+  const session = await readActiveSessionFromCookieStore(await cookies());
   if (!session) {
     redirect(buildLoginRedirectPath(MON_ESPACE_HISTORIQUE_PATH));
   }

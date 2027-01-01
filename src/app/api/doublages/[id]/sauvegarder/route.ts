@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { readActiveSessionFromCookieStore } from "@/lib/session";
+import { reponseServiceIndisponible } from "@/lib/serviceIndisponible";
 import {
   DoublageJobPasPretError,
   sauvegarderDoublage,
@@ -29,10 +30,8 @@ import { getDoublageJobStore } from "@/lib/stores/doublageJobStore";
  *  - `404` : job de doublage introuvable ou expiré (TTL 15 min, ST 3.1) ;
  *  - `409` : le doublage n'est pas encore prêt (`en_traitement` / `echec`).
  *
- * ⚠️ Périmètre : le store de jobs (ST 3.1) est en mémoire — un doublage n'est
- * donc sauvegardable que tant que son job vit (avant purge). En mode `mock`,
- * le store des sauvegardes est lui aussi en mémoire ; en mode `api`, il passe
- * par `prisma.doublage` (client à régénérer, cf. README).
+ * Un doublage n'est sauvegardable que tant que son job vit ; la sauvegarde,
+ * elle, est persistée en base.
  */
 export async function POST(
   _request: NextRequest,
@@ -49,7 +48,12 @@ export async function POST(
     );
   }
 
-  const payload = await readActiveSessionFromCookieStore(await cookies());
+  let payload;
+  try {
+    payload = await readActiveSessionFromCookieStore(await cookies());
+  } catch {
+    return reponseServiceIndisponible();
+  }
   if (!payload) {
     return NextResponse.json(
       { error: "Vous devez être connecté·e pour sauvegarder un doublage." },

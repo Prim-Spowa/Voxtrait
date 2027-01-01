@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { getRedisClient } from "@/lib/media/redisConnection";
 import { createRedisSessionStore } from "@/lib/sessionStore";
 import { createRedisFixedWindowRateLimiter } from "@/lib/redisRateLimit";
@@ -30,13 +30,20 @@ import { createSessionToken, revokeSession, verifySessionToken } from "@/lib/ses
 
 const redis = getRedisClient();
 
-beforeAll(async () => {
-  await redis.flushdb();
+// Clé d'une autre suite : posée avant les hooks, elle doit leur survivre.
+const cleVoisine = `it-voisine:${randomUUID()}`;
+await redis.set(cleVoisine, "1", "EX", 60);
+
+// Pas de `flushdb` : la base est partagée avec les suites lancées en parallèle
+// (et avec le développement). Chaque test utilise des clés uniques qui expirent.
+afterAll(async () => {
+  await redis.quit();
 });
 
-afterAll(async () => {
-  await redis.flushdb();
-  await redis.quit();
+describe("Isolation de la base Redis partagée", () => {
+  it("ne supprime pas les clés des suites lancées en parallèle", async () => {
+    expect(await redis.get(cleVoisine)).toBe("1");
+  });
 });
 
 describe("Session — révocation persistée dans Redis (ST 9.4)", () => {
