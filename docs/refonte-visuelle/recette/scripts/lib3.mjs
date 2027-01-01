@@ -27,3 +27,4 @@ export async function ctx(browser, { w = 1280, h = 720, theme = "light", touch =
   return c;
 }
 export const overflow = (page) => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+export { mdpRecette } from "./lib.mjs";

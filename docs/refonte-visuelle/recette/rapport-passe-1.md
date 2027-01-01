@@ -22,7 +22,7 @@ La correction d'ANO-1 est localisée au studio (`studio.css`). Il suffira de rej
 | Emplacement | `D:\RepoLaunch\recette-zoe\app`, hors du dépôt |
 | Services | Docker ne répond pas et `C:` était plein (118 Mo libres) : **aucun conteneur**. Postgres de `D:\postgres` sur 5544, bases `zoe_recette` (application) et `zoe_test` (tests). Redis de WSL sur 6390. |
 | Application | Port 3200. Mode dev pour les essais navigateur (les vidéos de démonstration ne se lisent qu'en dev), puis build de production pour les derniers contrôles. Port 3201 : version « avant » (commit `689aa93`) pour la comparaison. |
-| Données | `npm run db:seed` sur la base neuve. Comptes créés par l'interface : `membre.zoe@recette.test` et `admin.zoe@recette.test` (promu par `npm run admin:promouvoir`). Mot de passe : `Recette-Zoe-2026!`. |
+| Données | `npm run db:seed` sur la base neuve. Comptes créés par l'interface : `membre.zoe@recette.test` et `admin.zoe@recette.test` (promu par `npm run admin:promouvoir`). Mot de passe : choisi à la création des comptes, jamais versionné ; les scripts le lisent dans la variable d’environnement `RECETTE_MDP`. |
 | Navigateur | Chromium de Playwright, micro simulé (`--use-fake-device-for-media-stream`). Émulation tactile à 360×640. Aucun vrai micro, aucun vrai téléphone. |
 | Isolement | Aucun appel aux conteneurs `voxtrait-*`, à la base `fandub`, ni aux services partagés (5432 et 6379 toujours à l'écoute, intacts). |
 | Fin d'essai | Applications 3200, 3201 et 3100, worker, Chromium, Postgres et Redis à moi arrêtés. Aucun processus `next` ne reste à l'écoute. |

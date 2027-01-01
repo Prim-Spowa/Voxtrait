@@ -1,5 +1,5 @@
 // Parcours principal : bibliothèque (visiteur) → connexion → extrait → prise → export → partage → page partagée (sans compte)
-import { lancer, BASE, R, CAP, overflow } from "./lib3.mjs";
+import { lancer, BASE, R, CAP, overflow, mdpRecette } from "./lib3.mjs";
 import { writeFileSync } from "node:fs";
 const [w, h] = [Number(process.argv[2] || 1280), Number(process.argv[3] || 720)];
 const b = await lancer();
@@ -12,7 +12,7 @@ await p.goto(BASE + "/bibliotheque", { waitUntil: "load" }); await p.waitForSele
 etape("1 bibliothèque (visiteur)", (await p.locator("article").count()) > 0, `cartes=${await p.locator("article").count()} débord=${JSON.stringify(await overflow(p))}`);
 await p.screenshot({ path: `${CAP}/v3-parcours-1-bibliotheque-${w}.png` });
 await p.getByRole("link", { name: /Se connecter/ }).first().click(); await p.waitForURL(/connexion/, { timeout: 15000 }).catch(() => {});
-await p.locator("input").first().fill("membre.zoe@recette.test"); await p.locator("input[type=password]").fill("Recette-Zoe-2026!");
+await p.locator("input").first().fill("membre.zoe@recette.test"); await p.locator("input[type=password]").fill(mdpRecette());
 await p.screenshot({ path: `${CAP}/v3-parcours-2-connexion-${w}.png` });
 await p.keyboard.press("Enter"); await p.waitForURL((u) => !/connexion/.test(u.pathname), { timeout: 20000 }).catch(() => {});
 await p.waitForTimeout(1500); const enTete = (await p.locator("header").innerText()).split("\n").join(" / ");

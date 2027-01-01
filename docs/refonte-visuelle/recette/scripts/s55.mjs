@@ -1,4 +1,4 @@
-import { lancer, ctx, BASE, overflow } from "./lib.mjs";
+import { lancer, ctx, BASE, overflow, mdpRecette } from "./lib.mjs";
 const CAP="D:/RepoLaunch/projets/Voxtrait/docs/refonte-visuelle/recette/captures";
 const [w,h]=[Number(process.argv[2]||1280),Number(process.argv[3]||720)]; const reduced=process.argv[4]==="reduit"; const tag=`${w}${reduced?"-reduit":""}`;
 const b = await lancer(); const c = await ctx(b,{w,h,touch:w<500,reduced}); const p = await c.newPage();
@@ -8,7 +8,7 @@ await p.goto(BASE+"/bibliotheque",{waitUntil:"load"}); await p.waitForSelector("
 etape("1 bibliothèque anonyme",(await p.locator("article").count())>0,`cartes=${await p.locator("article").count()} débord=${JSON.stringify(await overflow(p))}`);
 await p.screenshot({path:`${CAP}/v2-parcours-1-bibliotheque-${tag}.png`});
 await p.goto(BASE+"/connexion",{waitUntil:"load"});
-await p.locator("input").first().fill("membre.zoe@recette.test"); await p.locator("input[type=password]").fill("Recette-Zoe-2026!");
+await p.locator("input").first().fill("membre.zoe@recette.test"); await p.locator("input[type=password]").fill(mdpRecette());
 await p.screenshot({path:`${CAP}/v2-parcours-2-connexion-${tag}.png`});
 await p.keyboard.press("Enter"); await p.waitForURL(/mon-espace/,{timeout:20000}).catch(()=>{});
 etape("2 connexion",/mon-espace/.test(p.url()),p.url().replace(BASE,""));

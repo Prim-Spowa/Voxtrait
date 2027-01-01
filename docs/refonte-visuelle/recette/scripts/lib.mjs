@@ -19,3 +19,8 @@ export async function overflow(page) {
 export async function shot(page, name, full = true) {
   await page.screenshot({ path: `${CAP}/${name}.png`, fullPage: full });
 }
+export function mdpRecette() {
+  const v = process.env.RECETTE_MDP;
+  if (!v) throw new Error("Variable d'environnement RECETTE_MDP absente : définissez le mot de passe des comptes de recette avant de lancer ce script.");
+  return v;
+}
