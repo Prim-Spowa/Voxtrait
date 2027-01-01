@@ -24,16 +24,10 @@ export const metadata = {
 
 export default function InscriptionPage() {
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div className="frm-page">
       <TopBar />
-      <main
-        style={{
-          flex: 1,
-          display: "flex",
-          justifyContent: "center",
-          padding: "var(--space-7) var(--gutter-page)",
-        }}
-      >
+      <main className="frm-auth">
+        <div className="frm-auth__decor" aria-hidden="true" />
         <RegisterForm />
       </main>
       <Footer />

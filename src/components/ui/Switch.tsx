@@ -39,31 +39,46 @@ export function Switch({ checked = false, onChange, label, disabled = false, sty
         aria-label={label}
         disabled={disabled}
         onClick={() => onChange?.(!checked)}
+        // Le bouton est la zone d'appui (44 px au doigt, cf. app.css) ; la
+        // piste, dessinée à l'intérieur, garde ses dimensions.
         style={{
-          width: 40,
-          height: 22,
-          padding: 2,
+          padding: 0,
           flex: "0 0 auto",
           display: "inline-flex",
           alignItems: "center",
-          background: checked ? "var(--accent-secondary)" : "var(--surface-sunken)",
-          border: "2px solid var(--border-strong)",
+          justifyContent: "center",
+          background: "none",
+          border: "none",
           borderRadius: "var(--radius-pill)",
           cursor: disabled ? "not-allowed" : "pointer",
-          transition: "background var(--dur-fast) var(--ease-out)",
         }}
       >
         <span
           aria-hidden="true"
           style={{
-            width: 14,
-            height: 14,
+            width: 40,
+            height: 22,
+            boxSizing: "border-box",
+            padding: 2,
+            display: "inline-flex",
+            alignItems: "center",
+            background: checked ? "var(--accent-secondary)" : "var(--surface-sunken)",
+            border: "2px solid var(--border-strong)",
             borderRadius: "var(--radius-pill)",
-            background: "var(--ink-950)",
-            transform: checked ? "translateX(18px)" : "translateX(0)",
-            transition: "transform var(--dur-fast) var(--ease-out)",
+            transition: "background var(--dur-fast) var(--ease-out)",
           }}
-        />
+        >
+          <span
+            style={{
+              width: 14,
+              height: 14,
+              borderRadius: "var(--radius-pill)",
+              background: checked ? "var(--ink-950)" : "var(--text-primary)",
+              transform: checked ? "translateX(18px)" : "translateX(0)",
+              transition: "transform var(--dur-fast) var(--ease-out)",
+            }}
+          />
+        </span>
       </button>
       {label ? <span style={{ fontSize: "var(--text-body-sm)" }}>{label}</span> : null}
     </label>

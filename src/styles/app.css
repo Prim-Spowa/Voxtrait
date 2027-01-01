@@ -46,13 +46,6 @@
 
 .bibliotheque { display: flex; align-items: stretch; flex: 1; min-width: 0; min-height: 0; }
 
-.page-extrait-grille {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: var(--space-5);
-  align-items: start;
-}
-
 .deux-colonnes {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -64,10 +57,6 @@ audio { max-width: 100%; }
 /* La carte rogne ce qui dépasse : contour tracé à l'intérieur du lien. */
 .carte-lien:focus-visible { outline-offset: -3px; }
 
-@media (max-width: 860px) {
-  .page-extrait-grille { grid-template-columns: minmax(0, 1fr); }
-}
-
 @media (max-width: 720px) {
   :root {
     --gutter-page: var(--space-4);
@@ -75,7 +64,25 @@ audio { max-width: 100%; }
   }
   h1, h2, h3, code { overflow-wrap: anywhere; }
   /* Sur plusieurs lignes, une barre collante mangerait l'écran. */
-  .barre-haute { position: static; }
+  .barre-haute { position: static; column-gap: var(--space-2); }
+  /* Au premier rendu (serveur), le compte occupe encore la seconde ligne :
+     même hauteur qu'elle, pour que la page ne descende pas à l'hydratation. */
+  .barre-compte { flex-wrap: nowrap; gap: var(--space-1); min-height: 44px; }
+  /* Deuxième ligne : navigation, « Importer », « Mode scène ». */
+  .barre-seconde {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+  }
+  .barre-seconde .lien-nav { letter-spacing: normal; }
+  .barre-seconde > .btn { padding-inline: var(--space-1); }
+  .barre-seconde > label { gap: var(--space-1) !important; }
+  .barre-compte > .btn { padding-inline: var(--space-1); }
+  /* Marque réduite : elle tient sur la ligne avec le compte à 360 px. */
+  .barre-haute .marque { font-size: var(--text-subtitle); }
   .bibliotheque { flex-direction: column; }
   .deux-colonnes { grid-template-columns: minmax(0, 1fr); }
 }
@@ -83,7 +90,7 @@ audio { max-width: 100%; }
 /* Cibles tactiles. */
 @media (pointer: coarse) {
   button:not([role="switch"]) { min-width: 44px; min-height: 44px; }
-  [role="switch"] { min-height: 24px; }
+  [role="switch"] { min-width: 44px; min-height: 44px; }
   label:has([role="switch"]) { min-height: 44px; }
   footer a,
   a.cible-tactile {

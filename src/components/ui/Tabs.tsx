@@ -48,12 +48,8 @@ export function Tabs({ items = [], value, onChange, style }: TabsProps) {
     <div
       role="tablist"
       onKeyDown={onKeyDown}
-      style={{
-        display: "flex",
-        gap: "var(--space-5)",
-        borderBottom: "2px solid var(--border-subtle)",
-        ...style,
-      }}
+      className="onglets"
+      style={style}
     >
       {items.map((it, i) => {
         const active = it.value === value;
@@ -68,33 +64,11 @@ export function Tabs({ items = [], value, onChange, style }: TabsProps) {
             aria-selected={active}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange?.(it.value)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              padding: "0 0 10px",
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              fontSize: "var(--text-body-sm)",
-              fontWeight: "var(--weight-semibold)",
-              textTransform: "uppercase",
-              letterSpacing: "var(--tracking-caps)",
-              color: active ? "var(--text-primary)" : "var(--text-muted)",
-              boxShadow: active ? "inset 0 -3px 0 0 var(--accent-primary)" : "none",
-              marginBottom: -2,
-              transition: "color var(--dur-fast) var(--ease-out)",
-            }}
+            className="onglet"
           >
             {it.label}
             {it.count != null ? (
-              <span
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: "var(--text-micro)",
-                  color: "var(--text-muted)",
-                }}
-              >
+              <span className="onglet-compte">
                 {it.count}
               </span>
             ) : null}

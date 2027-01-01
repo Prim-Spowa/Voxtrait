@@ -9,24 +9,17 @@ export default function PageIntrouvable() {
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       <TopBar />
-      <main
-        style={{
-          flex: 1,
-          width: "100%",
-          maxWidth: 640,
-          margin: "0 auto",
-          padding: "var(--space-10) var(--gutter-page)",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-start",
-          gap: "var(--space-4)",
-        }}
-      >
-        <h1 style={{ margin: 0, fontSize: "var(--text-display-md)" }}>Page introuvable</h1>
-        <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-          Cette page n&apos;existe pas, ou son contenu n&apos;est plus disponible.
-        </p>
-        <a href="/bibliotheque">Revenir à la bibliothèque</a>
+      <main className="page-message entree" style={{ flex: 1 }}>
+        <div className="carte carte--relief">
+          <span className="surtitre page-signe" aria-hidden="true">
+            404
+          </span>
+          <h1>Page introuvable</h1>
+          <p>Cette page n&apos;existe pas, ou son contenu n&apos;est plus disponible.</p>
+          <a className="btn btn--primaire btn--lg" href="/bibliotheque">
+            Revenir à la bibliothèque
+          </a>
+        </div>
       </main>
       <Footer />
     </div>

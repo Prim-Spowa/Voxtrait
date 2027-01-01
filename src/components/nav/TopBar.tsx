@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { useTheme } from "@/components/ui/useTheme";
 import { LogoutButton } from "@/components/LogoutButton";
+import { ACCUEIL_ADMIN_HREF } from "@/components/admin/AdminNav";
 import { EVENEMENT_SESSION, type UtilisateurPublic } from "@/lib/authClient";
+import { peutModerer } from "@/lib/authz";
 
 /**
  * Port TypeScript de `components/nav/TopBar.jsx` (design system Doublure).
@@ -58,12 +60,27 @@ type SessionState = { status: "loading" } | { status: "anonymous" } | {
 };
 
 export interface TopBarProps {
+  /** Page courante ; aucune par défaut (connexion, admin, mon espace…). */
   active?: (typeof LINKS)[number]["id"];
   /** `fetch` injectable pour les tests. */
   fetchImpl?: typeof fetch;
 }
 
-export function TopBar({ active = "library", fetchImpl }: TopBarProps) {
+/** Sous 720 px, la barre passe sur deux lignes (direction §4). */
+function useEcranEtroit(): boolean {
+  const [etroit, setEtroit] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(max-width: 720px)");
+    const suivre = () => setEtroit(media.matches);
+    suivre();
+    media.addEventListener("change", suivre);
+    return () => media.removeEventListener("change", suivre);
+  }, []);
+  return etroit;
+}
+
+export function TopBar({ active, fetchImpl }: TopBarProps) {
   // Thème « mode scène » : géré par `useTheme` (data-theme sur <html> +
   // persistance localStorage, partagé entre écrans).
   const { isDark, toggle } = useTheme();
@@ -100,123 +117,110 @@ export function TopBar({ active = "library", fetchImpl }: TopBarProps) {
     };
   }, [fetchImpl]);
 
+  const etroit = useEcranEtroit();
+  const connecte = session.status === "authenticated";
+
+  const navigation = (
+    <nav aria-label="Navigation principale" className="barre-nav">
+      {LINKS.map((l) => (
+        <a
+          key={l.id}
+          href={l.href}
+          className="lien-nav"
+          aria-current={active === l.id ? "page" : undefined}
+        >
+          {l.label}
+        </a>
+      ))}
+      {/* Confort seulement : chaque page `/admin` revérifie le rôle. */}
+      {session.status === "authenticated" && peutModerer(session.utilisateur.role) && (
+        <a href={ACCUEIL_ADMIN_HREF} className="lien-nav">
+          Administration
+        </a>
+      )}
+    </nav>
+  );
+
+  const outils = (
+    <>
+      {connecte && (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="upload"
+          onClick={() => window.location.assign("/import")}
+        >
+          Importer
+        </Button>
+      )}
+      <Switch checked={isDark} onChange={toggle} label="Mode scène" />
+    </>
+  );
+
+  const compte = (
+    <>
+      {session.status === "authenticated" && (
+        // ST 13.3 : le nom du compte mène à Mon espace. Sous 720 px, seul
+        // l'avatar se voit ; le nom reste le nom accessible du lien.
+        <a
+          href="/mon-espace"
+          className="compte-identite"
+          title={`Mon espace — ${nomAffiche(session.utilisateur)}`}
+        >
+          {/* ST 11.1 : avatar de compte — initiales à défaut d'image. */}
+          <Avatar
+            name={nomAffiche(session.utilisateur)}
+            size="md"
+            aria-hidden
+            style={{ background: "var(--grad-primaire)", color: "var(--text-on-accent)" }}
+          />
+          <span className="compte-nom">{nomAffiche(session.utilisateur)}</span>
+        </a>
+      )}
+      {connecte && <LogoutButton variant="ghost" size="sm" />}
+      {session.status === "anonymous" && (
+        <Button
+          variant="primary"
+          size="sm"
+          icon="log-in"
+          onClick={() => window.location.assign("/connexion")}
+        >
+          Se connecter
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <>
     <a href="#contenu" className="aller-au-contenu">
       Aller au contenu
     </a>
-    <header
-      className="barre-haute"
-      style={{
-        background: "var(--surface-card)",
-        borderBottom: "var(--border-hard)",
-      }}
-    >
-      <a
-        href="/bibliotheque"
-        style={{
-          border: "none",
-          display: "flex",
-          alignItems: "baseline",
-          gap: 6,
-          color: "var(--text-primary)",
-        }}
-      >
+    <header className="barre-haute">
+      <a href="/bibliotheque" className="marque">
         {/* Pas de logo : la marque est le mot-type suivi d'un point néon. */}
-        <span
-          style={{
-            fontFamily: "var(--font-display)",
-            fontSize: "var(--text-title)",
-            textTransform: "uppercase",
-            letterSpacing: "var(--tracking-display)",
-          }}
-        >
-          Doublure
-        </span>
-        <span
-          aria-hidden="true"
-          style={{
-            width: 7,
-            height: 7,
-            borderRadius: "var(--radius-pill)",
-            background: "var(--accent-primary)",
-            boxShadow: "var(--glow-primary)",
-          }}
-        />
+        <span>Doublure</span>
+        <span aria-hidden="true" className="marque-point" />
       </a>
 
-      <nav aria-label="Navigation principale" style={{ display: "flex", gap: "var(--space-4)" }}>
-        {LINKS.map((l) => (
-          <a
-            key={l.id}
-            href={l.href}
-            aria-current={active === l.id ? "page" : undefined}
-            style={{
-              padding: "4px 0",
-              fontSize: "var(--text-body-sm)",
-              fontWeight: "var(--weight-semibold)",
-              textTransform: "uppercase",
-              letterSpacing: "var(--tracking-caps)",
-              color: active === l.id ? "var(--text-primary)" : "var(--text-muted)",
-              boxShadow: active === l.id ? "inset 0 -3px 0 0 var(--accent-primary)" : "none",
-              border: "none",
-            }}
-          >
-            {l.label}
-          </a>
-        ))}
-      </nav>
-
-      <div className="barre-compte">
-        {session.status === "authenticated" && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon="upload"
-            onClick={() => window.location.assign("/import")}
-          >
-            Importer
-          </Button>
-        )}
-        <Switch checked={isDark} onChange={toggle} label="Mode scène" />
-        {session.status === "authenticated" && (
-          <span
-            style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)" }}
-          >
-            {/* ST 11.1 : avatar de compte de la maquette (`nav/TopBar` du design
-                system) — initiales sur fond encre à défaut d'image. */}
-            <Avatar name={nomAffiche(session.utilisateur)} size="sm" aria-hidden />
-            {/* ST 13.3 : le nom du compte mène à Mon espace (aucun autre lien
-                de navigation n'y conduisait). */}
-            <a
-              href="/mon-espace"
-              title={`Mon espace — ${nomAffiche(session.utilisateur)}`}
-              style={{
-                textDecoration: "none",
-                maxWidth: 160,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                fontSize: "var(--text-body-sm)",
-                color: "var(--text-muted)",
-              }}
-            >
-              {nomAffiche(session.utilisateur)}
-            </a>
-          </span>
-        )}
-        {session.status === "authenticated" && <LogoutButton variant="ghost" size="sm" />}
-        {session.status === "anonymous" && (
-          <Button
-            variant="primary"
-            size="sm"
-            icon="log-in"
-            onClick={() => window.location.assign("/connexion")}
-          >
-            Se connecter
-          </Button>
-        )}
-      </div>
+      {/* L'ordre du DOM suit l'ordre visuel, donc celui du clavier. */}
+      {etroit ? (
+        <>
+          <div className="barre-compte">{compte}</div>
+          <div className="barre-seconde">
+            {navigation}
+            {outils}
+          </div>
+        </>
+      ) : (
+        <>
+          {navigation}
+          <div className="barre-compte">
+            {outils}
+            {compte}
+          </div>
+        </>
+      )}
     </header>
     {/* Cible du lien d'évitement : la tabulation reprend après la barre. */}
     <span id="contenu" tabIndex={-1} />

@@ -62,6 +62,7 @@ function ErrorNotice({ message }: { message: string }) {
   return (
     <div
       role="alert"
+      className="stu-scene"
       style={{
         ...STAGE_STYLE,
         display: "flex",
@@ -115,6 +116,7 @@ function NativePlayer({
   return (
     <video
       ref={videoRef}
+      className="stu-scene"
       controls
       poster={poster ?? undefined}
       aria-label={title}
@@ -233,7 +235,7 @@ function EmbedPlayer({
         gap: "var(--space-2)",
       }}
     >
-      <div style={STAGE_STYLE}>
+      <div className="stu-scene" style={STAGE_STYLE}>
         <iframe
           src={url}
           title={title}

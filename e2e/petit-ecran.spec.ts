@@ -67,6 +67,8 @@ test("modérateur : les pages d'administration ne dépassent pas", async ({ page
   const extrait = await creerExtraitPublie();
   expect(
     await debordements(page, [
+      "/admin",
+      "/admin/journal",
       "/admin/moderation",
       "/admin/imports",
       "/admin/demandes-retrait",
@@ -126,7 +128,7 @@ test("administration : ni le catalogue ni une longue adresse ne débordent", asy
   });
   await seConnecter(page, await creerCompte("ADMIN"));
   try {
-    expect(await debordements(page, ["/admin/extraits", "/admin/demandes-retrait"])).toEqual([]);
+    expect(await debordements(page, ["/admin", "/admin/comptes", "/admin/extraits", "/admin/demandes-retrait"])).toEqual([]);
   } finally {
     // Le rapport des délais (retrait.spec) compte les demandes.
     await db.demandeRetrait.delete({ where: { id } });

@@ -218,3 +218,16 @@ describe("CatalogueAdminDashboard — suppression définitive (ST 13.6)", () => 
     expect(fetchImpl.mock.calls.some(([, init]) => (init as RequestInit)?.method === "PATCH")).toBe(false);
   });
 });
+
+describe("CatalogueAdminDashboard — petit écran (ANO-6)", () => {
+  it("annonce que le tableau défile, et seulement quand il y a un tableau", async () => {
+    const { unmount } = render(<CatalogueAdminDashboard fetchImpl={routeur([publie]) as unknown as typeof fetch} />);
+    await screen.findByRole("table");
+    expect(screen.getByText(/Faites défiler le tableau/)).toHaveClass("frm-table-indice");
+    unmount();
+
+    render(<CatalogueAdminDashboard fetchImpl={routeur([]) as unknown as typeof fetch} />);
+    await screen.findByText(/Aucun extrait ne correspond/);
+    expect(screen.queryByText(/Faites défiler le tableau/)).not.toBeInTheDocument();
+  });
+});

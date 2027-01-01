@@ -45,11 +45,6 @@ const CARD_BODY_STYLE: CSSProperties = {
   gap: "var(--space-3)",
 };
 
-const META_STYLE: CSSProperties = {
-  fontSize: "var(--text-caption)",
-  color: "var(--text-muted)",
-};
-
 const URL_EMBED_AUTORISEE = /^https:\/\/(www\.youtube\.com\/embed|player\.vimeo\.com\/video)\//;
 
 const LIBELLES_STATUT: Record<StatutSignalement, string> = {
@@ -79,7 +74,7 @@ function ApercuContenu({
 }) {
   if (!contenu) {
     return (
-      <p role="note" style={{ ...META_STYLE, margin: 0 }}>
+      <p role="note" className="frm-admin-meta">
         Contenu introuvable : il a été supprimé. Aucun aperçu disponible.
       </p>
     );
@@ -92,12 +87,12 @@ function ApercuContenu({
       ? contenu.apercu.url
       : null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-      <p style={{ margin: 0 }}>
+    <div className="frm-admin-bloc">
+      <p className="frm-admin-texte">
         <strong>{contenu.titre ?? "Sans titre"}</strong>
         {retire ? <Badge>Déjà retiré</Badge> : null}
       </p>
-      <p style={{ ...META_STYLE, margin: 0 }}>
+      <p className="frm-admin-meta">
         {contenu.auteur
           ? `Auteur du contenu : ${contenu.auteur.nom}${contenu.auteur.suspendu ? " (compte suspendu)" : ""}`
           : "Auteur du contenu inconnu"}
@@ -117,10 +112,10 @@ function ApercuContenu({
                   title={`Aperçu de ${contenu.titre ?? "l'extrait"}`}
                   src={urlEmbed}
                   allowFullScreen
-                  style={{ width: "100%", maxWidth: 480, aspectRatio: "16 / 9", border: 0 }}
+                  className="frm-admin-apercu frm-admin-apercu--embed"
                 />
               ) : (
-                <p role="note" style={META_STYLE}>
+                <p role="note" className="frm-admin-meta">
                   Aperçu indisponible : lien non reconnu.
                 </p>
               )
@@ -129,13 +124,13 @@ function ApercuContenu({
                 controls
                 preload="none"
                 src={contenu.apercu.url}
-                style={{ width: "100%", maxWidth: 480 }}
+                className="frm-admin-apercu"
               />
             )
           ) : null}
         </>
       ) : (
-        <p style={{ ...META_STYLE, margin: 0 }}>Aucun aperçu disponible pour ce contenu.</p>
+        <p className="frm-admin-meta">Aucun aperçu disponible pour ce contenu.</p>
       )}
     </div>
   );
@@ -240,9 +235,9 @@ export function ModerationDashboard({ fetchImpl }: ModerationDashboardProps) {
   return (
     <section
       ref={zone}
-      style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", width: "100%" }}
+      className="frm-admin"
     >
-      <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap" }}>
+      <div className="frm-admin-filtres">
         <Select
           label="Statut"
           value={statut}
@@ -258,31 +253,29 @@ export function ModerationDashboard({ fetchImpl }: ModerationDashboardProps) {
       </div>
 
       {message ? (
-        <p role="status" tabIndex={-1} data-focus-suite style={{ color: "var(--state-success, green)", margin: 0 }}>
+        <p role="status" tabIndex={-1} data-focus-suite className="alerte alerte--succes frm-alerte">
           {message}
         </p>
       ) : null}
       {erreur ? (
-        <p role="alert" tabIndex={-1} data-focus-suite style={{ color: "var(--state-danger)", margin: 0 }}>
+        <p role="alert" tabIndex={-1} data-focus-suite className="alerte alerte--erreur frm-alerte">
           {erreur}
         </p>
       ) : null}
 
       {chargement ? (
-        <p style={META_STYLE}>Chargement de la file…</p>
+        <>
+          <div className="frm-admin-squelettes" aria-hidden="true">
+            <div className="squelette frm-admin-squelette" />
+            <div className="squelette frm-admin-squelette" />
+            <div className="squelette frm-admin-squelette" />
+          </div>
+          <p className="frm-admin-meta">Chargement de la file…</p>
+        </>
       ) : file && file.items.length === 0 ? (
-        <p style={META_STYLE}>Aucun signalement pour ce filtre.</p>
+        <p className="etat-vide frm-admin-vide">Aucun signalement pour ce filtre.</p>
       ) : (
-        <ul
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-3)",
-          }}
-        >
+        <ul className="frm-admin-liste">
           {file?.items.map((s) => {
             const busy = actionEnCours?.startsWith(`${s.id}:`) ?? false;
             const actionnable = s.statut === "EN_ATTENTE";
@@ -293,14 +286,14 @@ export function ModerationDashboard({ fetchImpl }: ModerationDashboardProps) {
                 variant={actionnable ? "raised" : "flat"}
                 style={CARD_BODY_STYLE}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center" }}>
+                <div className="frm-admin-entete">
                   <strong>
                     {s.contenuType === "EXTRAIT" ? "Extrait" : "Doublage"} · {s.contenuId}
                   </strong>
-                  <Badge>{LIBELLES_STATUT[s.statut]}</Badge>
+                  <Badge style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{LIBELLES_STATUT[s.statut]}</Badge>
                 </div>
-                <p style={{ margin: 0 }}>{s.motif}</p>
-                <p style={META_STYLE}>
+                <p className="frm-admin-texte">{s.motif}</p>
+                <p className="frm-admin-meta">
                   Signalé le {new Date(s.dateCreation).toLocaleString("fr-FR")} ·{" "}
                   {s.nombreSignalementsContenu} signalement
                   {s.nombreSignalementsContenu > 1 ? "s" : ""} sur ce contenu · signalé par{" "}
@@ -312,8 +305,8 @@ export function ModerationDashboard({ fetchImpl }: ModerationDashboardProps) {
                   onBasculer={() => basculerApercu(s.id)}
                 />
                 {actionnable ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-                    <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+                  <div className="frm-admin-bloc">
+                    <div className="frm-admin-actions">
                       <Button
                         type="button"
                         variant="ghost"
@@ -323,6 +316,7 @@ export function ModerationDashboard({ fetchImpl }: ModerationDashboardProps) {
                       >
                         Rejeter
                       </Button>
+                      <div className="frm-zone-danger frm-zone-danger--apres">
                       <Button
                         type="button"
                         variant="danger"
@@ -341,9 +335,10 @@ export function ModerationDashboard({ fetchImpl }: ModerationDashboardProps) {
                       >
                         Suspendre le compte
                       </Button>
+                      </div>
                     </div>
                     {!s.contenu?.auteur ? (
-                      <p style={META_STYLE}>
+                      <p className="frm-admin-meta">
                         {s.contenu === null
                           ? "Contenu introuvable : il n'y a pas de compte à suspendre."
                           : "L'auteur de ce contenu est inconnu : suspension indisponible."}
@@ -353,15 +348,15 @@ export function ModerationDashboard({ fetchImpl }: ModerationDashboardProps) {
                       <div
                         role="group"
                         aria-label="Confirmer la suspension"
-                        style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}
+                        className="frm-admin-confirmation"
                       >
-                        <p style={{ margin: 0 }}>
+                        <p className="frm-admin-texte">
                           Suspendre le compte de <strong>{s.contenu.auteur.nom}</strong>, auteur du
                           contenu signalé
                           {s.contenu.auteur.suspendu ? " (déjà suspendu)" : ""} ? Le compte qui a
                           envoyé le signalement n&apos;est pas concerné.
                         </p>
-                        <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                        <div className="frm-admin-actions">
                           <Button
                             type="button"
                             variant="danger"

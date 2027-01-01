@@ -1,0 +1,368 @@
+/* Écrans « catalogue » : bibliothèque, Mon espace, favoris, historique des
+   doublages. Préfixe `cat-`. Importé par `layout.tsx` après `ui.css` (ordre :
+   globals, app, ui, catalogue, studio, formulaires).
+
+   Règles : aucun style en ligne ne doit redéclarer ce qui est ici ; les
+   animations (`.entree`, `.cascade`, `.anim-favori`, `.squelette`…) et les
+   cartes (`.carte--affiche`, `.etat-vide`, `.alerte`) viennent de `ui.css`. */
+
+/* ---------------------------------------------------------------- Pages --- */
+
+/* Colonne de résultats de la bibliothèque (à droite des filtres). */
+.cat-contenu {
+  flex: 1;
+  min-width: 0;
+  max-width: var(--page-max);
+  padding: var(--space-6) var(--gutter-page) var(--space-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* Pages favoris et historique : colonne centrée. */
+.cat-page {
+  flex: 1;
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter-page) var(--space-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.cat-page__entete {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.cat-page__entete h1 { margin: 0; font-size: var(--text-display-md); }
+
+.cat-zone { display: flex; flex-direction: column; gap: var(--space-4); }
+.cat-zone:empty { display: none; }
+
+.cat-titre-section {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.cat-titre-section h2 { margin: 0; font-size: var(--text-display-md); }
+
+.cat-filtres-actifs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.cat-filtres-actifs > li { display: flex; }
+
+.cat-reessayer { align-self: flex-start; }
+
+/* ---------------------------------------------------------- Encart d'appel --- */
+
+/* `.carte--affiche` impose sa couleur : le texte clair est redéclaré ici. */
+.cat-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-7);
+}
+.cat-hero .surtitre { color: var(--neon-cyan); }
+.cat-hero__titre {
+  margin: 0;
+  font-size: var(--text-display-lg);
+  color: var(--white);
+}
+.cat-hero__texte {
+  margin: 0;
+  max-width: 520px;
+  font-size: var(--text-body);
+  color: oklch(0.85 0.025 290);
+}
+
+@media (max-width: 480px) {
+  /* Compact : le haut de la première carte doit rester près du haut (R16). */
+  .cat-hero { gap: var(--space-2); padding: var(--space-4); }
+  .cat-hero__titre { font-size: 24px; line-height: 1.15; }
+  .cat-hero__texte { font-size: var(--text-body-sm); }
+  /* Le compte tient à côté du titre au lieu de prendre une ligne. */
+  .cat-titre-section { gap: var(--space-2); }
+  .cat-titre-section h2 { font-size: 24px; }
+}
+
+/* ------------------------------------------------------------------ Grille --- */
+
+.cat-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+  gap: var(--gap-grid);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+/* Rechargement d'un filtre : la grille pâlit au lieu de disparaître. */
+.cat-grille[data-recharge] { opacity: 0.55; }
+
+.cat-grille__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.cat-grille__item > article { flex: 1; min-width: 0; }
+
+/* Titres longs : 2 lignes puis « … » (le nom accessible reste entier). */
+.cat-grille__item h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Extrait retiré : carte grisée, badge « Contenu retiré », texte lisible. */
+.cat-retire { position: relative; }
+.cat-retire > article { border-style: dashed; }
+.cat-retire img { filter: grayscale(1) opacity(0.6); }
+/* Posé sur la vignette : la carte ne change pas de hauteur ni de rang. */
+.cat-retire > .badge { position: absolute; top: 8px; right: 8px; z-index: 1; white-space: nowrap; }
+
+/* Carte de repli « Extrait introuvable ». */
+.cat-introuvable__titre { margin: 0; font-size: var(--text-title); }
+.cat-introuvable__texte { margin: 0; color: var(--text-secondary); font-size: var(--text-body-sm); }
+
+/* ------------------------------------------------------------ Chargement --- */
+
+.cat-chargement { display: flex; flex-direction: column; gap: var(--space-4); }
+.cat-chargement__texte {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* Mêmes colonnes que la grille : aucun saut à l'arrivée des données. */
+.cat-squelettes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+  gap: var(--gap-grid);
+}
+.cat-squelette {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--border-subtle);
+}
+.cat-squelette__image { display: block; aspect-ratio: 16 / 9; }
+/* Légende d'une carte : 2 lignes de titre + type, avec le même remplissage. */
+.cat-squelette__legende { display: block; height: 88px; }
+
+.cat-squelettes--liste { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.cat-squelettes--liste .cat-squelette { min-height: 168px; }
+.cat-squelettes--liste .cat-squelette__image,
+.cat-squelettes--liste .cat-squelette__legende { display: none; }
+.cat-squelettes--liste .cat-squelette:nth-child(n + 5) { display: none; }
+
+/* ------------------------------------------------ Erreur, vide, pagination --- */
+
+.cat-alerte { margin: 0; }
+
+.cat-vide { align-items: flex-start; text-align: left; padding: var(--space-8) var(--space-6); }
+.cat-vide__icone { color: var(--text-link); display: inline-flex; }
+.cat-vide__titre { margin: 0; font-size: var(--text-title); color: var(--text-primary); }
+.cat-vide__texte { margin: 0; max-width: 60ch; color: var(--text-secondary); }
+
+.cat-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+.cat-pagination__page {
+  font-family: var(--font-mono);
+  font-size: var(--text-body-sm);
+  letter-spacing: var(--tracking-mono-caps);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------- Favori (carte) --- */
+
+.cat-favori { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+/* M6 : le rebond (`.anim-favori`) est posé sur ce conteneur, jamais au montage. */
+.cat-favori__bouton { display: inline-flex; }
+.cat-favori__bouton > button { min-width: 44px; min-height: 44px; }
+.cat-favori__erreur { max-width: 20ch; font-size: var(--text-micro); color: var(--text-danger); text-align: right; }
+
+/* -------------------------------------------------------------- Historique --- */
+
+/* Cartes de doublage : colonnes plus larges que des vignettes (lecteur intégré). */
+.cat-grille--historique {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+}
+.cat-grille--historique > li { height: 100%; }
+
+.cat-hist__tete { display: flex; flex-direction: column; gap: var(--space-1); }
+.cat-hist__titre {
+  margin: 0;
+  font-size: var(--text-title);
+  overflow-wrap: anywhere;
+}
+.cat-hist__date {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+}
+.cat-hist__note { margin: 0; font-size: var(--text-caption); color: var(--text-secondary); }
+.cat-hist__erreur { margin: 0; font-size: var(--text-caption); color: var(--text-danger); }
+/* Actions alignées en bas de la carte, l'action principale en premier. */
+.cat-hist__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; }
+
+/* --------------------------------------------------------------- Mon espace --- */
+
+.cat-espace { display: flex; flex-direction: column; gap: var(--space-5); }
+
+.cat-espace__entete {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+.cat-espace__entete h1 { margin: 0; font-size: var(--text-display-md); }
+.cat-espace__entete p { margin: var(--space-2) 0 0; color: var(--text-secondary); }
+
+/* Mes imports en pleine largeur, puis doublages et favoris côte à côte. */
+.cat-espace__grille {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.cat-bloc--large { grid-column: 1 / -1; }
+@media (max-width: 860px) {
+  .cat-espace__grille { grid-template-columns: minmax(0, 1fr); }
+}
+
+.cat-bloc { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.cat-bloc__tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.cat-bloc__tete h2 { margin: 0; font-size: var(--text-subtitle); }
+.cat-bloc__vide { margin: 0; color: var(--text-secondary); }
+
+/* Le filet de lien global (bordure basse) s'étirerait sur toute la boîte de 44 px :
+   on le remplace par un soulignement collé au texte. */
+.cat-lien,
+a.cat-lien:hover {
+  color: var(--text-link);
+  font-weight: var(--weight-semibold);
+  border-bottom: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.cat-bloc__tete .cat-lien { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+
+.cat-meta { font-size: var(--text-caption); color: var(--text-muted); }
+
+/* Ligne de liste : titre à gauche, badge et date à droite, hauteur ≥ 44. */
+.cat-liste { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.cat-ligne {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.cat-ligne:first-child { border-top: none; }
+.cat-ligne__principal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-height: 44px;
+}
+.cat-ligne__titre {
+  flex: 1 1 12ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Lien : largeur du texte (le soulignement ne déborde pas), date poussée à droite. */
+a.cat-ligne__titre { flex: 0 1 auto; display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; }
+.cat-ligne__titre--fixe { font-weight: var(--weight-semibold); }
+.cat-ligne__meta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.cat-ligne__meta .badge { white-space: nowrap; }
+
+/* Administration : tuiles-liens en rangée. */
+.cat-tuiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cat-tuile,
+a.cat-tuile:hover {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+.cat-tuile {
+  transition: transform var(--dur-base) var(--ease-ressort), box-shadow var(--dur-base) var(--ease-out);
+}
+.cat-tuile:hover,
+.cat-tuile:focus-visible {
+  transform: translate(-3px, -3px);
+  box-shadow: var(--shadow-hard-sm);
+}
+.cat-tuile:active { transform: translate(2px, 2px); box-shadow: none; transition-duration: var(--dur-instant); }
+
+/* Profil : ligne compacte. */
+.cat-profil {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+.cat-profil dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------- Petit écran --- */
+
+@media (max-width: 720px) {
+  .cat-contenu { padding-top: var(--space-4); gap: var(--space-4); }
+  .cat-page { padding-top: var(--space-4); }
+  .cat-filtres-actifs { margin-left: 0; }
+  .cat-pagination { gap: var(--space-3); }
+  .cat-tuiles > li { flex: 1 1 100%; }
+  .cat-espace__entete .btn { width: 100%; }
+}
+
+/* ---------------------------------------------------- Mouvement réduit --- */
+
+/* Survol et appui : ni déplacement ni rebond ; l'ombre reste le signal. */
+@media (prefers-reduced-motion: reduce) {
+  .cat-tuile:hover,
+  .cat-tuile:focus-visible,
+  .cat-tuile:active { transform: none; }
+}

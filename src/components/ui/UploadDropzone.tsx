@@ -63,13 +63,15 @@ export function UploadDropzone({
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
+        justifyContent: "center",
         gap: "var(--space-3)",
+        minHeight: 160,
         padding: "var(--space-10) var(--space-6)",
         textAlign: "center",
         background: over ? "var(--accent-secondary-soft)" : "var(--surface-card)",
-        border: `2px dashed ${
+        border: `2px ${over ? "solid" : "dashed"} ${
           error
-            ? "var(--state-danger)"
+            ? "var(--text-danger)"
             : over
               ? "var(--accent-secondary)"
               : "var(--border-medium)"
@@ -83,7 +85,7 @@ export function UploadDropzone({
       <Icon
         name={icon}
         size={30}
-        color={error ? "var(--state-danger)" : "var(--text-secondary)"}
+        color={error ? "var(--text-danger)" : "var(--text-secondary)"}
       />
       {state === "uploading" && !error ? (
         <div
@@ -109,7 +111,7 @@ export function UploadDropzone({
             style={{
               margin: 0,
               fontSize: "var(--text-body-sm)",
-              color: error ? "var(--state-danger)" : "var(--text-secondary)",
+              color: error ? "var(--text-danger)" : "var(--text-secondary)",
               maxWidth: 380,
             }}
           >

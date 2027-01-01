@@ -58,7 +58,6 @@ const PANEL_STYLE: CSSProperties = {
   border: "var(--border-hard)",
   borderRadius: "var(--radius-card)",
   boxShadow: "var(--shadow-hard-sm)",
-  maxWidth: 420,
 };
 
 const LABEL_STYLE: CSSProperties = {
@@ -163,6 +162,7 @@ export function SignalerButton({
           role="status"
           tabIndex={-1}
           data-focus-suite
+          className="anim-message"
           style={{
             margin: 0,
             fontSize: "var(--text-caption)",
@@ -220,7 +220,7 @@ export function SignalerButton({
         Signaler
       </Button>
 
-      <div style={PANEL_STYLE} data-testid="signaler-panel">
+      <div className="stu-signalement" style={PANEL_STYLE} data-testid="signaler-panel">
         {contenuTitre ? (
           <p style={{ margin: 0, fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
             Contenu signalé : <strong>{contenuTitre}</strong>
@@ -264,10 +264,7 @@ export function SignalerButton({
         </div>
 
         {erreur ? (
-          <p
-            role="alert"
-            style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}
-          >
+          <p role="alert" className="stu-erreur alerte alerte--erreur anim-message">
             {erreur}
           </p>
         ) : null}

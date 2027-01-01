@@ -1,0 +1,64 @@
+/* Administration : navigation commune et accueil — préfixe `adm-`.
+   Le reste des écrans réutilise les classes `frm-admin-*` (formulaires.css). */
+
+/* Retour à la ligne plutôt que défilement : chaque entrée reste visible. */
+.adm-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+  border-bottom: var(--border-hairline);
+}
+.adm-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-secondary);
+  font-weight: var(--weight-semibold);
+  border-bottom: 3px solid transparent;
+}
+.adm-nav a:hover { color: var(--text-primary); }
+.adm-nav a[aria-current="page"] {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-primary);
+}
+
+/* Éditeur de script : il porte son propre `main`, la navigation le précède. */
+.adm-nav-colonne {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--gutter-page) 0;
+}
+
+.adm-tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adm-tuile,
+a.adm-tuile:hover {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-5);
+  color: var(--text-primary);
+  background: var(--surface-card);
+  border: var(--border-hard);
+  border-radius: var(--radius-card);
+}
+.adm-tuile:hover { box-shadow: var(--shadow-hard); }
+.adm-tuile__titre { font-size: var(--text-subtitle); font-weight: var(--weight-bold); }
+.adm-tuile__compte strong { font-size: var(--text-display-md); }
+.adm-tuile__texte { font-size: var(--text-body-sm); color: var(--text-secondary); }
+
+.adm-erreur { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.adm-erreur > .alerte { align-self: stretch; }
+
+.adm-recherche { flex: 1 1 220px; min-width: 0; }

@@ -23,6 +23,7 @@ import {
 // spécifique au lecteur vidéo — éviter d'en dupliquer une copie ici, avec sa
 // propre suite de tests déjà couverte par `lib/__tests__/videoPlayer.test.ts`.
 import { createFallbackClock, type FallbackClockHandle, type PlayerSource } from "@/lib/videoPlayer";
+import { useSceneEnPrise } from "@/components/ui/useSceneEnPrise";
 import { Button } from "@/components/ui/Button";
 import { useGarderFocus } from "@/components/ui/useGarderFocus";
 
@@ -98,16 +99,6 @@ export interface RecordingResult {
   startedAtVideoTimeSeconds: number;
   durationSeconds: number;
 }
-
-const PANEL_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-3)",
-  padding: "var(--space-5)",
-  background: "var(--surface-card)",
-  border: "var(--border-hard)",
-  borderRadius: "var(--radius-card)",
-};
 
 export function VoiceRecorder({
   currentVideoTime,
@@ -215,6 +206,9 @@ export function VoiceRecorder({
       if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
     };
   }, []);
+
+  // Au départ de la prise, vidéo et prompteur sont calés au-dessus de la barre.
+  useSceneEnPrise(zone, status === "recording");
 
   function releaseStream() {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -471,85 +465,109 @@ export function VoiceRecorder({
   }
 
   return (
-    <div ref={zone} style={{ ...PANEL_STYLE, ...style }} data-testid="voice-recorder">
+    <div
+      ref={zone}
+      className="stu-prise scene"
+      data-etat={status}
+      style={style}
+      data-testid="voice-recorder"
+    >
       {/* Toujours présente, sinon l'annonce est ignorée. Sans le chronomètre,
           qui serait relu à chaque seconde. */}
       <span className="sr-only" aria-live="polite" data-testid="annonce-enregistrement">
         {status === "recording" ? "Enregistrement en cours." : ""}
       </span>
+
       {videoSource === "EMBED" &&
         (status === "idle" ||
           status === "requesting-permission" ||
           status === "permission-denied" ||
           status === "ready") && (
-          <p
-            role="note"
-            data-testid="voice-recorder-embed-avertissement"
-            style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-body-sm)" }}
-          >
+          <p role="note" data-testid="voice-recorder-embed-avertissement" className="stu-message">
             Cet extrait vient de YouTube ou Vimeo : vous pouvez enregistrer votre voix et l&apos;écouter
             seule, mais ni l&apos;export du doublage ni la réécoute synchronisée avec la vidéo ne sont
             possibles.
           </p>
         )}
 
-      {status === "idle" && (
-        <Button type="button" icon="mic" onClick={() => void requestMicrophoneAccess()}>
-          Activer le micro
-        </Button>
-      )}
+      {/* L'action principale reste au même endroit d'un état à l'autre,
+          « Recommencer » à l'opposé. Les messages de pause passent dessous. */}
+      <div className="stu-commandes">
+        <div className="stu-principal">
+          {status === "idle" && (
+            <Button type="button" size="lg" icon="mic" onClick={() => void requestMicrophoneAccess()}>
+              Activer le micro
+            </Button>
+          )}
 
-      {status === "requesting-permission" && (
-        <p role="status" style={{ margin: 0, color: "var(--text-secondary)" }}>
-          Demande d&apos;accès au microphone…
-        </p>
-      )}
+          {status === "requesting-permission" && (
+            <p role="status" className="stu-message">
+              Demande d&apos;accès au microphone…
+            </p>
+          )}
 
-      {status === "permission-denied" && (
-        <div role="alert" style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-          <p style={{ margin: 0, color: "var(--state-danger)" }}>{message}</p>
-          <Button data-focus-suite type="button" variant="secondary" icon="mic" onClick={() => void requestMicrophoneAccess()}>
-            Réessayer
-          </Button>
+          {status === "permission-denied" && (
+            <div role="alert" className="stu-bloc alerte alerte--erreur anim-message">
+              <p className="stu-erreur">{message}</p>
+              <Button data-focus-suite type="button" variant="secondary" icon="mic" onClick={() => void requestMicrophoneAccess()}>
+                Réessayer
+              </Button>
+            </div>
+          )}
+
+          {status === "ready" && (
+            <Button
+              data-focus-suite
+              type="button"
+              size="lg"
+              icon="mic"
+              disabled={starting}
+              onClick={() => void startRecording()}
+            >
+              {starting ? "Démarrage…" : "Démarrer l'enregistrement"}
+            </Button>
+          )}
+
+          {status === "recording" && (
+            <Button data-focus-suite type="button" size="lg" variant="danger" icon="square" onClick={stopRecording}>
+              Arrêter l&apos;enregistrement
+            </Button>
+          )}
+
+          {status === "error" && (
+            <p role="alert" tabIndex={-1} data-focus-suite className="stu-erreur alerte alerte--erreur">
+              {message}
+            </p>
+          )}
+
+          {status === "stopped" && result && (
+            <p role="status" tabIndex={-1} data-focus-suite className="stu-message">
+              Enregistrement terminé ({formatElapsedLabel(result.durationSeconds)}).
+            </p>
+          )}
         </div>
-      )}
 
-      {status === "ready" && (
-        <Button
-          data-focus-suite
-          type="button"
-          icon="mic"
-          disabled={starting}
-          onClick={() => void startRecording()}
-        >
-          {starting ? "Démarrage…" : "Démarrer l'enregistrement"}
-        </Button>
-      )}
-
-      {status === "recording" && (
-        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
-          <span
-            data-testid="recording-indicator"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "var(--space-2)",
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-caption)",
-              color: "var(--state-rec)",
-            }}
-          >
-            ● Enregistrement en cours — {formatElapsedLabel(elapsedSeconds)} /{" "}
-            {formatElapsedLabel(maxDurationSeconds)}
+        {status === "recording" && (
+          <span data-testid="recording-indicator" className="stu-chrono">
+            <span className="stu-point anim-rec" aria-hidden="true" />
+            <span className="stu-chrono-libelle">Enregistrement en cours — </span>
+            <span>
+              {formatElapsedLabel(elapsedSeconds)} / {formatElapsedLabel(maxDurationSeconds)}
+            </span>
           </span>
-          <Button data-focus-suite type="button" variant="danger" icon="square" onClick={stopRecording}>
-            Arrêter l&apos;enregistrement
-          </Button>
-        </div>
-      )}
+        )}
+
+        {canResetRecording(status) && (
+          <div className="stu-secondaire">
+            <Button type="button" variant="secondary" icon="rotate-ccw" onClick={resetRecording}>
+              Recommencer
+            </Button>
+          </div>
+        )}
+      </div>
 
       {status === "recording" && (videoPaused || videoEnded || playBlocked) && (
-        <p role="status" data-testid="voice-recorder-video-etat" style={{ margin: 0, color: "var(--text-secondary)" }}>
+        <p role="status" data-testid="voice-recorder-video-etat" className="stu-message">
           {playBlocked
             ? "Le navigateur a bloqué le démarrage automatique de la vidéo : lancez-la avec son bouton de lecture. Votre voix est enregistrée depuis la position affichée au départ."
             : videoEnded
@@ -558,18 +576,8 @@ export function VoiceRecorder({
         </p>
       )}
 
-      {status === "error" && (
-        <p role="alert" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--state-danger)" }}>
-          {message}
-        </p>
-      )}
-
       {status === "stopped" && result && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-          <p role="status" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--text-secondary)" }}>
-            Enregistrement terminé ({formatElapsedLabel(result.durationSeconds)}).
-          </p>
-
+        <div className="stu-termine">
           <audio
             ref={previewAudioRef}
             src={audioObjectUrl ?? undefined}
@@ -584,39 +592,30 @@ export function VoiceRecorder({
                 src={videoUrl}
                 aria-label={videoTitle}
                 muted
-                style={{
-                  width: "100%",
-                  aspectRatio: "16 / 9",
-                  background: "var(--surface-stage)",
-                  borderRadius: "var(--radius-card)",
-                }}
+                className="stu-apercu"
                 data-testid="voice-recorder-preview-video"
               />
-              <Button
-                type="button"
-                variant="secondary"
-                icon={previewPlaying ? "square" : "play"}
-                onClick={previewPlaying ? stopPreview : playPreview}
-              >
-                {previewPlaying
-                  ? "Arrêter la prévisualisation"
-                  : "Lire la prévisualisation (vidéo + voix)"}
-              </Button>
+              <div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  icon={previewPlaying ? "square" : "play"}
+                  onClick={previewPlaying ? stopPreview : playPreview}
+                >
+                  {previewPlaying
+                    ? "Arrêter la prévisualisation"
+                    : "Lire la prévisualisation (vidéo + voix)"}
+                </Button>
+              </div>
             </>
           ) : (
-            <p style={{ margin: 0, fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
+            <p className="stu-message">
               Prévisualisation combinée non disponible pour les sources embarquées (pas de contrôle
               de lecture fiable cross-origine, cf. ST 1.2) : écoutez votre voix isolément ci-dessus,
               puis comparez en rejouant l&apos;extrait dans le lecteur principal.
             </p>
           )}
         </div>
-      )}
-
-      {canResetRecording(status) && (
-        <Button type="button" variant="secondary" icon="rotate-ccw" onClick={resetRecording}>
-          Recommencer
-        </Button>
       )}
     </div>
   );

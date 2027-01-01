@@ -32,25 +32,25 @@ export function Toast({ children, tone = "success", onClose, style }: ToastProps
   return (
     <div
       role="status"
+      className="toast anim-message"
       style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "var(--space-3)",
-        padding: "var(--space-3) var(--space-4)",
-        background: "var(--surface-inverse)",
-        color: "var(--text-inverse)",
         border: "2px solid var(--surface-inverse)",
         borderLeft: `4px solid ${t.color}`,
-        borderRadius: "var(--radius-control)",
-        boxShadow: "var(--shadow-overlay)",
-        fontSize: "var(--text-body-sm)",
         ...style,
       }}
     >
       <Icon name={t.icon} size={17} color={t.color} />
       <span style={{ flex: 1 }}>{children}</span>
       {onClose ? (
-        <IconButton icon="x" label="Fermer" size="sm" variant="stage" onClick={onClose} />
+        // Couleur héritée : le fond inversé est clair en thème sombre.
+        <IconButton
+          icon="x"
+          label="Fermer"
+          size="sm"
+          variant="ghost"
+          onClick={onClose}
+          style={{ color: "inherit" }}
+        />
       ) : null}
     </div>
   );

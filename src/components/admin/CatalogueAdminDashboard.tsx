@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -37,13 +37,6 @@ import { ORIGINE_LABELS, TYPE_LABELS } from "@/types/extrait";
 export interface CatalogueAdminDashboardProps {
   fetchImpl?: typeof fetch;
 }
-
-const CELLULE: CSSProperties = {
-  padding: "var(--space-2) var(--space-3)",
-  borderBottom: "var(--border-hairline)",
-  textAlign: "left",
-  verticalAlign: "middle",
-};
 
 const FORMULAIRE_VIDE: AjoutEmbedInput = { titre: "", origine: "", type: "", url: "" };
 
@@ -249,8 +242,8 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
   }
 
   return (
-    <section aria-label="Catalogue" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-      <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-end", flexWrap: "wrap" }}>
+    <section aria-label="Catalogue" className="frm-admin">
+      <div className="frm-admin-filtres frm-admin-filtres--bas">
         <Select
           label="Statut"
           value={statut}
@@ -278,49 +271,60 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
         </Button>
       </div>
 
-      <p style={{ margin: 0, color: "var(--text-muted)" }}>
+      <p className="frm-admin-meta frm-admin-meta--texte">
         Pour publier un fichier vidéo, utilisez <a href="/import">l&apos;import</a> : en tant
         qu&apos;administrateur, il est publié sans validation.
       </p>
 
-      {message ? <p role="status">{message}</p> : null}
+      {message ? <p role="status" className="alerte alerte--succes frm-alerte">{message}</p> : null}
 
       {donnees === null ? (
-        <p aria-busy="true">Chargement du catalogue…</p>
+        <div aria-busy="true">
+          <div className="frm-admin-squelettes" aria-hidden="true">
+            <div className="squelette frm-admin-squelette" />
+            <div className="squelette frm-admin-squelette" />
+            <div className="squelette frm-admin-squelette" />
+          </div>
+          <p className="frm-admin-meta">Chargement du catalogue…</p>
+        </div>
       ) : donnees.items.length === 0 ? (
         <Card>
-          <p style={{ margin: 0 }}>Aucun extrait ne correspond à ces critères.</p>
+          <p className="etat-vide frm-admin-vide">Aucun extrait ne correspond à ces critères.</p>
         </Card>
       ) : (
         // Sur téléphone, le tableau défile dans sa carte, pas la page.
+        <>
+        <p className="frm-admin-meta frm-table-indice">
+          Faites défiler le tableau vers la droite pour voir les actions <span aria-hidden="true">→</span>
+        </p>
         <Card padding="0" style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <table className="frm-table">
             <thead>
               <tr>
-                <th style={CELLULE}>Titre</th>
-                <th style={CELLULE}>Statut</th>
-                <th style={CELLULE}>Source</th>
-                <th style={CELLULE}>Ajouté le</th>
-                <th style={CELLULE}>Actions</th>
+                <th>Titre</th>
+                <th>Statut</th>
+                <th>Source</th>
+                <th>Ajouté le</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {donnees.items.map((e) => (
                 <tr key={e.id} aria-label={e.titre}>
-                  <td style={CELLULE}>
+                  <td>
                     {e.statut === "VALIDE" ? <a href={`/extraits/${encodeURIComponent(e.id)}`}>{e.titre}</a> : e.titre}
-                    <div style={{ fontSize: "var(--text-caption)", color: "var(--text-muted)" }}>
+                    <div className="frm-admin-meta">
                       {ORIGINE_LABELS[e.origine]} · {TYPE_LABELS[e.type]}
                       {e.importeur ? ` · importé par ${e.importeur.prenom} ${e.importeur.nom}` : ""}
                     </div>
                   </td>
-                  <td style={CELLULE}>
-                    <Badge tone={tonStatut(e.statut)}>{LIBELLES_STATUT_EXTRAIT[e.statut]}</Badge>
+                  <td>
+                    <Badge tone={tonStatut(e.statut)} style={{ whiteSpace: "nowrap" }}>{LIBELLES_STATUT_EXTRAIT[e.statut]}</Badge>
                   </td>
-                  <td style={CELLULE}>{e.source === "EMBED" ? "Lien" : "Fichier"}</td>
-                  <td style={CELLULE}>{formaterDate(e.dateCreation)}</td>
-                  <td style={{ ...CELLULE, whiteSpace: "nowrap" }}>
-                    <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                  <td>{e.source === "EMBED" ? "Lien" : "Fichier"}</td>
+                  <td className="frm-table__date">{formaterDate(e.dateCreation)}</td>
+                  <td className="frm-table__actions">
+                    <div className="frm-admin-actions frm-admin-actions--nowrap">
                       {peutRetirer(e.statut) ? (
                         <Button size="sm" variant="secondary" disabled={enCours === e.id} onClick={() => void agir(e, "RETIRER")}>
                           Retirer
@@ -337,9 +341,11 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
                       <Button size="sm" variant="ghost" onClick={() => window.location.assign(`/admin/scripts/${encodeURIComponent(e.id)}`)}>
                         Script
                       </Button>
-                      <Button size="sm" variant="danger" disabled={enCours === e.id} onClick={() => ouvrirSuppression(e)}>
-                        Supprimer
-                      </Button>
+                      <div className="frm-zone-danger frm-zone-danger--apres">
+                        <Button size="sm" variant="danger" disabled={enCours === e.id} onClick={() => ouvrirSuppression(e)}>
+                          Supprimer
+                        </Button>
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -347,16 +353,17 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
             </tbody>
           </table>
         </Card>
+        </>
       )}
       {donnees && donnees.total > 0 ? (
         <nav
           aria-label="Pagination du catalogue"
-          style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}
+          className="frm-admin-pagination"
         >
           <Button size="sm" variant="secondary" disabled={donnees.page <= 1} onClick={() => setPage(donnees.page - 1)}>
             Précédent
           </Button>
-          <span style={{ color: "var(--text-muted)" }}>
+          <span className="frm-admin-meta">
             Page {donnees.page} / {donnees.totalPages} · {donnees.total} extrait{donnees.total > 1 ? "s" : ""}
           </span>
           <Button
@@ -371,7 +378,7 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
       ) : null}
 
       <Dialog open={aModifier !== null} title="Modifier l'extrait" onClose={() => setAModifier(null)}>
-        <form onSubmit={(e) => void modifier(e)} noValidate style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <form onSubmit={(e) => void modifier(e)} noValidate className="frm-admin-bloc">
           <Input
             label="Titre"
             value={edition.titre}
@@ -384,16 +391,16 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
             onChange={(e) => setEdition((f) => ({ ...f, origine: e.target.value }))}
             options={[{ value: "", label: "Choisir…" }, ...ORIGINES_IMPORT.map((o) => ({ value: o, label: ORIGINE_LABELS[o] }))]}
           />
-          {erreursEdition.origine ? <p role="alert" style={{ margin: 0 }}>{erreursEdition.origine}</p> : null}
+          {erreursEdition.origine ? <p role="alert" className="frm-erreur-champ">{erreursEdition.origine}</p> : null}
           <Select
             label="Type"
             value={edition.type}
             onChange={(e) => setEdition((f) => ({ ...f, type: e.target.value }))}
             options={[{ value: "", label: "Choisir…" }, ...TYPES_IMPORT.map((t) => ({ value: t, label: TYPE_LABELS[t] }))]}
           />
-          {erreursEdition.type ? <p role="alert" style={{ margin: 0 }}>{erreursEdition.type}</p> : null}
-          {erreurEdition ? <p role="alert" style={{ margin: 0 }}>{erreurEdition}</p> : null}
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+          {erreursEdition.type ? <p role="alert" className="frm-erreur-champ">{erreursEdition.type}</p> : null}
+          {erreurEdition ? <p role="alert" className="frm-erreur-champ">{erreurEdition}</p> : null}
+          <div className="frm-admin-actions frm-admin-actions--fin">
             <Button variant="ghost" onClick={() => setAModifier(null)}>
               Annuler
             </Button>
@@ -424,8 +431,8 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
         }
       >
         {aSupprimer ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-            <p style={{ margin: 0 }}>
+          <div className="frm-admin-bloc">
+            <p className="frm-admin-texte">
               <strong>Cette action est irréversible.</strong> L&apos;extrait « {aSupprimer.titre} »,
               son script, tous les doublages réalisés dessus (et leurs fichiers) et les favoris
               qui le visent seront effacés. Pour simplement le masquer, utilisez « Retirer ».
@@ -444,7 +451,7 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
       </Dialog>
 
       <Dialog open={ajoutOuvert} title="Ajouter un lien YouTube / Vimeo" onClose={() => setAjoutOuvert(false)}>
-        <form onSubmit={(e) => void ajouter(e)} noValidate style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <form onSubmit={(e) => void ajouter(e)} noValidate className="frm-admin-bloc">
           <Input label="Titre" value={formulaire.titre} onChange={(e) => champ("titre", e.target.value)} error={erreursAjout.titre} />
           <Select
             label="Origine"
@@ -452,14 +459,14 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
             onChange={(e) => champ("origine", e.target.value)}
             options={[{ value: "", label: "Choisir…" }, ...ORIGINES_IMPORT.map((o) => ({ value: o, label: ORIGINE_LABELS[o] }))]}
           />
-          {erreursAjout.origine ? <p role="alert" style={{ margin: 0 }}>{erreursAjout.origine}</p> : null}
+          {erreursAjout.origine ? <p role="alert" className="frm-erreur-champ">{erreursAjout.origine}</p> : null}
           <Select
             label="Type"
             value={formulaire.type}
             onChange={(e) => champ("type", e.target.value)}
             options={[{ value: "", label: "Choisir…" }, ...TYPES_IMPORT.map((t) => ({ value: t, label: TYPE_LABELS[t] }))]}
           />
-          {erreursAjout.type ? <p role="alert" style={{ margin: 0 }}>{erreursAjout.type}</p> : null}
+          {erreursAjout.type ? <p role="alert" className="frm-erreur-champ">{erreursAjout.type}</p> : null}
           <Input
             label="URL de la vidéo"
             type="url"
@@ -468,7 +475,7 @@ export default function CatalogueAdminDashboard({ fetchImpl }: CatalogueAdminDas
             onChange={(e) => champ("url", e.target.value)}
             error={erreursAjout.url}
           />
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)" }}>
+          <div className="frm-admin-actions frm-admin-actions--fin">
             <Button variant="ghost" onClick={() => setAjoutOuvert(false)}>
               Annuler
             </Button>

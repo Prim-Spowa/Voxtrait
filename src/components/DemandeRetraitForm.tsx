@@ -5,7 +5,6 @@ import {
   useId,
   useMemo,
   useState,
-  type CSSProperties,
 } from "react";
 import { Button } from "@/components/ui/Button";
 import {
@@ -39,28 +38,6 @@ export interface DemandeRetraitFormProps {
 }
 
 type Etat = "saisie" | "envoi" | "envoye";
-
-const FIELD_STYLE: CSSProperties = {
-  width: "100%",
-  padding: "9px var(--space-3)",
-  background: "var(--surface-card)",
-  border: "2px solid var(--border-medium)",
-  borderRadius: "var(--radius-control)",
-  fontSize: "var(--text-body)",
-  fontFamily: "var(--font-ui)",
-};
-
-const LABEL_STYLE: CSSProperties = {
-  fontSize: "var(--text-caption)",
-  fontWeight: "var(--weight-semibold)",
-  color: "var(--text-secondary)",
-};
-
-const CHAMP_STYLE: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "var(--space-2)",
-};
 
 export function DemandeRetraitForm({
   contenuTypeInitial = "EXTRAIT",
@@ -157,13 +134,14 @@ export function DemandeRetraitForm({
 
   if (etat === "envoye") {
     return (
-      <div role="status" style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-        <p style={{ margin: 0 }}>
+      <div role="status" className="frm-confirmation">
+        <span className="frm-reussite anim-reussite" aria-hidden="true">✓</span>
+        <p>
           Votre demande a bien été reçue. Notre équipe la traite dans les meilleurs
           délais.
         </p>
         {reference ? (
-          <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
+          <p className="frm-confirmation__ref">
             Référence de votre demande : <strong>{reference}</strong>
           </p>
         ) : null}
@@ -175,14 +153,15 @@ export function DemandeRetraitForm({
 
   return (
     <form
-      style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", maxWidth: 560 }}
+      className="frm-formulaire"
       onSubmit={(e) => {
         e.preventDefault();
         void handleSubmit();
       }}
     >
-      <div style={CHAMP_STYLE}>
-        <label htmlFor={ids.type} style={LABEL_STYLE}>
+      <div className="frm-groupe">
+      <div className="frm-champ">
+        <label htmlFor={ids.type} className="frm-label">
           Type de contenu
         </label>
         <select
@@ -190,7 +169,7 @@ export function DemandeRetraitForm({
           value={contenuType}
           disabled={enEnvoi}
           onChange={(e) => setContenuType(e.target.value as TypeContenuSignale)}
-          style={FIELD_STYLE}
+          className="frm-controle"
         >
           {TYPES_CONTENU_SIGNALE.map((t) => (
             <option key={t} value={t}>
@@ -200,8 +179,8 @@ export function DemandeRetraitForm({
         </select>
       </div>
 
-      <div style={CHAMP_STYLE}>
-        <label htmlFor={ids.contenu} style={LABEL_STYLE}>
+      <div className="frm-champ">
+        <label htmlFor={ids.contenu} className="frm-label">
           Identifiant / URL du contenu visé
         </label>
         <input
@@ -209,12 +188,12 @@ export function DemandeRetraitForm({
           value={contenuId}
           disabled={enEnvoi}
           onChange={(e) => setContenuId(e.target.value)}
-          style={FIELD_STYLE}
+          className="frm-controle"
         />
       </div>
 
-      <div style={CHAMP_STYLE}>
-        <label htmlFor={ids.oeuvre} style={LABEL_STYLE}>
+      <div className="frm-champ">
+        <label htmlFor={ids.oeuvre} className="frm-label">
           Œuvre concernée (titre du film, de la série…)
         </label>
         <input
@@ -223,12 +202,15 @@ export function DemandeRetraitForm({
           disabled={enEnvoi}
           maxLength={OEUVRE_MAX_LENGTH}
           onChange={(e) => setOeuvre(e.target.value)}
-          style={FIELD_STYLE}
+          className="frm-controle"
         />
       </div>
 
-      <div style={CHAMP_STYLE}>
-        <label htmlFor={ids.nom} style={LABEL_STYLE}>
+      </div>
+
+      <div className="frm-groupe">
+      <div className="frm-champ">
+        <label htmlFor={ids.nom} className="frm-label">
           Votre nom
         </label>
         <input
@@ -236,12 +218,12 @@ export function DemandeRetraitForm({
           value={demandeurNom}
           disabled={enEnvoi}
           onChange={(e) => setDemandeurNom(e.target.value)}
-          style={FIELD_STYLE}
+          className="frm-controle"
         />
       </div>
 
-      <div style={CHAMP_STYLE}>
-        <label htmlFor={ids.email} style={LABEL_STYLE}>
+      <div className="frm-champ">
+        <label htmlFor={ids.email} className="frm-label">
           Email de contact
         </label>
         <input
@@ -250,12 +232,12 @@ export function DemandeRetraitForm({
           value={demandeurEmail}
           disabled={enEnvoi}
           onChange={(e) => setDemandeurEmail(e.target.value)}
-          style={FIELD_STYLE}
+          className="frm-controle"
         />
       </div>
 
-      <div style={CHAMP_STYLE}>
-        <label htmlFor={ids.orga} style={LABEL_STYLE}>
+      <div className="frm-champ">
+        <label htmlFor={ids.orga} className="frm-label">
           Organisation représentée (facultatif)
         </label>
         <input
@@ -263,12 +245,15 @@ export function DemandeRetraitForm({
           value={demandeurOrganisation}
           disabled={enEnvoi}
           onChange={(e) => setDemandeurOrganisation(e.target.value)}
-          style={FIELD_STYLE}
+          className="frm-controle"
         />
       </div>
 
-      <div style={CHAMP_STYLE}>
-        <label htmlFor={ids.motif} style={LABEL_STYLE}>
+      </div>
+
+      <div className="frm-groupe">
+      <div className="frm-champ">
+        <label htmlFor={ids.motif} className="frm-label">
           Exposé de la demande (nature des droits, contenu visé)
         </label>
         <textarea
@@ -278,11 +263,11 @@ export function DemandeRetraitForm({
           rows={5}
           maxLength={DEMANDE_RETRAIT_MOTIF_MAX_LENGTH}
           onChange={(e) => setMotif(e.target.value)}
-          style={{ ...FIELD_STYLE, resize: "vertical" }}
+          className="frm-controle frm-controle--zone"
         />
       </div>
 
-      <label style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start" }}>
+      <label className="frm-case">
         <input
           id={ids.declaration}
           type="checkbox"
@@ -290,22 +275,25 @@ export function DemandeRetraitForm({
           disabled={enEnvoi}
           onChange={(e) => setDeclaration(e.target.checked)}
         />
-        <span style={{ fontSize: "var(--text-caption)" }}>
+        <span>
           Je déclare de bonne foi être titulaire des droits sur l&apos;œuvre
           concernée, ou être mandaté pour agir en son nom, et que les informations
           fournies sont exactes.
         </span>
       </label>
+      </div>
 
       {erreur ? (
-        <p role="alert" style={{ margin: 0, color: "var(--state-danger)" }}>
+        <p role="alert" className="alerte alerte--erreur frm-alerte">
           {erreur}
         </p>
       ) : null}
 
-      <Button type="submit" variant="primary" size="md" disabled={enEnvoi}>
+      <div className="frm-actions">
+      <Button type="submit" variant="primary" size="lg" disabled={enEnvoi}>
         {enEnvoi ? "Envoi…" : "Envoyer la demande de retrait"}
       </Button>
+      </div>
     </form>
   );
 }

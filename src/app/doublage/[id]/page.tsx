@@ -4,6 +4,7 @@ import { VideoPlayer } from "@/components/VideoPlayer";
 import { DoublageShareButtons } from "@/components/DoublageShareButtons";
 import { SignalerButton } from "@/components/SignalerButton";
 import { Footer } from "@/components/nav/Footer";
+import { Card } from "@/components/ui/Card";
 import {
   buildUnavailableDoublageMetadata,
   doublageShareMetadataFromPartage,
@@ -43,28 +44,9 @@ export default async function DoublagePartagePage({ params: paramsPromise }: { p
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
-      <main
-        style={{
-          flex: 1,
-          width: "100%",
-          maxWidth: 880,
-          margin: "0 auto",
-          padding: "var(--space-6) var(--gutter-page) var(--space-10)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-5)",
-        }}
-      >
-        <header style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-micro)",
-              textTransform: "uppercase",
-              letterSpacing: "var(--tracking-caps)",
-              color: "var(--accent-primary)",
-            }}
-          >
+      <main className="stu-partage">
+        <header className="entree" style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+          <span className="surtitre">
             doublage partagé
           </span>
           <h1 style={{ margin: 0, fontSize: "var(--text-display-md)" }}>{titre}</h1>
@@ -82,10 +64,15 @@ export default async function DoublagePartagePage({ params: paramsPromise }: { p
           poster={partage.extraitThumbnail}
         />
 
-        <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <Card
+          as="section"
+          variant="raised"
+          padding="var(--space-5)"
+          style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}
+        >
           <h2 style={{ margin: 0, fontSize: "var(--text-title)" }}>Partager ce doublage</h2>
           <DoublageShareButtons shareUrl={partage.shareUrl} extraitTitre={partage.extraitTitre} />
-        </section>
+        </Card>
 
         {/* ST 7.1 — signalement de contenu. Ouvert aux visiteurs non connectés.
             `contenuId` = id du partage, égal à celui du job (ST 3.1) : le rapprochement avec

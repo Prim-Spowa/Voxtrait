@@ -38,11 +38,6 @@ const CARD_BODY_STYLE: CSSProperties = {
   gap: "var(--space-2)",
 };
 
-const META_STYLE: CSSProperties = {
-  fontSize: "var(--text-caption)",
-  color: "var(--text-muted)",
-};
-
 const LIBELLES_STATUT: Record<StatutDemandeRetrait, string> = {
   EN_ATTENTE: "En attente",
   TRAITEE: "Traitée (contenu retiré)",
@@ -140,23 +135,23 @@ export function DemandesRetraitDashboard({ fetchImpl }: DemandesRetraitDashboard
   );
 
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", width: "100%" }}>
+    <section className="frm-admin">
       {rapport ? (
         <Card data-testid="rapport-delais" style={CARD_BODY_STYLE}>
           <strong>Délais de traitement</strong>
-          <p style={META_STYLE}>
+          <p className="frm-admin-meta">
             {rapport.total} demande{rapport.total > 1 ? "s" : ""} · {rapport.enAttente} en
             attente · {rapport.traitees} traitée{rapport.traitees > 1 ? "s" : ""} ·{" "}
             {rapport.rejetees} rejetée{rapport.rejetees > 1 ? "s" : ""}
           </p>
-          <p style={META_STYLE}>
+          <p className="frm-admin-meta">
             Délai moyen :{" "}
             {rapport.delaiMoyenHeures === null ? "—" : `${rapport.delaiMoyenHeures} h`} ·
             médian :{" "}
             {rapport.delaiMedianHeures === null ? "—" : `${rapport.delaiMedianHeures} h`} ·
             max : {rapport.delaiMaxHeures === null ? "—" : `${rapport.delaiMaxHeures} h`}
           </p>
-          <p style={META_STYLE}>
+          <p className="frm-admin-meta">
             Cible {rapport.delaiCibleHeures} h — {rapport.closesDansDelaiCible} dans les
             délais, {rapport.closesHorsDelaiCible} hors délai,{" "}
             {rapport.enAttenteHorsDelaiCible} en attente au-delà de la cible.
@@ -173,22 +168,29 @@ export function DemandesRetraitDashboard({ fetchImpl }: DemandesRetraitDashboard
       />
 
       {message ? (
-        <p role="status" style={{ color: "var(--state-success, green)", margin: 0 }}>
+        <p role="status" className="alerte alerte--succes frm-alerte">
           {message}
         </p>
       ) : null}
       {erreur ? (
-        <p role="alert" style={{ color: "var(--state-danger)", margin: 0 }}>
+        <p role="alert" className="alerte alerte--erreur frm-alerte">
           {erreur}
         </p>
       ) : null}
 
       {chargement ? (
-        <p style={META_STYLE}>Chargement des demandes…</p>
+        <>
+          <div className="frm-admin-squelettes" aria-hidden="true">
+            <div className="squelette frm-admin-squelette" />
+            <div className="squelette frm-admin-squelette" />
+            <div className="squelette frm-admin-squelette" />
+          </div>
+          <p className="frm-admin-meta">Chargement des demandes…</p>
+        </>
       ) : file && file.items.length === 0 ? (
-        <p style={META_STYLE}>Aucune demande pour ce filtre.</p>
+        <p className="etat-vide frm-admin-vide">Aucune demande pour ce filtre.</p>
       ) : (
-        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <ul className="frm-admin-liste">
           {file?.items.map((d) => {
             const busy = actionEnCours?.startsWith(`${d.id}:`) ?? false;
             const actionnable = d.statut === "EN_ATTENTE";
@@ -199,7 +201,7 @@ export function DemandesRetraitDashboard({ fetchImpl }: DemandesRetraitDashboard
                 variant={actionnable ? "raised" : "flat"}
                 style={CARD_BODY_STYLE}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)", alignItems: "center" }}>
+                <div className="frm-admin-entete">
                   <strong>
                     {/* Le type affiché est celui qui sera réellement retiré (N1). */}
                     {(interpreterCibleRetrait(d.contenuId, d.contenuType)?.contenuType ??
@@ -208,13 +210,13 @@ export function DemandesRetraitDashboard({ fetchImpl }: DemandesRetraitDashboard
                       : "Doublage"}{" "}
                     · {d.contenuId}
                   </strong>
-                  <Badge>{LIBELLES_STATUT[d.statut]}</Badge>
+                  <Badge style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{LIBELLES_STATUT[d.statut]}</Badge>
                 </div>
-                <p style={{ margin: 0 }}>
+                <p className="frm-admin-texte">
                   <strong>Œuvre :</strong> {d.oeuvre}
                 </p>
-                <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{d.motif}</p>
-                <p style={META_STYLE}>
+                <p className="frm-admin-texte frm-admin-texte--motif">{d.motif}</p>
+                <p className="frm-admin-meta">
                   {d.demandeurNom}
                   {d.demandeurOrganisation ? ` (${d.demandeurOrganisation})` : ""} ·{" "}
                   {d.demandeurEmail} · reçue le{" "}
@@ -224,10 +226,10 @@ export function DemandesRetraitDashboard({ fetchImpl }: DemandesRetraitDashboard
                     : ""}
                 </p>
                 {d.commentaireTraitement ? (
-                  <p style={META_STYLE}>Note de clôture : {d.commentaireTraitement}</p>
+                  <p className="frm-admin-meta">Note de clôture : {d.commentaireTraitement}</p>
                 ) : null}
                 {actionnable ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+                  <div className="frm-admin-bloc">
                     <textarea
                       aria-label={`Commentaire de traitement pour la demande ${d.id}`}
                       placeholder="Commentaire de clôture (recommandé pour un rejet)"
@@ -236,18 +238,20 @@ export function DemandesRetraitDashboard({ fetchImpl }: DemandesRetraitDashboard
                       onChange={(e) =>
                         setCommentaires((c) => ({ ...c, [d.id]: e.target.value }))
                       }
-                      style={{ width: "100%", fontFamily: "var(--font-ui)" }}
+                      className="frm-controle frm-controle--zone"
                     />
-                    <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
-                      <Button
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void agir("TRAITER", d)}
-                      >
-                        Retirer le contenu
-                      </Button>
+                    <div className="frm-admin-actions">
+                      <div className="frm-zone-danger frm-zone-danger--avant">
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void agir("TRAITER", d)}
+                        >
+                          Retirer le contenu
+                        </Button>
+                      </div>
                       <Button
                         type="button"
                         variant="ghost"

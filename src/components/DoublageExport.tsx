@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useGarderFocus } from "@/components/ui/useGarderFocus";
 import { DoublageShareButtons } from "@/components/DoublageShareButtons";
@@ -88,6 +89,7 @@ type UiState = "idle" | "submitting" | "processing" | "done" | "error";
 const PANEL_BODY_STYLE: CSSProperties = {
   display: "flex",
   flexDirection: "column",
+  alignItems: "flex-start",
   gap: "var(--space-3)",
 };
 
@@ -412,36 +414,57 @@ export function DoublageExport({
   const busy = uiState === "submitting" || uiState === "processing";
   const progressPct = Math.round((job?.progress ?? 0) * 100);
 
+  const boutonExport = canExport && recording && (
+    <Button
+      type="button"
+      icon="download"
+      size={uiState === "done" ? "md" : "lg"}
+      variant={uiState === "done" ? "secondary" : "primary"}
+      onClick={() => void startExport()}
+    >
+      {uiState === "done"
+        ? "Régénérer et télécharger"
+        : uiState === "error" && !suiviInterrompu
+          ? "Réessayer l'export"
+          : "Générer et télécharger le doublage"}
+    </Button>
+  );
+
+  // Export impossible ou pas encore de prise : carte en retrait, en pointillés.
+  const enAttente = Boolean(exportIndisponible) || !recording;
+
   return (
     <div ref={zone}>
     <Card
-      variant="raised"
+      variant={enAttente ? "flat" : "raised"}
+      className={enAttente ? "carte--pointillee" : undefined}
       padding="var(--space-5)"
       data-testid="doublage-export"
       style={{ ...PANEL_BODY_STYLE, ...style }}
     >
       {exportIndisponible && (
-        <p
-          data-testid="doublage-export-indisponible"
-          style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}
-        >
+        <p data-testid="doublage-export-indisponible" className="stu-message">
           {exportIndisponible}
         </p>
       )}
 
       {!exportIndisponible && !recording && (
-        <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--text-caption)" }}>
+        <p className="stu-message">
           Terminez un enregistrement pour pouvoir générer le fichier de doublage.
         </p>
       )}
 
-      {canExport && recording && (
-        <Button type="button" icon="download" onClick={() => void startExport()}>
-          {uiState === "done"
-            ? "Régénérer et télécharger"
-            : uiState === "error" && !suiviInterrompu
-              ? "Réessayer l'export"
-              : "Générer et télécharger le doublage"}
+      {uiState === "error" && (
+        <p role="alert" tabIndex={-1} data-focus-suite className="stu-erreur alerte alerte--erreur anim-message">
+          {message}
+        </p>
+      )}
+
+      {uiState !== "done" && boutonExport}
+
+      {uiState === "error" && suiviInterrompu && (
+        <Button type="button" icon="rotate-ccw" onClick={reprendreSuivi}>
+          Réessayer le suivi
         </Button>
       )}
 
@@ -449,9 +472,9 @@ export function DoublageExport({
         <div
           role="status"
           data-testid="doublage-progress"
-          style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}
+          style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: "var(--space-2)" }}
         >
-          <p style={{ margin: 0, color: "var(--text-secondary)" }}>
+          <p className="stu-message">
             {uiState === "submitting"
               ? "Envoi de votre enregistrement…"
               : "Génération du fichier de doublage…"}
@@ -465,21 +488,26 @@ export function DoublageExport({
       )}
 
       {uiState === "done" && job?.downloadUrl && (
-        <p role="status" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--text-secondary)" }}>
-          Votre doublage est prêt. Le téléchargement a démarré ; sinon,{" "}
-          <a href={job.downloadUrl} download={job.downloadFilename}>
-            cliquez ici
-          </a>
-          .{job.expiresAt ? ` Ce lien expire le ${formatExpiry(job.expiresAt)}.` : ""}
-        </p>
+        <div className="stu-reussite">
+          <span className="stu-pastille anim-reussite" aria-hidden="true" data-testid="doublage-pastille">
+            <Icon name="check" size={20} strokeWidth={3} />
+          </span>
+          <p role="status" tabIndex={-1} data-focus-suite className="stu-message">
+            Votre doublage est prêt. Le téléchargement a démarré ; sinon,{" "}
+            <a href={job.downloadUrl} download={job.downloadFilename}>
+              cliquez ici
+            </a>
+            .{job.expiresAt ? ` Ce lien expire le ${formatExpiry(job.expiresAt)}.` : ""}
+          </p>
+        </div>
       )}
 
       {uiState === "done" && (
-        <div ref={zonePartage} style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <div ref={zonePartage} className="stu-bloc">
           {!shareUrl ? (
             <Button
               type="button"
-              variant="secondary"
+              size="lg"
               icon="share-2"
               disabled={sharePending}
               onClick={() => void publishShare()}
@@ -488,7 +516,7 @@ export function DoublageExport({
             </Button>
           ) : (
             <>
-              <p tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+              <p tabIndex={-1} data-focus-suite className="stu-message anim-message">
                 Lien public de partage — accessible sans compte. Indépendant de toute sauvegarde
                 privée.
               </p>
@@ -499,7 +527,7 @@ export function DoublageExport({
             </>
           )}
           {shareError && (
-            <p role="alert" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+            <p role="alert" tabIndex={-1} data-focus-suite className="stu-erreur alerte alerte--erreur anim-message">
               {shareError}
             </p>
           )}
@@ -509,7 +537,7 @@ export function DoublageExport({
       {/* Sauvegarde privée (ST 6.1) : uniquement pour un compte connecté —
           cf. note de dev DoublageExportProps.connecte. */}
       {uiState === "done" && connecte && (
-        <div ref={zoneSauvegarde} style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+        <div ref={zoneSauvegarde} className="stu-bloc">
           {!sauvegardeId ? (
             <Button
               type="button"
@@ -521,30 +549,20 @@ export function DoublageExport({
               {sauvegardePending ? "Sauvegarde…" : "Sauvegarder dans mon espace"}
             </Button>
           ) : (
-            <p tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+            <p tabIndex={-1} data-focus-suite className="stu-message anim-message">
               Doublage sauvegardé en privé.{" "}
               <a href={MON_ESPACE_HISTORIQUE_PATH}>Voir mon espace</a>.
             </p>
           )}
           {sauvegardeError && (
-            <p role="alert" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+            <p role="alert" tabIndex={-1} data-focus-suite className="stu-erreur alerte alerte--erreur anim-message">
               {sauvegardeError}
             </p>
           )}
         </div>
       )}
 
-      {uiState === "error" && (
-        <p role="alert" tabIndex={-1} data-focus-suite style={{ margin: 0, color: "var(--state-danger)" }}>
-          {message}
-        </p>
-      )}
-
-      {uiState === "error" && suiviInterrompu && (
-        <Button type="button" icon="rotate-ccw" onClick={reprendreSuivi}>
-          Réessayer le suivi
-        </Button>
-      )}
+      {uiState === "done" && boutonExport}
     </Card>
     </div>
   );

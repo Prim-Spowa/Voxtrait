@@ -25,6 +25,8 @@ export interface CardProps {
   "data-testid"?: string;
   /** Libellé accessible (ex. `as="article"` dans une liste, Epic 13). */
   "aria-label"?: string;
+  /** Ex. `carte--affiche` ou `carte--pointillee`. */
+  className?: string;
   style?: CSSProperties;
 }
 
@@ -33,6 +35,7 @@ export function Card({
   variant = "flat",
   padding = "var(--space-4)",
   as,
+  className,
   style,
   ...rest
 }: CardProps) {
@@ -43,11 +46,13 @@ export function Card({
   return (
     <El
       {...rest}
+      className={["carte", raised && "carte--relief", inverse && "carte--inverse", className]
+        .filter(Boolean)
+        .join(" ")}
+      // Fond, ombre et marge restent en ligne (lus par les tests) ; bordure,
+      // rayon et couleur du texte viennent de `.carte`.
       style={{
         background: inverse ? "var(--surface-inverse)" : "var(--surface-card)",
-        color: inverse ? "var(--text-inverse)" : "var(--text-primary)",
-        border: raised || inverse ? "var(--border-hard)" : "var(--border-hairline)",
-        borderRadius: "var(--radius-card)",
         boxShadow: raised ? "var(--shadow-hard)" : "none",
         padding,
         ...style,

@@ -36,6 +36,7 @@ export function Checkbox({
 
   return (
     <label
+      className="case"
       style={{
         display: "flex",
         gap: "var(--space-3)",

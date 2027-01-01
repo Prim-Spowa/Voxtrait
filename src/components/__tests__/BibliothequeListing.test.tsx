@@ -398,3 +398,47 @@ describe("BibliothequeListing", () => {
     });
   });
 });
+
+describe("BibliothequeListing — attente et arrivée (refonte visuelle)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("annonce le chargement (role=status) et masque 8 cartes squelettes aux lecteurs d'écran", async () => {
+    const fetchMock = fetch as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValueOnce(anonyme());
+    fetchMock.mockResolvedValueOnce(jsonResponse(onePage));
+
+    const { container } = render(<BibliothequeListing />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Chargement des extraits…");
+    const squelettes = container.querySelectorAll('[aria-hidden="true"] .squelette');
+    expect(squelettes).toHaveLength(8);
+
+    await screen.findByText("Mon Voisin Totoro");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(container.querySelector(".squelette")).toBeNull();
+  });
+
+  it("pose le rang de cascade sur chaque carte de la grille", async () => {
+    const fetchMock = fetch as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValueOnce(anonyme());
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        items: Array.from({ length: 12 }, (_, i) => ({ ...onePage.items[0], id: String(i), titre: `Scène ${i}` })),
+        pagination: { page: 1, pageSize: 20, total: 12, totalPages: 1 },
+      })
+    );
+
+    render(<BibliothequeListing />);
+
+    const grille = await screen.findByTestId("extraits-grid");
+    expect(grille).toHaveClass("cascade");
+    const rangs = Array.from(grille.children).map((li) => (li as HTMLElement).style.getPropertyValue("--i"));
+    // Plafonné à 7 : la dernière carte est posée en 320 + 280 = 600 ms au plus.
+    expect(rangs).toEqual(["0", "1", "2", "3", "4", "5", "6", "7", "7", "7", "7", "7"]);
+  });
+});

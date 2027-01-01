@@ -56,10 +56,6 @@ export const config = {
   matcher: [
     "/mon-espace/:path*",
     "/import/:path*",
-    "/admin/moderation/:path*",
-    "/admin/demandes-retrait/:path*",
-    "/admin/scripts/:path*",
-    "/admin/imports/:path*",
-    "/admin/extraits/:path*",
+    "/admin/:path*",
   ],
 };

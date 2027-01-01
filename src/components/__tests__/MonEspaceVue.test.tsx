@@ -78,6 +78,13 @@ describe("MonEspaceVue (ST 13.3)", () => {
     expect(within(bloc("Administration")).getByRole("link", { name: "Gérer les extraits" })).toHaveAttribute("href", "/admin/extraits");
   });
 
+  it("mène le modérateur aux demandes de retrait et à l'accueil de l'administration", () => {
+    render(<MonEspaceVue donnees={donnees({ administration: { importsEnAttente: 0, peutGererExtraits: false } })} />);
+    const admin = bloc("Administration");
+    expect(within(admin).getByRole("link", { name: "Demandes de retrait" })).toHaveAttribute("href", "/admin/demandes-retrait");
+    expect(within(admin).getByRole("link", { name: "Toute l'administration" })).toHaveAttribute("href", "/admin");
+  });
+
   it("signale un favori retiré sans lien", () => {
     render(
       <MonEspaceVue
@@ -89,5 +96,27 @@ describe("MonEspaceVue (ST 13.3)", () => {
     const favoris = bloc("Mes favoris");
     expect(within(favoris).getByText("Contenu retiré")).toBeInTheDocument();
     expect(within(favoris).queryByRole("link", { name: "Ancienne scène" })).not.toBeInTheDocument();
+  });
+
+  it("range les blocs dans l'ordre : administration, imports, doublages, favoris, profil", () => {
+    render(<MonEspaceVue donnees={donnees({ administration: { importsEnAttente: 0, peutGererExtraits: true } })} />);
+    const noms = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+    expect(noms).toEqual([
+      "Administration",
+      "Mes imports",
+      "Mes derniers doublages",
+      "Mes favoris",
+      "Mon profil",
+    ]);
+  });
+
+  it("place l'action « Importer une vidéo » dans l'en-tête, avant tous les blocs", () => {
+    render(<MonEspaceVue donnees={donnees()} />);
+    const action = screen.getByRole("link", { name: "Importer une vidéo" });
+    expect(action).toHaveAttribute("href", "/import");
+    expect(
+      action.compareDocumentPosition(bloc("Mes imports")) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(within(bloc("Mes imports")).queryByRole("link", { name: "Importer une vidéo" })).toBeNull();
   });
 });

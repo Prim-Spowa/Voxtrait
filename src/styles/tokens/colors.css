@@ -17,33 +17,37 @@
   --white: oklch(0.995 0.002 288);
 
   /* --- Néons --- */
-  --neon-magenta: oklch(0.68 0.26 340);
-  --neon-violet: oklch(0.66 0.25 296);
-  --neon-cyan: oklch(0.80 0.15 202);
-  --neon-lime: oklch(0.87 0.21 130);
-  --neon-amber: oklch(0.82 0.18 78);
-  --neon-red: oklch(0.62 0.24 22);
+  --neon-magenta: oklch(0.70 0.26 345);
+  --neon-violet: oklch(0.66 0.23 300);
+  --neon-cyan: oklch(0.82 0.14 200);
+  --neon-lime: oklch(0.89 0.21 128);
+  --neon-amber: oklch(0.83 0.17 78);
+  --neon-red: oklch(0.53 0.22 25);
 
   /* --- Sémantique : thème clair (par défaut) --- */
-  --surface-page: var(--ink-050);
-  --surface-card: var(--white);
-  --surface-sunken: var(--ink-100);
-  --surface-raised: var(--white);
+  --surface-page: oklch(0.965 0.012 300);
+  --surface-card: oklch(0.995 0.002 288);
+  --surface-sunken: oklch(0.935 0.018 300);
+  --surface-raised: oklch(0.995 0.002 288);
   --surface-inverse: var(--ink-950);
   --surface-stage: var(--ink-950);      /* la scène vidéo est toujours nocturne */
   --surface-overlay: color-mix(in oklab, var(--ink-950) 72%, transparent);
 
-  --text-primary: var(--ink-900);
-  --text-secondary: var(--ink-600);
-  --text-muted: var(--ink-400);
+  --text-primary: oklch(0.19 0.05 290);
+  --text-secondary: oklch(0.40 0.04 290);
+  --text-muted: oklch(0.49 0.03 290);
+  /* Texte d'erreur et de succès : les tons d'état servent aux fonds. */
+  --text-danger: oklch(0.50 0.20 25);
+  --text-success: oklch(0.47 0.13 145);
   --text-inverse: var(--ink-050);
   --text-on-accent: var(--ink-950);
-  --text-link: oklch(0.52 0.20 340);
+  --text-link: oklch(0.50 0.22 345);
   --text-link-hover: var(--ink-950);
 
-  --border-subtle: var(--ink-200);
-  --border-medium: var(--ink-300);
-  --border-strong: var(--ink-900);
+  --border-subtle: oklch(0.88 0.025 300);
+  --border-medium: oklch(0.62 0.04 295);
+  --border-strong: oklch(0.19 0.05 290);
+  --ombre: oklch(0.19 0.05 290);
 
   --accent-primary: var(--neon-magenta);
   --accent-secondary: var(--neon-cyan);
@@ -58,7 +62,14 @@
   --state-info: var(--neon-cyan);
 
   /* Plus sombre que le cyan néon : contraste d'au moins 3:1 sur fond clair. */
-  --focus-ring: oklch(0.52 0.13 235);
+  --focus-ring: oklch(0.50 0.19 265);
+
+  /* Dégradés : bouton principal (texte encre) et encart d'appel (toujours sombre). */
+  --grad-primaire: linear-gradient(100deg, var(--neon-magenta), var(--neon-violet));
+  --grad-affiche:
+    radial-gradient(60% 120% at 12% 0, color-mix(in oklab, var(--neon-magenta) 35%, transparent), transparent 70%),
+    radial-gradient(55% 110% at 92% 100%, color-mix(in oklab, var(--neon-cyan) 35%, transparent), transparent 70%),
+    oklch(0.16 0.05 290);
 
   /* Codes couleur d'origine du catalogue */
   --origin-fr: var(--neon-cyan);
@@ -66,28 +77,34 @@
   --origin-jp: var(--neon-magenta);
 }
 
-/* --- Sémantique : thème sombre (la scène) --- */
-[data-theme="dark"] {
-  --focus-ring: var(--neon-cyan);
-  --surface-page: var(--ink-950);
-  --surface-card: var(--ink-900);
-  --surface-sunken: oklch(0.155 0.030 288);
-  --surface-raised: var(--ink-800);
+/* --- Sémantique : thème sombre (la scène) ---
+   `.scene` et l'encart d'appel restent nocturnes dans les deux thèmes. */
+[data-theme="dark"],
+.scene,
+.carte--affiche {
+  --focus-ring: oklch(0.85 0.14 200);
+  --surface-page: oklch(0.14 0.04 290);
+  --surface-card: oklch(0.20 0.045 290);
+  --surface-sunken: oklch(0.17 0.042 290);
+  --surface-raised: oklch(0.26 0.05 290);
   --surface-inverse: var(--ink-050);
   --surface-stage: #000;
   --surface-overlay: color-mix(in oklab, var(--ink-950) 82%, transparent);
 
-  --text-primary: var(--ink-050);
-  --text-secondary: var(--ink-300);
-  --text-muted: var(--ink-500);
+  --text-primary: oklch(0.975 0.008 290);
+  --text-secondary: oklch(0.83 0.025 290);
+  --text-muted: oklch(0.72 0.03 290);
+  --text-danger: oklch(0.74 0.17 22);
+  --text-success: oklch(0.89 0.21 128);
   --text-inverse: var(--ink-950);
   --text-on-accent: var(--ink-950);
-  --text-link: var(--neon-cyan);
+  --text-link: oklch(0.82 0.14 200);
   --text-link-hover: var(--white);
 
-  --border-subtle: oklch(0.28 0.026 288);
-  --border-medium: var(--ink-700);
-  --border-strong: var(--ink-300);
+  --border-subtle: oklch(0.32 0.05 290);
+  --border-medium: oklch(0.58 0.06 290);
+  --border-strong: oklch(0.80 0.03 290);
+  --ombre: oklch(0.50 0.20 300);
 
   --accent-primary-soft: color-mix(in oklab, var(--neon-magenta) 22%, var(--ink-950));
   --accent-secondary-soft: color-mix(in oklab, var(--neon-cyan) 22%, var(--ink-950));

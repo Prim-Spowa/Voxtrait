@@ -57,6 +57,17 @@ describe("ImportsValidationDashboard (ST 13.2)", () => {
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
+  it("présente « Refuser » en action destructive, séparée de « Publier »", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(reponse({ items: [item], total: 1 }));
+    render(<ImportsValidationDashboard fetchImpl={fetchImpl} />);
+
+    const refuser = await screen.findByRole("button", { name: /^refuser$/i });
+    expect(refuser).toHaveClass("btn--danger");
+    const zone = refuser.closest(".frm-zone-danger");
+    expect(zone).not.toBeNull();
+    expect(zone).not.toContainElement(screen.getByRole("button", { name: /publier/i }));
+  });
+
   it("bloque un refus sans motif puis envoie le motif saisi", async () => {
     const fetchImpl = vi
       .fn()

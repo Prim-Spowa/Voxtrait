@@ -206,3 +206,29 @@ describe("FavorisListing", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+describe("FavorisListing — attente (refonte visuelle)", () => {
+  it("annonce le chargement (role=status) et masque les cartes squelettes", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse(onePage));
+    const { container } = render(<FavorisListing fetchImpl={fetchImpl} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Chargement de vos favoris…");
+    expect(container.querySelectorAll('[aria-hidden="true"] .squelette')).toHaveLength(8);
+
+    await screen.findByText("Réverbérations");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("grise une carte d'extrait retiré sans masquer son texte ni son badge", async () => {
+    const retire: FavorisResponse = {
+      ...onePage,
+      items: [{ ...onePage.items[0], extraitStatut: "RETIRE" }],
+    };
+    const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse(retire));
+    render(<FavorisListing fetchImpl={fetchImpl} />);
+
+    expect(await screen.findByText("Contenu retiré")).toBeVisible();
+    expect(screen.getByText("Réverbérations")).toBeVisible();
+    expect(screen.getByText("Contenu retiré").closest("li")).toHaveClass("cat-retire");
+  });
+});

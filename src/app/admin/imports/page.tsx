@@ -23,6 +23,7 @@ export default async function ImportsAValiderPage() {
   return (
     <AdminLayout
       titre="Imports à valider"
+      navigation={{ role: compte.role, actif: "imports" }}
       description="Visionnez chaque vidéo importée puis publiez-la ou refusez-la avec un motif. Chaque décision est journalisée."
     >
       <ImportsValidationDashboard />

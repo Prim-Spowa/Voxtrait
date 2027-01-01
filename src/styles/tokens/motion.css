@@ -1,12 +1,15 @@
-/* Doublure — mouvement : court, sec, jamais élastique sauf sur le bouton REC. */
+/* Doublure — mouvement : court partout ; rebond léger seulement en réponse à un geste ou à une
+   réussite ; rien en boucle hors REC et squelettes ; calme total pendant la prise. */
 :root {
   --dur-instant: 90ms;
   --dur-fast: 140ms;
   --dur-base: 220ms;
+  --dur-entry: 320ms;
   --dur-slow: 380ms;
 
   --ease-out: cubic-bezier(0.16, 0.84, 0.24, 1);
   --ease-in-out: cubic-bezier(0.5, 0, 0.5, 1);
+  --ease-ressort: cubic-bezier(0.22, 1.4, 0.36, 1);
   --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   --press-translate: 2px;
@@ -24,3 +27,14 @@
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
 }
+
+@keyframes dbl-entree { from { opacity: 0; transform: translateY(12px); } }
+@keyframes dbl-message { from { opacity: 0; transform: translateY(6px); } }
+@keyframes dbl-reflet { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes dbl-favori { 40% { transform: scale(1.35); } }
+@keyframes dbl-reussite { from { opacity: 0; transform: scale(0.6); } }
+@keyframes dbl-anneau { from { opacity: 0.6; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
+@keyframes dbl-replique { from { opacity: 0.4; } }
+@keyframes dbl-projecteur { from { opacity: 0; } }
+@keyframes dbl-voile { from { opacity: 0; } }
+@keyframes dbl-dialogue { from { opacity: 0; transform: scale(0.96); } }

@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { AdminNav, type NavigationAdmin } from "@/components/admin/AdminNav";
 import { Footer } from "@/components/nav/Footer";
 import { TopBar } from "@/components/nav/TopBar";
 import { buildLoginRedirectPath } from "@/lib/authGuard";
 import { RoleInsuffisantError, type RoleUtilisateur } from "@/lib/authz";
 import { exigerRole, NonAuthentifieError, type ModerateurCourant } from "@/lib/moderationAuth";
+import "@/styles/ecrans/admin.css";
 
 /**
  * Garde de page d'administration (Epic 13), même modèle que `/admin/moderation`
@@ -31,34 +33,25 @@ export function AdminLayout({
   description,
   children,
   largeur = 960,
+  navigation,
 }: {
   /** Omis quand le contenu porte lui-même son titre `h1` (Mon espace). */
   titre?: string;
   description?: ReactNode;
   children: ReactNode;
   largeur?: number;
+  /** Pages `/admin` seulement : Mon espace utilise le gabarit sans navigation. */
+  navigation?: NavigationAdmin;
 }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div className="frm-page">
       <TopBar />
-      <main
-        style={{
-          flex: 1,
-          width: "100%",
-          maxWidth: largeur,
-          margin: "0 auto",
-          padding: "var(--space-6) var(--space-4)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-4)",
-        }}
-      >
+      <main className="frm-colonne" style={{ maxWidth: largeur }}>
+        {navigation ? <AdminNav {...navigation} /> : null}
         {titre ? (
-          <header>
-            <h1 style={{ margin: 0 }}>{titre}</h1>
-            {description ? (
-              <p style={{ color: "var(--text-muted)", marginTop: "var(--space-2)" }}>{description}</p>
-            ) : null}
+          <header className="frm-entete">
+            <h1>{titre}</h1>
+            {description ? <p>{description}</p> : null}
           </header>
         ) : null}
         {children}

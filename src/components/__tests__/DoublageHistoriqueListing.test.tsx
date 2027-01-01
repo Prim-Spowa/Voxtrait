@@ -310,3 +310,23 @@ describe("DoublageHistoriqueListing", () => {
     });
   });
 });
+
+describe("DoublageHistoriqueListing — attente (refonte visuelle)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("annonce le chargement (role=status) et masque les cartes squelettes", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(jsonResponse(onePage));
+    const { container } = render(<DoublageHistoriqueListing />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Chargement de votre historique…");
+    expect(container.querySelectorAll('[aria-hidden="true"] .squelette').length).toBeGreaterThan(0);
+
+    await screen.findByText("Réverbérations");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});

@@ -5,6 +5,14 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
+import {
+  AlerteAvecReessai,
+  ChargementCatalogue,
+  EtatVideCatalogue,
+  LienBibliotheque,
+  PaginationCatalogue,
+  rangCascade,
+} from "@/components/CatalogueEtats";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { DoublageShareButtons } from "@/components/DoublageShareButtons";
 import {
@@ -56,27 +64,6 @@ const CARD_BODY_STYLE = {
   gap: "var(--space-3)",
 };
 
-/**
- * Habillage commun des liens présentés comme des boutons secondaires dans la
- * barre d'actions d'une carte (« Télécharger », « Doubler à nouveau ») : ce
- * sont des navigations vers une ressource / une page, pas des `<button>`, mais
- * ils doivent s'aligner visuellement sur les `Button size="sm"` voisins.
- */
-const LINK_BUTTON_STYLE = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "6px",
-  fontFamily: "var(--font-ui)",
-  fontSize: "var(--text-body-sm)",
-  fontWeight: "var(--weight-semibold)",
-  padding: "6px 10px",
-  border: "var(--border-hard)",
-  borderRadius: "var(--radius-control)",
-  background: "var(--surface-card)",
-  color: "var(--text-primary)",
-  textDecoration: "none",
-} as const;
-
 /** Date de sauvegarde en français long (« 4 septembre 2026 »). */
 function formatDate(iso: string): string {
   const date = new Date(iso);
@@ -92,9 +79,12 @@ type OpenAction = "rejouer" | "partager" | null;
 
 function HistoriqueCard({
   item,
+  rang,
   fetchImpl,
 }: {
   item: DoublageHistoriqueItem;
+  /** Rang dans la liste (cascade d'arrivée, M2). */
+  rang: number;
   fetchImpl: typeof fetch | undefined;
 }) {
   const [open, setOpen] = useState<OpenAction>(null);
@@ -146,22 +136,14 @@ function HistoriqueCard({
   }
 
   return (
-    <Card as="li" variant="raised" style={CARD_BODY_STYLE}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: "var(--space-3)", flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, fontSize: "var(--text-title)" }}>{titre}</h3>
-        <span
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-caption)",
-            color: "var(--text-secondary)",
-          }}
-        >
-          Sauvegardé le {formatDate(item.dateCreation)}
-        </span>
+    <Card as="li" variant="raised" style={{ ...CARD_BODY_STYLE, ...rangCascade(rang) }}>
+      <div className="cat-hist__tete">
+        <h3 className="cat-hist__titre">{titre}</h3>
+        <span className="cat-hist__date">Sauvegardé le {formatDate(item.dateCreation)}</span>
       </div>
 
       {disponibilite !== "DISPONIBLE" && (
-        <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+        <p className="cat-hist__note">
           {doublageRetire
             ? "Ce doublage a été retiré : il n'est plus disponible."
             : "L'extrait d'origine a été retiré : ce doublage ne peut plus être partagé."}
@@ -169,7 +151,7 @@ function HistoriqueCard({
       )}
 
       {!doublageRetire && (
-      <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+      <div className="cat-hist__actions">
         <Button
           type="button"
           size="sm"
@@ -184,7 +166,7 @@ function HistoriqueCard({
         {/* Téléchargement direct du fichier déjà généré (ST 3.1) — pas de
             re-génération. `<a download>` plutôt qu'un Button : c'est une
             navigation vers une ressource. */}
-        <a href={`${item.fichierUrl}?telecharger=1`} download style={LINK_BUTTON_STYLE}>
+        <a href={`${item.fichierUrl}?telecharger=1`} download className="btn btn--secondaire btn--sm">
           <Icon name="download" size={16} />
           Télécharger
         </a>
@@ -193,7 +175,7 @@ function HistoriqueCard({
             Distinct de « Rejouer » (qui relit le doublage sauvegardé) — libellé
             explicite pour lever l'ambiguïté. Navigation vers une page : `<a>`. */}
         {extraitDisponible && item.extraitId && (
-          <a href={`/extraits/${item.extraitId}`} style={LINK_BUTTON_STYLE}>
+          <a href={`/extraits/${item.extraitId}`} className="btn btn--secondaire btn--sm">
             <Icon name="mic" size={16} />
             Doubler à nouveau
           </a>
@@ -216,7 +198,7 @@ function HistoriqueCard({
       )}
 
       {shareError && (
-        <p role="alert" style={{ margin: 0, color: "var(--state-danger)", fontSize: "var(--text-caption)" }}>
+        <p role="alert" className="cat-hist__erreur">
           {shareError}
         </p>
       )}
@@ -232,7 +214,7 @@ function HistoriqueCard({
 
       {extraitDisponible && open === "partager" && shareUrl && (
         <>
-          <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-caption)" }}>
+          <p className="cat-hist__note">
             Lien public : toute personne qui le reçoit peut voir ce doublage, sans compte.
           </p>
           <DoublageShareButtons shareUrl={shareUrl} extraitTitre={item.extraitTitre} />
@@ -286,93 +268,29 @@ export default function DoublageHistoriqueListing({
   const totalPages = data?.pagination.totalPages ?? 1;
 
   return (
-    <main
-      style={{
-        flex: 1,
-        width: "100%",
-        maxWidth: "var(--page-max)",
-        margin: "0 auto",
-        padding: "var(--space-6) var(--gutter-page) var(--space-10)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-6)",
-      }}
-    >
-      <header style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0, fontSize: "var(--text-display-md)" }}>Mon historique</h1>
+    <main className="cat-page">
+      <header className="cat-page__entete entree">
+        <h1>Mon historique</h1>
         {data ? <Badge>{total} {total > 1 ? "doublages" : "doublage"}</Badge> : null}
       </header>
 
       {error && (
-        <p
-          role="alert"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-2)",
-            margin: 0,
-            padding: "var(--space-3) var(--space-4)",
-            background: "var(--surface-card)",
-            border: "2px solid var(--state-danger)",
-            borderRadius: "var(--radius-control)",
-            color: "var(--text-primary)",
-          }}
-        >
-          <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
+        <AlerteAvecReessai onReessayer={() => void load(new AbortController().signal)}>
           Votre historique n&apos;a pas pu être chargé. {error}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void load(new AbortController().signal)}
-          >
-            Réessayer
-          </Button>
-        </p>
+        </AlerteAvecReessai>
       )}
 
-      {isLoading && !data && (
-        <p style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", margin: 0, color: "var(--text-secondary)" }}>
-          <Icon name="loader" size={16} />
-          Chargement de votre historique…
-        </p>
-      )}
+      {isLoading && !data && <ChargementCatalogue texte="Chargement de votre historique…" liste />}
 
       {data && data.items.length === 0 && !isLoading && (
-        <Card
-          variant="raised"
-          padding="var(--space-10) var(--space-6)"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-start",
-            gap: "var(--space-3)",
-          }}
+        <EtatVideCatalogue
+          titre="Aucun doublage sauvegardé"
+          icone="mic"
+          action={<LienBibliotheque />}
         >
-          <h2 style={{ margin: 0, fontSize: "var(--text-title)" }}>Aucun doublage sauvegardé</h2>
-          <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-            Vos doublages sauvegardés depuis un extrait apparaîtront ici. Choisissez une scène
-            dans la bibliothèque pour commencer.
-          </p>
-          <a
-            href="/bibliotheque"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              fontFamily: "var(--font-ui)",
-              fontSize: "var(--text-body-sm)",
-              fontWeight: "var(--weight-semibold)",
-              padding: "6px 10px",
-              border: "var(--border-hard)",
-              borderRadius: "var(--radius-control)",
-              background: "var(--surface-card)",
-              color: "var(--text-primary)",
-              textDecoration: "none",
-            }}
-          >
-            Parcourir la bibliothèque
-          </a>
-        </Card>
+          Vos doublages sauvegardés depuis un extrait apparaîtront ici. Choisissez une scène
+          dans la bibliothèque pour commencer.
+        </EtatVideCatalogue>
       )}
 
       {data && data.items.length > 0 && (
@@ -380,57 +298,23 @@ export default function DoublageHistoriqueListing({
           role="list"
           aria-label="Historique de mes doublages"
           data-testid="historique-list"
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--gap-grid)",
-            opacity: isLoading ? 0.55 : 1,
-            transition: "opacity var(--dur-fast) var(--ease-out)",
-          }}
+          data-recharge={isLoading ? "" : undefined}
+          className="cat-grille cat-grille--historique cascade"
         >
-          {data.items.map((item) => (
-            <HistoriqueCard key={item.id} item={item} fetchImpl={doFetch} />
+          {data.items.map((item, index) => (
+            <HistoriqueCard key={item.id} item={item} rang={index} fetchImpl={doFetch} />
           ))}
         </ul>
       )}
 
       {data && totalPages > 1 && (
-        <nav
-          aria-label="Pagination de l'historique"
-          style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", paddingTop: "var(--space-2)" }}
-        >
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="chevron-left"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Précédent
-          </Button>
-          <span
-            aria-live="polite"
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-body-sm)",
-              color: "var(--text-secondary)",
-            }}
-          >
-            Page {data.pagination.page} / {totalPages}
-          </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            iconEnd="chevron-right"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            Suivant
-          </Button>
-        </nav>
+        <PaginationCatalogue
+          label="Pagination de l'historique"
+          page={page}
+          pageAffichee={data.pagination.page}
+          totalPages={totalPages}
+          onPage={setPage}
+        />
       )}
     </main>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "./Icon";
 
 /**
@@ -24,31 +24,20 @@ export interface TagProps {
 }
 
 export function Tag({ children, selected = false, count, onClick, onRemove, style }: TagProps) {
-  const [hover, setHover] = useState(false);
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={onClick ? selected : undefined}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      className="puce"
       style={{
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        padding: "5px 11px",
-        background: selected
-          ? "var(--surface-inverse)"
-          : hover
-            ? "var(--surface-sunken)"
-            : "var(--surface-card)",
-        color: selected ? "var(--text-inverse)" : "var(--text-primary)",
-        border: `2px solid ${selected ? "var(--surface-inverse)" : "var(--border-medium)"}`,
+        padding: "5px 12px",
         borderRadius: "var(--radius-pill)",
         fontSize: "var(--text-body-sm)",
         fontWeight: "var(--weight-medium)",
-        cursor: "pointer",
-        transition: "background var(--dur-fast) var(--ease-out)",
         ...style,
       }}
     >

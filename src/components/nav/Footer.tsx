@@ -15,19 +15,7 @@ const LINKS = [
 
 export function Footer() {
   return (
-    <footer
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: "var(--space-4)",
-        padding: "var(--space-6) var(--gutter-page)",
-        borderTop: "var(--border-hairline)",
-        background: "var(--surface-card)",
-        fontSize: "var(--text-caption)",
-        color: "var(--text-muted)",
-      }}
-    >
+    <footer className="pied">
       <span
         style={{
           fontFamily: "var(--font-display)",
@@ -38,20 +26,14 @@ export function Footer() {
       >
         Doublure
       </span>
-      <nav aria-label="Liens légaux" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-4)" }}>
+      <nav aria-label="Liens légaux">
         {LINKS.map((l) => (
-          <a key={l.href} href={l.href} style={{ color: "var(--text-muted)", borderBottom: "none" }}>
+          <a key={l.href} href={l.href}>
             {l.label}
           </a>
         ))}
       </nav>
-      <span
-        style={{
-          marginLeft: "auto",
-          fontFamily: "var(--font-mono)",
-          fontSize: "var(--text-micro)",
-        }}
-      >
+      <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)" }}>
         Projet de fans, sans but commercial.
       </span>
     </footer>

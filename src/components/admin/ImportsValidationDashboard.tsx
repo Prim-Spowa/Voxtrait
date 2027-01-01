@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -28,8 +28,6 @@ import { ORIGINE_LABELS, TYPE_LABELS } from "@/types/extrait";
 export interface ImportsValidationDashboardProps {
   fetchImpl?: typeof fetch;
 }
-
-const META: CSSProperties = { fontSize: "var(--text-caption)", color: "var(--text-muted)", margin: 0 };
 
 function formaterDuree(s: number | null): string {
   if (s == null) return "durée inconnue";
@@ -124,16 +122,26 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
     void decider(refus, "REFUSER", motif);
   }
 
-  if (items === null) return <p aria-busy="true">Chargement de la file…</p>;
+  if (items === null) {
+    return (
+      <div aria-busy="true">
+        <div className="frm-admin-squelettes" aria-hidden="true">
+          <div className="squelette frm-admin-squelette" />
+          <div className="squelette frm-admin-squelette" />
+        </div>
+        <p className="frm-admin-meta">Chargement de la file…</p>
+      </div>
+    );
+  }
 
   return (
-    <section ref={zone} aria-label="File des imports à valider" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-      {erreur ? <p role="alert">{erreur}</p> : null}
-      {message ? <p role="status" tabIndex={-1} data-focus-suite>{message}</p> : null}
+    <section ref={zone} aria-label="File des imports à valider" className="frm-admin">
+      {erreur ? <p role="alert" className="alerte alerte--erreur frm-alerte">{erreur}</p> : null}
+      {message ? <p role="status" tabIndex={-1} data-focus-suite className="alerte alerte--succes frm-alerte">{message}</p> : null}
 
       {items.length === 0 && !erreur ? (
         <Card>
-          <p style={{ margin: 0 }}>Aucun import en attente : rien à valider pour le moment.</p>
+          <p className="etat-vide frm-admin-vide">Aucun import en attente : rien à valider pour le moment.</p>
         </Card>
       ) : null}
 
@@ -141,25 +149,25 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
         <Card key={item.id} as="article" aria-label={item.titre}>
           <div className="deux-colonnes">
             <VideoPlayer source={item.source} url={item.urlSource} title={item.titre} />
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-              <h2 style={{ margin: 0, fontSize: "var(--text-subtitle)" }}>{item.titre}</h2>
-              <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+            <div className="frm-admin-bloc frm-admin-bloc--import">
+              <h2 className="frm-admin-titre">{item.titre}</h2>
+              <div className="frm-admin-actions">
                 <Badge>{ORIGINE_LABELS[item.origine]}</Badge>
                 <Badge>{TYPE_LABELS[item.type]}</Badge>
                 <Badge tone="warning">{formaterDuree(item.dureeSecondes)}</Badge>
               </div>
-              <p style={META}>
+              <p className="frm-admin-meta">
                 Importé le {formaterDate(item.dateImport)} par{" "}
                 {item.importeur
                   ? `${item.importeur.prenom} ${item.importeur.nom} (${item.importeur.email})`
                   : "un compte inconnu"}
               </p>
-              <p style={META}>
+              <p className="frm-admin-meta">
                 {item.certificationDroitsLe
                   ? `Droits certifiés le ${formaterDate(item.certificationDroitsLe)}`
                   : "Certification des droits absente"}
               </p>
-              <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "auto" }}>
+              <div className="frm-admin-actions frm-admin-actions--nowrap frm-admin-actions--bas">
                 <Button
                   icon="check"
                   disabled={enCours === item.id}
@@ -167,14 +175,16 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
                 >
                   Publier
                 </Button>
-                <Button
-                  variant="secondary"
-                  icon="x"
-                  disabled={enCours === item.id}
-                  onClick={() => ouvrirRefus(item)}
-                >
-                  Refuser
-                </Button>
+                <div className="frm-zone-danger frm-zone-danger--apres">
+                  <Button
+                    variant="danger"
+                    icon="x"
+                    disabled={enCours === item.id}
+                    onClick={() => ouvrirRefus(item)}
+                  >
+                    Refuser
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -196,7 +206,7 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
           </>
         }
       >
-        <label htmlFor="motif-refus" style={{ display: "block", marginBottom: "var(--space-2)" }}>
+        <label htmlFor="motif-refus" className="frm-label">
           Motif du refus (visible par l&apos;importeur)
         </label>
         <textarea
@@ -210,12 +220,12 @@ export default function ImportsValidationDashboard({ fetchImpl }: ImportsValidat
           }}
           aria-invalid={motifErreur ? true : undefined}
           aria-describedby="motif-refus-aide"
-          style={{ width: "100%", font: "inherit", padding: "var(--space-2)" }}
+          className="frm-controle frm-controle--zone"
         />
-        <p id="motif-refus-aide" style={META}>
+        <p id="motif-refus-aide" className="frm-admin-meta">
           {motif.trim().length} / {MOTIF_REFUS_MAX} caractères
         </p>
-        {motifErreur ? <p role="alert">{motifErreur}</p> : null}
+        {motifErreur ? <p role="alert" className="frm-erreur-champ">{motifErreur}</p> : null}
       </Dialog>
     </section>
   );

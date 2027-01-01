@@ -67,6 +67,9 @@ export function FavoriButton({
   const [favori, setFavori] = useState(initialFavori);
   const [pending, setPending] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  // M6 : rebond posé au seul clic qui AJOUTE (jamais au montage, au rechargement
+  // ni à la resynchronisation de `initialFavori`).
+  const [rebond, setRebond] = useState(false);
   const zone = useGarderFocus<HTMLSpanElement>();
   const pathname = usePathname();
   // Filtres de la page : lus après montage, `window` n'existe pas au rendu serveur.
@@ -89,6 +92,7 @@ export function FavoriButton({
     const next = !favori;
     setErreur(null);
     setFavori(next); // optimiste
+    setRebond(next);
     setPending(true);
     try {
       const res = await doFetch(buildFavoriToggleApiUrl(extraitId), {
@@ -101,6 +105,7 @@ export function FavoriButton({
       onChange?.(next);
     } catch (err) {
       setFavori(!next); // rétablissement
+      setRebond(false);
       setErreur(err instanceof Error ? err.message : "Erreur inconnue");
     } finally {
       setPending(false);
@@ -130,21 +135,23 @@ export function FavoriButton({
   }
 
   return (
-    <span ref={zone} style={{ display: "inline-flex", flexDirection: "column", gap: 4 }}>
-      <Button
-        type="button"
-        data-focus-suite
-        variant={favori ? "primary" : "ghost"}
-        size={size}
-        icon="bookmark"
-        disabled={pending}
-        aria-pressed={favori}
-        aria-label={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
-        onClick={() => void toggle()}
-        style={style}
-      />
+    <span ref={zone} className="cat-favori">
+      <span className={rebond ? "cat-favori__bouton anim-favori" : "cat-favori__bouton"}>
+        <Button
+          type="button"
+          data-focus-suite
+          variant={favori ? "primary" : "ghost"}
+          size={size}
+          icon="bookmark"
+          disabled={pending}
+          aria-pressed={favori}
+          aria-label={favori ? "Retirer des favoris" : "Ajouter aux favoris"}
+          onClick={() => void toggle()}
+          style={style}
+        />
+      </span>
       {erreur ? (
-        <span role="alert" style={{ fontSize: "var(--text-micro)", color: "var(--state-danger)" }}>
+        <span role="alert" className="cat-favori__erreur">
           {erreur}
         </span>
       ) : null}

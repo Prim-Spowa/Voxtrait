@@ -55,23 +55,12 @@ export default async function ImportPage() {
   const publicationDirecte = statutInitialImport(compte) === "VALIDE";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+    <div className="frm-page">
       <TopBar />
-      <main
-        style={{
-          flex: 1,
-          width: "100%",
-          maxWidth: 760,
-          margin: "0 auto",
-          padding: "var(--space-8) var(--gutter-page)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-6)",
-        }}
-      >
-        <header style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-          <h1 style={{ margin: 0, fontSize: "var(--text-display-md)" }}>Importer un extrait</h1>
-          <p style={{ margin: 0, fontSize: "var(--text-body)", color: "var(--text-secondary)" }}>
+      <main className="frm-colonne frm-colonne--760 entree">
+        <header className="frm-entete">
+          <h1>Importer un extrait</h1>
+          <p>
             Cinq minutes maximum, son inclus. Votre extrait est vérifié puis
             recompressé automatiquement ;{" "}
             {publicationDirecte

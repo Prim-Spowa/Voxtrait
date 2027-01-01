@@ -104,3 +104,84 @@ describe("TopBar — nom du compte connecté (ST 10.2)", () => {
     expect(screen.queryByText(/@/)).not.toBeInTheDocument();
   });
 });
+
+describe("TopBar — lien « Administration »", () => {
+  const base = { id: "u1", email: "a@b.com", nom: "Dupont", prenom: "Alice" };
+
+  it.each(["MODERATEUR", "ADMIN"])("est proposé au rôle %s", async (role) => {
+    render(<TopBar fetchImpl={fetchImplWith({ ...base, role }) as unknown as typeof fetch} />);
+    expect(await screen.findByRole("link", { name: "Administration" })).toHaveAttribute("href", "/admin");
+  });
+
+  it.each([{ ...base, role: "UTILISATEUR" }, null])("est absent pour %o", async (utilisateur) => {
+    render(<TopBar fetchImpl={fetchImplWith(utilisateur) as unknown as typeof fetch} />);
+    await screen.findByRole("button", { name: utilisateur ? "Se déconnecter" : /Se connecter/ });
+    expect(screen.queryByRole("link", { name: "Administration" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TopBar — page courante (refonte, R10)", () => {
+  const sansReponse = () => vi.fn().mockReturnValue(new Promise(() => {})) as unknown as typeof fetch;
+
+  it("ne marque aucune page courante sans `active`", () => {
+    render(<TopBar fetchImpl={sansReponse()} />);
+    expect(screen.getByRole("link", { name: "Bibliothèque" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("marque « Bibliothèque » avec active=\"library\"", () => {
+    render(<TopBar active="library" fetchImpl={sansReponse()} />);
+    expect(screen.getByRole("link", { name: "Bibliothèque" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+  });
+});
+
+describe("TopBar — ordre sur écran étroit (direction §4)", () => {
+  const compte = { id: "u1", email: "a@b.com", nom: "Dupont", prenom: "Alice" };
+
+  /** Ordre des éléments focalisables de la barre : c'est celui du clavier. */
+  async function ordre(etroit: boolean): Promise<string[]> {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: etroit,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })
+    );
+    const { container, unmount } = render(
+      <TopBar fetchImpl={fetchImplWith(compte) as unknown as typeof fetch} />
+    );
+    await screen.findByRole("button", { name: /Importer/i });
+    const noms = [...container.querySelectorAll("header a, header button")].map(
+      (e) => e.getAttribute("aria-label") ?? e.textContent!.replace(/^AD/, "").trim()
+    );
+    unmount();
+    vi.unstubAllGlobals();
+    return noms;
+  }
+
+  it("garde la navigation avant le compte sur grand écran", async () => {
+    expect(await ordre(false)).toEqual([
+      "Doublure",
+      "Bibliothèque",
+      "Importer",
+      "Mode scène",
+      "Alice Dupont",
+      "Se déconnecter",
+    ]);
+  });
+
+  it("place le compte en première ligne, puis navigation, Importer et Mode scène", async () => {
+    expect(await ordre(true)).toEqual([
+      "Doublure",
+      "Alice Dupont",
+      "Se déconnecter",
+      "Bibliothèque",
+      "Importer",
+      "Mode scène",
+    ]);
+  });
+});
+

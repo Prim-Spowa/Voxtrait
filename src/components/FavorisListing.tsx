@@ -3,11 +3,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { useGarderFocus } from "@/components/ui/useGarderFocus";
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ClipCard } from "@/components/ui/ClipCard";
+import {
+  AlerteAvecReessai,
+  ChargementCatalogue,
+  EtatVideCatalogue,
+  LienBibliotheque,
+  PaginationCatalogue,
+  rangCascade,
+} from "@/components/CatalogueEtats";
 import { FavoriButton } from "@/components/FavoriButton";
-import { Icon } from "@/components/ui/Icon";
 import {
   buildFavorisApiUrl,
   type FavoriItem,
@@ -59,10 +65,13 @@ function estRetire(statut: string | null): boolean {
 
 function FavoriCard({
   item,
+  rang,
   onRetire,
   fetchImpl,
 }: {
   item: FavoriItem;
+  /** Rang dans la grille (cascade d'arrivée, M2). */
+  rang: number;
   onRetire: (extraitId: string) => void;
   /** Propagé au `FavoriButton` (mutation de bascule) — même `fetch` injecté
    * que celui qui a chargé la page (cf. `FavorisListingProps.fetchImpl`). */
@@ -73,9 +82,9 @@ function FavoriCard({
   // `HistoriqueCard` (ST 6.2) pour un doublage dont l'extrait a disparu.
   if (!item.extraitTitre || !item.extraitOrigine || !item.extraitType) {
     return (
-      <Card as="li" variant="raised" style={CARD_BODY_STYLE}>
-        <h3 style={{ margin: 0, fontSize: "var(--text-title)" }}>Extrait introuvable</h3>
-        <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "var(--text-body-sm)" }}>
+      <Card as="li" variant="raised" style={{ ...CARD_BODY_STYLE, ...rangCascade(rang) }}>
+        <h3 className="cat-introuvable__titre">Extrait introuvable</h3>
+        <p className="cat-introuvable__texte">
           Cet extrait a été supprimé de la bibliothèque.
         </p>
         <FavoriButton
@@ -91,7 +100,10 @@ function FavoriCard({
   }
 
   return (
-    <li style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+    <li
+      className={estRetire(item.extraitStatut) ? "cat-grille__item cat-retire" : "cat-grille__item"}
+      style={rangCascade(rang)}
+    >
       {estRetire(item.extraitStatut) ? (
         <Badge tone="warning">Contenu retiré</Badge>
       ) : null}
@@ -180,90 +192,29 @@ export default function FavorisListing({ fetchImpl }: FavorisListingProps = {}) 
   const totalPages = data?.pagination.totalPages ?? 1;
 
   return (
-    <main
-      ref={zone}
-      style={{
-        flex: 1,
-        width: "100%",
-        maxWidth: "var(--page-max)",
-        margin: "0 auto",
-        padding: "var(--space-6) var(--gutter-page) var(--space-10)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-6)",
-      }}
-    >
-      <header style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
+    <main ref={zone} className="cat-page">
+      <header className="cat-page__entete entree">
         {/* Reçoit le focus quand la carte retirée disparaît. */}
-        <h1 tabIndex={-1} data-focus-suite style={{ margin: 0, fontSize: "var(--text-display-md)" }}>Mes favoris</h1>
+        <h1 tabIndex={-1} data-focus-suite>Mes favoris</h1>
         {data ? <Badge>{total} {total > 1 ? "favoris" : "favori"}</Badge> : null}
       </header>
 
       {error && (
-        <p
-          role="alert"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-2)",
-            margin: 0,
-            padding: "var(--space-3) var(--space-4)",
-            background: "var(--surface-card)",
-            border: "2px solid var(--state-danger)",
-            borderRadius: "var(--radius-control)",
-            color: "var(--text-primary)",
-          }}
-        >
-          <Icon name="alert-triangle" size={16} color="var(--state-danger)" />
+        <AlerteAvecReessai onReessayer={() => void load(new AbortController().signal)}>
           Vos favoris n&apos;ont pas pu être chargés. {error}
-          <Button variant="secondary" size="sm" onClick={() => void load(new AbortController().signal)}>
-            Réessayer
-          </Button>
-        </p>
+        </AlerteAvecReessai>
       )}
 
-      {isLoading && !data && (
-        <p style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", margin: 0, color: "var(--text-secondary)" }}>
-          <Icon name="loader" size={16} />
-          Chargement de vos favoris…
-        </p>
-      )}
+      {isLoading && !data && <ChargementCatalogue texte="Chargement de vos favoris…" />}
 
       {data && data.items.length === 0 && !isLoading && (
-        <Card
-          variant="raised"
-          padding="var(--space-10) var(--space-6)"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-start",
-            gap: "var(--space-3)",
-          }}
+        <EtatVideCatalogue
+          titre="Aucun favori pour le moment"
+          icone="bookmark"
+          action={<LienBibliotheque />}
         >
-          <h2 style={{ margin: 0, fontSize: "var(--text-title)" }}>Aucun favori pour le moment</h2>
-          <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-            Marquez une scène en favori depuis la bibliothèque pour la retrouver ici.
-          </p>
-          <a
-            href="/bibliotheque"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              fontFamily: "var(--font-ui)",
-              fontSize: "var(--text-body-sm)",
-              fontWeight: "var(--weight-semibold)",
-              padding: "6px 10px",
-              border: "var(--border-hard)",
-              borderRadius: "var(--radius-control)",
-              background: "var(--surface-card)",
-              color: "var(--text-primary)",
-              textDecoration: "none",
-            }}
-          >
-            Parcourir la bibliothèque
-          </a>
-        </Card>
+          Marquez une scène en favori depuis la bibliothèque pour la retrouver ici.
+        </EtatVideCatalogue>
       )}
 
       {data && data.items.length > 0 && (
@@ -271,57 +222,23 @@ export default function FavorisListing({ fetchImpl }: FavorisListingProps = {}) 
           role="list"
           aria-label="Mes extraits favoris"
           data-testid="favoris-grid"
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(232px, 1fr))",
-            gap: "var(--gap-grid)",
-            opacity: isLoading ? 0.55 : 1,
-            transition: "opacity var(--dur-fast) var(--ease-out)",
-          }}
+          data-recharge={isLoading ? "" : undefined}
+          className="cat-grille cascade"
         >
-          {data.items.map((item) => (
-            <FavoriCard key={item.id} item={item} onRetire={handleRetire} fetchImpl={doFetch} />
+          {data.items.map((item, index) => (
+            <FavoriCard key={item.id} item={item} rang={index} onRetire={handleRetire} fetchImpl={doFetch} />
           ))}
         </ul>
       )}
 
       {data && totalPages > 1 && (
-        <nav
-          aria-label="Pagination des favoris"
-          style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", paddingTop: "var(--space-2)" }}
-        >
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="chevron-left"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Précédent
-          </Button>
-          <span
-            aria-live="polite"
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-body-sm)",
-              color: "var(--text-secondary)",
-            }}
-          >
-            Page {data.pagination.page} / {totalPages}
-          </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            iconEnd="chevron-right"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            Suivant
-          </Button>
-        </nav>
+        <PaginationCatalogue
+          label="Pagination des favoris"
+          page={page}
+          pageAffichee={data.pagination.page}
+          totalPages={totalPages}
+          onPage={setPage}
+        />
       )}
     </main>
   );
