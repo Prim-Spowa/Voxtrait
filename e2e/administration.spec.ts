@@ -72,6 +72,8 @@ test("administrateur : parcourt, suspend puis réactive un membre, journal", asy
   }
 
   const rechercher = async (texte: string) => {
+    // Le formulaire n'est utilisable qu'une fois la page hydratée.
+    await expect(page.getByRole("button", { name: "Rechercher", exact: true })).toBeEnabled();
     await page.getByLabel(/Rechercher/).fill(texte);
     await page.getByLabel(/Rechercher/).press("Enter");
   };

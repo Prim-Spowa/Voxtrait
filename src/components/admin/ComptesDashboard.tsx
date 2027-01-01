@@ -15,6 +15,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { useGarderFocus } from "@/components/ui/useGarderFocus";
+import { useHydrate } from "@/components/ui/useHydrate";
 import { LIBELLES_ROLE } from "@/lib/adminRole";
 import type { StatutUtilisateur } from "@/lib/authClient";
 import { formaterDate } from "@/lib/catalogueAdminClient";
@@ -47,6 +48,9 @@ function nomDe(c: CompteAdminView): string {
  */
 export default function ComptesDashboard({ fetchImpl }: { fetchImpl?: typeof fetch }) {
   const doFetch = useMemo(() => fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args)), [fetchImpl]);
+  // Avant l'hydratation, le formulaire partirait en GET natif (rechargement sans
+  // recherche) : l'envoi reste désactivé tant que la page n'est pas interactive.
+  const pret = useHydrate();
   const [saisie, setSaisie] = useState("");
   /** Critères envoyés : un nouvel objet relance le chargement. */
   const [requete, setRequete] = useState({ q: "", statut: "", page: 1 });
@@ -104,6 +108,7 @@ export default function ComptesDashboard({ fetchImpl }: { fetchImpl?: typeof fet
 
   function rechercher(e: FormEvent) {
     e.preventDefault();
+    if (!pret) return;
     setMessage(null);
     setEchec(null);
     setRequete((r) => ({ ...r, q: saisie.trim(), page: 1 }));
@@ -172,7 +177,7 @@ export default function ComptesDashboard({ fetchImpl }: { fetchImpl?: typeof fet
           onChange={(e) => setSaisie(e.target.value.slice(0, RECHERCHE_MAX))}
           className="adm-recherche"
         />
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="secondary" disabled={!pret}>
           Rechercher
         </Button>
         <Select
