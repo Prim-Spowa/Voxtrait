@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { createInMemoryDecisionModerationStore } from "@/lib/__tests__/fakes/moderation.fake";
 import { createInMemorySignalementStore } from "@/lib/__tests__/fakes/signalement.fake";
-import type { ContenuModereResolver, ContenuModerationGateway } from "@/lib/moderation";
+import {
+  CompteAdminProtegeError,
+  type ContenuModereResolver,
+  type ContenuModerationGateway,
+  type DecisionModerationStore,
+} from "@/lib/moderation";
 import type { ContenuModereView } from "@/lib/moderationClient";
 import { RoleInsuffisantError } from "@/lib/authz";
 
@@ -176,5 +181,38 @@ describe("GET /api/admin/moderation — contenu signalé (M2)", () => {
   it("droits : 403 pour un rôle insuffisant", async () => {
     exigerModerateur.mockRejectedValue(new RoleInsuffisantError("MODERATEUR"));
     expect((await GET(new NextRequest("http://localhost/api/admin/moderation"))).status).toBe(403);
+  });
+});
+
+describe("POST /api/admin/moderation — comptes protégés", () => {
+  async function verifierRefus(code: string) {
+    const s = await signalements.create({
+      contenuType: "DOUBLAGE",
+      contenuId: "job-de-A",
+      motif: "Propos déplacés",
+      auteurId: "B",
+    });
+    const res = await post({ action: "SUSPENDRE_COMPTE", signalementId: s.id });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code });
+    expect(comptes.get("A")).toBe("ACTIF");
+    expect((await signalements.get(s.id))?.statut).toBe("EN_ATTENTE");
+    const { decisions } = etat.stores as { decisions: DecisionModerationStore };
+    expect((await decisions.page({ skip: 0, take: 10 })).total).toBe(0);
+  }
+
+  it("son propre compte : 409 AUTO_SUSPENSION, rien ne change", async () => {
+    exigerModerateur.mockResolvedValue({ utilisateurId: "A", role: "MODERATEUR" });
+    await verifierRefus("AUTO_SUSPENSION");
+  });
+
+  it("auteur ADMIN : 409 COMPTE_ADMIN, rien ne change", async () => {
+    etat.gateway = {
+      ...gateway,
+      suspendreCompte: async () => {
+        throw new CompteAdminProtegeError();
+      },
+    };
+    await verifierRefus("COMPTE_ADMIN");
   });
 });

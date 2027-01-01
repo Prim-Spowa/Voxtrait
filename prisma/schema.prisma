@@ -60,6 +60,7 @@ enum ActionModeration {
   RESTAURATION_ADMIN
   SUPPRESSION_DEFINITIVE
   CHANGEMENT_ROLE
+  REACTIVATION_COMPTE
 }
 
 // Cycle de vie d'une demande de retrait émise par un ayant droit — cf. ST 7.3

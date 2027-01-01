@@ -13,6 +13,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { CompteAdminProtegeError } from "@/lib/moderation";
 import type { ContenuModereView } from "@/lib/moderationClient";
 import type {
   ContenuModereResolver,
@@ -121,10 +122,7 @@ interface PrismaUpdateDelegate {
 }
 
 export function prismaContenuModerationGateway(): ContenuModerationGateway {
-  const p = prisma as unknown as {
-    extrait: PrismaUpdateDelegate;
-    utilisateur: PrismaUpdateDelegate;
-  };
+  const p = prisma as unknown as { extrait: PrismaUpdateDelegate };
 
   async function tenter(fn: () => Promise<unknown>): Promise<boolean> {
     try {
@@ -160,8 +158,17 @@ export function prismaContenuModerationGateway(): ContenuModerationGateway {
         });
         return sauvegardes.count + partages.count > 0;
       }),
-    suspendreCompte: (id) =>
-      tenter(() => p.utilisateur.update({ where: { id }, data: { statut: "SUSPENDU" } })),
+    async suspendreCompte(id) {
+      const { count } = await prisma.utilisateur.updateMany({
+        where: { id, role: { not: "ADMIN" } },
+        data: { statut: "SUSPENDU" },
+      });
+      if (count > 0) return true;
+      if (await prisma.utilisateur.findUnique({ where: { id }, select: { id: true } })) {
+        throw new CompteAdminProtegeError();
+      }
+      return false;
+    },
   };
 }
 

@@ -6,6 +6,8 @@ import {
   LOGIN_PATH,
   resolveSafeNext,
 } from "../authGuard";
+import { NextRequest } from "next/server";
+import { config, middleware } from "@/middleware";
 
 // ST 4.2 — logique pure de protection des routes (utilisée par src/middleware.ts).
 
@@ -26,6 +28,20 @@ describe("isProtectedPath", () => {
     for (const p of ["/admin/imports", "/admin/extraits", "/admin/extraits/abc"]) {
       expect(isProtectedPath(p), p).toBe(true);
     }
+  });
+
+  it("protège l'accueil et toutes les pages sous /admin", () => {
+    for (const p of ["/admin", "/admin/journal", "/admin/comptes", "/admin/moderation"]) {
+      expect(isProtectedPath(p), p).toBe(true);
+    }
+    expect(isProtectedPath("/administrateur")).toBe(false);
+    expect(isProtectedPath("/api/admin/comptes")).toBe(false);
+  });
+
+  it("le middleware couvre les mêmes chemins", () => {
+    expect(config.matcher.filter((m) => m.startsWith("/admin"))).toEqual(["/admin/:path*"]);
+    const res = middleware(new NextRequest("http://localhost/admin"));
+    expect(res.headers.get("location")).toBe("http://localhost/connexion?next=%2Fadmin");
   });
 
   it("laisse passer les routes publiques", () => {

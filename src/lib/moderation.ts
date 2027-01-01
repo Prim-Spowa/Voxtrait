@@ -89,6 +89,22 @@ export class CompteModereIntrouvableError extends Error {
   }
 }
 
+/** Le modérateur vise son propre compte — mène à un `409` `AUTO_SUSPENSION`. */
+export class AutoSuspensionError extends Error {
+  constructor() {
+    super("Vous ne pouvez pas suspendre votre propre compte.");
+    this.name = "AutoSuspensionError";
+  }
+}
+
+/** Le compte visé est administrateur — mène à un `409` `COMPTE_ADMIN`. */
+export class CompteAdminProtegeError extends Error {
+  constructor() {
+    super("Un compte administrateur ne peut pas être suspendu.");
+    this.name = "CompteAdminProtegeError";
+  }
+}
+
 /**
  * Le compte à suspendre est inconnu : contenu supprimé ou sans auteur connu —
  * mène à un `409` `AUTEUR_INCONNU`. On ne se rabat jamais sur le signaleur.
@@ -169,6 +185,10 @@ export interface ContenuModerationGateway {
     id: string,
     statutCible?: StatutRetraitContenu
   ): Promise<boolean>;
+  /**
+   * @throws {CompteAdminProtegeError} compte `ADMIN` : jamais suspendu, la
+   *         condition porte sur l'écriture elle-même.
+   */
   suspendreCompte(id: string): Promise<boolean>;
 }
 
@@ -385,6 +405,8 @@ export async function retirerContenuSignale(
  * @throws {SignalementIntrouvableError} signalement inexistant.
  * @throws {AuteurInconnuError} contenu supprimé ou auteur inconnu.
  * @throws {CompteModereIntrouvableError} le compte de l'auteur n'existe plus.
+ * @throws {AutoSuspensionError} l'auteur est le modérateur lui-même.
+ * @throws {CompteAdminProtegeError} l'auteur est un `ADMIN`.
  */
 export async function suspendreCompte(
   stores: {
@@ -405,6 +427,7 @@ export async function suspendreCompte(
   );
   const cibleId = contenu?.auteur?.id;
   if (!cibleId) throw new AuteurInconnuError(signalementId);
+  if (cibleId === params.moderateurId) throw new AutoSuspensionError();
 
   const suspendu = await gateway.suspendreCompte(cibleId);
   if (!suspendu) throw new CompteModereIntrouvableError(cibleId);

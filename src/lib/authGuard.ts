@@ -27,27 +27,15 @@ export const DEFAULT_POST_LOGIN_PATH = "/mon-espace";
  * télécharger / partager **sans compte**, cf. cahier des charges §3-4) ne sont
  * volontairement **pas** listés ici.
  *
- * `/admin/moderation` (ST 7.2) : le middleware ne contrôle ici que la
- * **présence** du cookie ; le contrôle de **rôle** (`MODERATEUR`) est fait côté
- * serveur (`exigerModerateur`, page + endpoints). `/admin/scripts` (outil de
- * saisie des scripts, ST 1.3) suit le même modèle depuis ST 12.1.
+ * `/admin` couvre l'accueil et toutes les pages d'administration : le
+ * middleware ne contrôle ici que la **présence** du cookie ; le **rôle**
+ * (`MODERATEUR` ou `ADMIN`) est vérifié côté serveur par chaque page et chaque
+ * endpoint (`exigerRole`).
  */
 const PROTECTED_PREFIXES = [
   "/mon-espace",
   "/import",
-  "/admin/moderation",
-  // ST 7.3 : file des demandes de retrait des ayants droit. Comme
-  // `/admin/moderation`, le middleware ne vérifie ici que la présence du
-  // cookie ; le rôle `MODERATEUR` est contrôlé côté serveur.
-  "/admin/demandes-retrait",
-  // ST 12.1 : outil de saisie des scripts (ST 1.3), réservé aux modérateurs.
-  // Présence du cookie ici ; rôle vérifié par la page et par `POST
-  // /api/extraits/:id/script` (`exigerModerateur`).
-  "/admin/scripts",
-  // Epic 13 : validation des imports (MODERATEUR, ST 13.2) et gestion du
-  // catalogue (ADMIN, ST 13.4 → 13.6). Rôle vérifié côté serveur (`exigerRole`).
-  "/admin/imports",
-  "/admin/extraits",
+  "/admin",
 ] as const;
 
 /**

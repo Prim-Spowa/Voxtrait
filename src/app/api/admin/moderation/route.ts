@@ -7,6 +7,8 @@ import {
 import { RoleInsuffisantError } from "@/lib/authz";
 import {
   AuteurInconnuError,
+  AutoSuspensionError,
+  CompteAdminProtegeError,
   CompteModereIntrouvableError,
   ContenuModereIntrouvableError,
   listerFileModeration,
@@ -25,6 +27,7 @@ import {
   parseActionModerationPayload,
   parseFileModerationQuery,
 } from "@/lib/moderationClient";
+import type { CodeErreurCompte } from "@/lib/comptesAdminClient";
 import {
   getContenuModerationGateway,
   getModerationStores,
@@ -48,7 +51,9 @@ import {
  *    signalement `RETENU` ;
  *  - `SUSPENDRE_COMPTE` (signalementId) → l'AUTEUR DU CONTENU signalé passe
  *    `SUSPENDU`. Le serveur déduit la cible ; `compteCibleId` est ignoré. Sans
- *    auteur connu : `409 { code: "AUTEUR_INCONNU" }`.
+ *    auteur connu : `409 { code: "AUTEUR_INCONNU" }`. Son propre compte ou un
+ *    `ADMIN` : `409 { code: "AUTO_SUSPENSION" | "COMPTE_ADMIN" }`, rien n'est
+ *    modifié ni journalisé.
  * Chaque action journalise une `DecisionModeration`. `200 { decision,
  * signalement }` ; `400` (corps invalide), `404` (signalement / contenu /
  * compte introuvable), `409` (signalement déjà traité).
@@ -178,6 +183,11 @@ export async function POST(request: NextRequest) {
         },
         { status: 409, headers: noStore }
       );
+    }
+    if (err instanceof AutoSuspensionError || err instanceof CompteAdminProtegeError) {
+      const code: CodeErreurCompte =
+        err instanceof AutoSuspensionError ? "AUTO_SUSPENSION" : "COMPTE_ADMIN";
+      return NextResponse.json({ error: err.message, code }, { status: 409, headers: noStore });
     }
     if (err instanceof SignalementDejaTraiteError) {
       return NextResponse.json(

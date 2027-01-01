@@ -25,6 +25,9 @@ export const MODERATION_API_PATH = "/api/admin/moderation";
 /** Endpoint de consultation du journal des décisions (traçabilité, ST 7.2 tâche 4). */
 export const MODERATION_JOURNAL_API_PATH = "/api/admin/moderation/journal";
 
+/** Page du journal des décisions dans l'administration. */
+export const JOURNAL_ADMIN_PATH = "/admin/journal";
+
 /* -------------------------------------------------------------------------- */
 /*  File de modération — tri & pagination                                      */
 /* -------------------------------------------------------------------------- */
@@ -303,6 +306,7 @@ export interface DecisionModerationView {
     | "REJET_SIGNALEMENT"
     | "RETRAIT_CONTENU"
     | "SUSPENSION_COMPTE"
+    | "REACTIVATION_COMPTE"
     | "RETRAIT_AYANT_DROIT"
     // Epic 13 — catalogue administré (ST 13.1 → 13.6).
     | "PUBLICATION_IMPORT"
@@ -323,8 +327,29 @@ export interface DecisionModerationView {
   dateCreation: string;
 }
 
+/** Entrée du journal prête à afficher : acteur et cible désignés en clair. */
+export interface EntreeJournalView extends DecisionModerationView {
+  acteur: string;
+  cible: { type: "EXTRAIT" | "DOUBLAGE" | "COMPTE"; libelle: string } | null;
+}
+
+export const LIBELLES_ACTION_JOURNAL: Record<DecisionModerationView["action"], string> = {
+  REJET_SIGNALEMENT: "Signalement rejeté",
+  RETRAIT_CONTENU: "Contenu retiré",
+  SUSPENSION_COMPTE: "Compte suspendu",
+  REACTIVATION_COMPTE: "Compte réactivé",
+  RETRAIT_AYANT_DROIT: "Retrait demandé par un ayant droit",
+  PUBLICATION_IMPORT: "Import publié",
+  REFUS_IMPORT: "Import refusé",
+  PUBLICATION_ADMIN: "Extrait ajouté",
+  RETRAIT_ADMIN: "Extrait retiré",
+  RESTAURATION_ADMIN: "Extrait restauré",
+  SUPPRESSION_DEFINITIVE: "Extrait supprimé définitivement",
+  CHANGEMENT_ROLE: "Rôle modifié",
+};
+
 export interface JournalModerationResponse {
-  items: DecisionModerationView[];
+  items: EntreeJournalView[];
   pagination: PaginationModeration;
 }
 
